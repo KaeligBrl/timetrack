@@ -21,7 +21,7 @@ describe('signInWithPassword', () => {
     const result = await signInWithPassword(
       'bad@example.com',
       'wrong',
-      mockSupabase as any,
+      mockSupabase as any, // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
     )
 
     expect(result).toEqual({ error: 'Invalid login credentials' })
@@ -40,7 +40,7 @@ describe('signInWithPassword', () => {
     const result = await signInWithPassword(
       'good@example.com',
       'correct',
-      mockSupabase as any,
+      mockSupabase as any, // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
     )
 
     expect(result).toBeNull()

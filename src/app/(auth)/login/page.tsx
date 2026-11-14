@@ -25,12 +25,17 @@ export default function LoginPage() {
     const email = formData.get('email') as string
     const password = formData.get('password') as string
 
-    const result = await signIn(email, password)
-    // If we get here, signIn returned an error (success redirects away)
-    if (result?.error) {
-      setError(result.error)
+    try {
+      const result = await signIn(email, password)
+      // If we get here, signIn returned an error (success redirects away)
+      if (result?.error) {
+        setError(result.error)
+      }
+    } catch {
+      setError('Une erreur inattendue est survenue.')
+    } finally {
+      setPending(false)
     }
-    setPending(false)
   }
 
   return (

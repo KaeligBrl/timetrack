@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import { signOut } from '@/app/(auth)/login/actions'
 
 /**
  * Layout for authenticated app routes.
  * Provides a minimal sidebar with a sign-out button.
  */
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* Sidebar */}
