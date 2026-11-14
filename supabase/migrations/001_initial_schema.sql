@@ -80,18 +80,32 @@ CREATE TABLE IF NOT EXISTS public.project_members (
   PRIMARY KEY (project_id, user_id)
 );
 
+-- Helper: check project membership without triggering RLS on project_members.
+-- SECURITY DEFINER bypasses RLS so the function can read the table directly,
+-- breaking the infinite-recursion cycle (SQLSTATE 42P17) that would occur if
+-- the project_members SELECT policy subqueried project_members itself.
+CREATE OR REPLACE FUNCTION public.is_project_member(p_project_id uuid)
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.project_members
+    WHERE project_id = p_project_id
+      AND user_id = auth.uid()
+  );
+$$;
+
 ALTER TABLE public.project_members ENABLE ROW LEVEL SECURITY;
 
 -- Members can see all membership rows for projects they belong to
--- (needed by Tasks 3-6 to list teammates on a project)
+-- (needed by Tasks 3-6 to list teammates on a project).
+-- Uses the SECURITY DEFINER helper to avoid infinite recursion.
 CREATE POLICY "project_members: select for members"
   ON public.project_members FOR SELECT
-  USING (
-    project_id IN (
-      SELECT project_id FROM public.project_members pm2
-      WHERE pm2.user_id = auth.uid()
-    )
-  );
+  USING (public.is_project_member(project_id));
 
 -- Project creator can add members
 CREATE POLICY "project_members: insert by creator"
