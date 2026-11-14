@@ -82,10 +82,16 @@ CREATE TABLE IF NOT EXISTS public.project_members (
 
 ALTER TABLE public.project_members ENABLE ROW LEVEL SECURITY;
 
--- Members can see the membership rows of their own projects
+-- Members can see all membership rows for projects they belong to
+-- (needed by Tasks 3-6 to list teammates on a project)
 CREATE POLICY "project_members: select for members"
   ON public.project_members FOR SELECT
-  USING (user_id = auth.uid());
+  USING (
+    project_id IN (
+      SELECT project_id FROM public.project_members pm2
+      WHERE pm2.user_id = auth.uid()
+    )
+  );
 
 -- Project creator can add members
 CREATE POLICY "project_members: insert by creator"
@@ -235,10 +241,19 @@ CREATE POLICY "time_entries: select for project members"
     )
   );
 
--- Users can only insert their own time entries
+-- Users can only insert their own time entries, and only against branches
+-- in projects they are a member of (prevents inserting into foreign projects)
 CREATE POLICY "time_entries: insert own"
   ON public.time_entries FOR INSERT
-  WITH CHECK (user_id = auth.uid());
+  WITH CHECK (
+    user_id = auth.uid()
+    AND branch_id IN (
+      SELECT b.id FROM public.branches b
+      WHERE b.project_id IN (
+        SELECT project_id FROM public.project_members WHERE user_id = auth.uid()
+      )
+    )
+  );
 
 -- Users can only update their own time entries
 CREATE POLICY "time_entries: update own"
