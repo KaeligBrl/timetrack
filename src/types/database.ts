@@ -103,6 +103,10 @@ export type Database = {
     Functions: {
       start_timer: { Args: { p_branch_id: string }; Returns: TimeEntry[] };
       stop_timer: { Args: Record<string, never>; Returns: TimeEntry[] };
+      create_project_with_member: {
+        Args: { p_name: string; p_member_id?: string | null };
+        Returns: Project;
+      };
     };
     Enums: { project_status: 'active' | 'archived' };
   };
