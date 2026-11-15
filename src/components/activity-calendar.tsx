@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Clock3, GripVertical, Pencil, Trash2 } from 
 import { deleteCalendarEntryAction, updateCalendarEntryAction } from '@/app/(app)/calendar/actions'
 import type { CalendarEntry } from '@/lib/calendar'
 import { Button } from '@/components/ui/button'
+import { formatSeconds } from '@/lib/utils'
 
 interface ActivityCalendarProps {
   entries: CalendarEntry[]
@@ -53,12 +54,6 @@ function localDateValue(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return year + '-' + month + '-' + day
-}
-
-function formatDuration(seconds: number) {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  return hours > 0 ? hours + ' h ' + String(minutes).padStart(2, '0') : minutes + ' min'
 }
 
 export function ActivityCalendar({
@@ -334,7 +329,7 @@ export function ActivityCalendar({
                       <div className="truncate font-mono opacity-80">
                         {formatTime(start)} – {entry.ended_at ? formatTime(end) : 'En cours'}
                       </div>
-                      <div className="truncate font-medium opacity-80">{formatDuration(duration)}</div>
+                      <div className="truncate font-medium opacity-80">{formatSeconds(duration)}</div>
                       {own && (
                         <>
                           <button
