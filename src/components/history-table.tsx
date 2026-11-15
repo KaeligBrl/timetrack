@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import type { HistorySession } from '@/lib/queries'
 
 interface HistoryTableProps {
@@ -61,9 +61,8 @@ export function HistoryTable({ sessions }: HistoryTableProps) {
         </thead>
         <tbody>
           {sessions.map((session, idx) => (
-            <>
+            <React.Fragment key={`session-${idx}`}>
               <tr
-                key={`session-${idx}`}
                 className="border-b transition-colors hover:bg-muted/30"
               >
                 <td className="px-4 py-2 font-medium">{session.branch.name}</td>
@@ -103,7 +102,7 @@ export function HistoryTable({ sessions }: HistoryTableProps) {
                     </td>
                   </tr>
                 ))}
-            </>
+            </React.Fragment>
           ))}
         </tbody>
       </table>
