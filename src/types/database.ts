@@ -102,7 +102,8 @@ export type Database = {
     Views: Record<string, never>;
     Functions: {
       start_timer: { Args: { p_branch_id: string }; Returns: TimeEntry[] };
-      stop_timer: { Args: Record<string, never>; Returns: TimeEntry[] };\n      create_manual_time_entry: { Args: { p_branch_id: string; p_started_at: string; p_ended_at: string }; Returns: TimeEntry[] };
+      stop_timer: { Args: Record<string, never>; Returns: TimeEntry[] };
+      create_manual_time_entry: { Args: { p_branch_id: string; p_started_at: string; p_ended_at: string }; Returns: TimeEntry[] };
       create_project_with_member: {
         Args: { p_name: string; p_member_id?: string | null };
         Returns: Project;
