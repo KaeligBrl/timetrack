@@ -100,7 +100,7 @@ export async function addProjectMember(
 export async function getBranches(supabase: SupabaseDb, project_id: string): Promise<BranchWithAssignments[]> {
   const { data, error } = await supabase
     .from('branches')
-    .select('*, branch_assignments(user_id, profiles(full_name))')
+    .select('*, branch_assignments(user_id, profiles(first_name, last_name, full_name))')
     .eq('project_id', project_id)
 
   if (error) throw new Error(error.message)
@@ -155,7 +155,7 @@ export async function createBranch(
 
 /** Branch row extended with computed budget data for the project dashboard. */
 export type BranchWithStats = Branch & {
-  branch_assignments: Array<{ user_id: string; profiles: { full_name: string | null } | null }>
+  branch_assignments: Array<{ user_id: string; profiles: { first_name: string | null; last_name: string | null; full_name: string | null } | null }>
   /** Total seconds logged (completed entries + elapsed from all active entries). */
   logged_seconds: number
   /** Active (open-ended) timer entries for this branch (usually 0 or 1). */
