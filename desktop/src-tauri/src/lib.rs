@@ -16,6 +16,7 @@ pub struct AppState {
     pub config: Mutex<Option<SupabaseConfig>>,
     pub access_token: Mutex<Option<String>>,
     pub active_entry_id: Mutex<Option<String>>,
+    pub popup_visible: Mutex<bool>,
 }
 
 // ── Commandes Tauri ──────────────────────────────────────────────────────────
@@ -221,13 +222,16 @@ async fn open_main_window(app: AppHandle) {
 }
 
 #[tauri::command]
-async fn toggle_popup(app: AppHandle) {
+async fn toggle_popup(app: AppHandle, state: State<'_, AppState>) {
+    let mut visible = state.popup_visible.lock().unwrap();
     if let Some(popup) = app.get_webview_window("popup") {
-        if popup.is_visible().unwrap_or(false) {
+        if *visible {
             let _ = popup.hide();
+            *visible = false;
         } else {
             let _ = popup.show();
             let _ = popup.set_focus();
+            *visible = true;
         }
     }
 }
@@ -269,12 +273,16 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             } = event
             {
                 let app = tray.app_handle();
+                let state = app.state::<AppState>();
+                let mut visible = state.popup_visible.lock().unwrap();
                 if let Some(popup) = app.get_webview_window("popup") {
-                    if popup.is_visible().unwrap_or(false) {
+                    if *visible {
                         let _ = popup.hide();
+                        *visible = false;
                     } else {
                         let _ = popup.show();
                         let _ = popup.set_focus();
+                        *visible = true;
                     }
                 }
             }

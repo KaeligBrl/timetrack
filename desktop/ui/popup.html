@@ -410,13 +410,9 @@ document.getElementById('btn-new-timer').addEventListener('click', async () => {
 document.getElementById('btn-open-app').addEventListener('click', () => invoke('open_main_window'));
 document.getElementById('link-open').addEventListener('click', (e) => { e.preventDefault(); invoke('open_main_window'); });
 
-// ── Fermer au blur (avec délai pour éviter fermeture immédiate) ──
-let blurTimeout = null;
-window.addEventListener('blur', () => {
-  blurTimeout = setTimeout(() => invoke('toggle_popup'), 150);
-});
-window.addEventListener('focus', () => {
-  clearTimeout(blurTimeout);
+// ── Fermer au clic Echap ──
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') invoke('toggle_popup');
 });
 
 // ── Démarrage ──
