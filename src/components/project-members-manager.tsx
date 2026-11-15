@@ -9,6 +9,7 @@ type Props = {
   projectId: string
   projectSlug: string
   creatorId: string
+  canManage: boolean
   members: ProjectMemberOption[]
   availableMembers: ProjectMemberOption[]
 }
@@ -24,6 +25,7 @@ export function ProjectMembersManager({
   projectId,
   projectSlug,
   creatorId,
+  canManage,
   members,
   availableMembers,
 }: Props) {
@@ -82,9 +84,11 @@ export function ProjectMembersManager({
             {members.length} {members.length === 1 ? 'membre' : 'membres'}
           </p>
         </div>
-        <Button type="button" onClick={() => { setError(''); setOpen(true) }}>
-          + Ajouter un membre
-        </Button>
+        {canManage && (
+          <Button type="button" onClick={() => { setError(''); setOpen(true) }}>
+            + Ajouter un membre
+          </Button>
+        )}
       </div>
 
       {error && !open && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -96,7 +100,7 @@ export function ProjectMembersManager({
               <p className="text-sm font-medium truncate">{displayName(member)}</p>
               {member.email && <p className="text-xs text-muted-foreground truncate">{member.email}</p>}
             </div>
-            {member.id !== creatorId && (
+            {canManage && member.id !== creatorId && (
               <Button
                 type="button"
                 size="sm"
