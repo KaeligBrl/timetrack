@@ -57,23 +57,22 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
  * Creates a new project and adds the current user as its first member.
  * Returns the newly created project row.
  */
-export async function createProject(supabase: SupabaseDb, name: string): Promise<Project> {
+export async function createProject(
+  supabase: SupabaseDb,
+  name: string,
+  member_id: string | null = null,
+): Promise<Project> {
   const { data: { user }, error: userError } = await supabase.auth.getUser()
   if (userError || !user) throw new Error('Not authenticated')
 
-  const { data: project, error: insertError } = await supabase
-    .from('projects')
-    .insert({ name, status: 'active', created_by: user.id })
-    .select()
-    .single()
+  const { data: project, error } = await supabase.rpc('create_project_with_member', {
+    p_name: name,
+    p_member_id: member_id,
+  })
 
-  if (insertError || !project) throw new Error(insertError?.message ?? 'Failed to create project')
-
-  const { error: memberError } = await supabase
-    .from('project_members')
-    .insert({ project_id: project.id, user_id: user.id })
-
-  if (memberError) throw new Error(memberError.message)
+  if (error || !project) {
+    throw new Error(error?.message ?? 'Impossible de créer le projet.')
+  }
 
   return project
 }
