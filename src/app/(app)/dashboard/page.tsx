@@ -34,7 +34,7 @@ export default async function DashboardPage() {
   rangeEnd.setDate(rangeEnd.getDate() + 90)
   rangeEnd.setHours(23, 59, 59, 999)
 
-  let calendarEntries = await getCalendarEntries(supabase, rangeStart, rangeEnd, { ownOnly: true })
+  const calendarEntries = await getCalendarEntries(supabase, rangeStart, rangeEnd, { ownOnly: true })
 
   try {
     projects = await getProjects(supabase)
