@@ -9,7 +9,7 @@ SET
   first_name = COALESCE(first_name, NULLIF(split_part(trim(full_name), ' ', 1), '')),
   last_name = COALESCE(
     last_name,
-    NULLIF(trim(regexp_replace(trim(full_name), '^\\S+\\s*', '')), '')
+    NULLIF(trim(regexp_replace(trim(full_name), '^[^[:space:]]+[[:space:]]*', '')), '')
   )
 WHERE full_name IS NOT NULL;
 
@@ -32,7 +32,7 @@ BEGIN
     v_full_name := NULLIF(trim(NEW.raw_user_meta_data ->> 'full_name'), '');
     IF v_full_name IS NOT NULL THEN
       v_first_name := split_part(v_full_name, ' ', 1);
-      v_last_name := NULLIF(trim(regexp_replace(v_full_name, '^\\S+\\s*', '')), '');
+      v_last_name := NULLIF(trim(regexp_replace(v_full_name, '^[^[:space:]]+[[:space:]]*', '')), '');
     END IF;
   END IF;
 
