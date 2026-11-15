@@ -35,14 +35,3 @@ export async function addMemberAction(formData: FormData): Promise<void> {
   revalidatePath('/dashboard')
 }
 
-/** Save the connected user's first and last name; the Auth trigger mirrors them to profiles. */
-export async function updateProfileAction(formData: FormData): Promise<void> {
-  const first_name = (formData.get('first_name') as string | null)?.trim() ?? ''
-  const last_name = (formData.get('last_name') as string | null)?.trim() ?? ''
-  if (!first_name || !last_name) throw new Error('Le prénom et le nom sont obligatoires.')
-  const supabase = await createServerClient()
-  const { error } = await supabase.auth.updateUser({ data: { first_name, last_name, full_name: first_name + ' ' + last_name } })
-  if (error) throw new Error(error.message)
-  revalidatePath('/dashboard')
-  revalidatePath('/projects/[id]', 'page')
-}
