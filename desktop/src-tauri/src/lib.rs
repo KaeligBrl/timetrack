@@ -309,10 +309,23 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             } = event
             {
                 let app = tray.app_handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    let state = app.state::<AppState>();
-                    let _ = toggle_popup(app.clone(), state).await;
-                });
+                let state = app.state::<AppState>();
+                let mut visible = state.popup_visible.lock().unwrap();
+                let last_hidden = state.last_hidden_at.lock().unwrap();
+                let just_closed = last_hidden
+                    .map(|t| t.elapsed() < Duration::from_millis(300))
+                    .unwrap_or(false);
+                drop(last_hidden);
+                if let Some(popup) = app.get_webview_window("popup") {
+                    if *visible || just_closed {
+                        let _ = popup.hide();
+                        *visible = false;
+                    } else {
+                        let _ = popup.show();
+                        let _ = popup.set_focus();
+                        *visible = true;
+                    }
+                }
             }
         })
         .on_menu_event(|app, event| match event.id.as_ref() {

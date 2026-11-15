@@ -4,87 +4,159 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TimeTrack</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
+  /* ── Couleurs système macOS ── */
   :root {
-    --bg: #FFFFFF; --border: #E2E8F0; --text: #0F172A; --muted: #64748B;
-    --accent: #0D9488; --accent-bg: #F0FDFA; --accent-hover: #0F766E;
-    --stop-bg: #FEE2E2; --stop-fg: #DC2626;
+    --bg:          rgba(246,246,246,0.92);
+    --bg-hover:    rgba(0,0,0,0.06);
+    --bg-pressed:  rgba(0,0,0,0.10);
+    --border:      rgba(0,0,0,0.10);
+    --separator:   rgba(0,0,0,0.08);
+    --text:        rgba(0,0,0,0.85);
+    --text-sec:    rgba(0,0,0,0.45);
+    --accent:      #0D9488;
+    --accent-dark: #0F766E;
+    --red:         #FF3B30;
+    --red-bg:      rgba(255,59,48,0.10);
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #1E293B; --border: #334155; --text: #F1F5F9; --muted: #94A3B8;
-      --accent: #14B8A6; --accent-bg: #0C3B37; --accent-hover: #0D9488;
-      --stop-bg: rgba(220,38,38,0.15); --stop-fg: #FCA5A5;
+      --bg:          rgba(40,40,40,0.90);
+      --bg-hover:    rgba(255,255,255,0.08);
+      --bg-pressed:  rgba(255,255,255,0.13);
+      --border:      rgba(255,255,255,0.12);
+      --separator:   rgba(255,255,255,0.08);
+      --text:        rgba(255,255,255,0.90);
+      --text-sec:    rgba(255,255,255,0.45);
+      --accent:      #2DD4BF;
+      --accent-dark: #14B8A6;
+      --red:         #FF453A;
+      --red-bg:      rgba(255,69,58,0.15);
       color-scheme: dark;
     }
   }
 
-  html, body { width: 280px; height: 420px; overflow: hidden; background: transparent; font-family: 'Inter', system-ui, sans-serif; }
+  html, body {
+    width: 280px; height: 420px; overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px;
+  }
 
-  .popup { width: 280px; height: 420px; background: var(--bg); border-radius: 14px; border: 1px solid var(--border); box-shadow: 0 16px 48px rgba(0,0,0,0.22); display: flex; flex-direction: column; overflow: hidden; }
+  .popup {
+    width: 280px; height: 420px;
+    background: var(--bg);
+    backdrop-filter: blur(40px) saturate(1.8);
+    -webkit-backdrop-filter: blur(40px) saturate(1.8);
+    border-radius: 12px;
+    border: 0.5px solid var(--border);
+    box-shadow: 0 4px 6px rgba(0,0,0,0.06), 0 20px 60px rgba(0,0,0,0.20);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
 
-  /* ── Login screen ── */
-  .login-screen { display: flex; flex-direction: column; padding: 24px 20px; gap: 14px; height: 100%; justify-content: center; }
-  .login-logo { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 8px; }
-  .login-title { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; color: var(--text); text-align: center; }
-  .login-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 5px; display: block; }
-  .login-input { width: 100%; padding: 9px 12px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--text); font-family: 'Inter', sans-serif; outline: none; transition: border-color 0.15s; }
-  .login-input:focus { border-color: var(--accent); }
-  .btn-login { width: 100%; background: var(--accent); color: white; border: none; border-radius: 8px; padding: 10px 0; font-size: 13px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; margin-top: 4px; }
-  .btn-login:hover { background: var(--accent-hover); }
-  .login-error { font-size: 12px; color: var(--stop-fg); text-align: center; display: none; }
+  /* ── Login ── */
+  .login-screen { display: flex; flex-direction: column; padding: 24px 18px; gap: 12px; height: 100%; justify-content: center; }
+  .login-logo { display: flex; align-items: center; gap: 8px; justify-content: center; margin-bottom: 4px; }
+  .login-title { font-size: 15px; font-weight: 600; color: var(--text); text-align: center; letter-spacing: -0.2px; }
+  .login-label { font-size: 11px; font-weight: 500; color: var(--text-sec); margin-bottom: 4px; display: block; }
+  .login-input {
+    width: 100%; padding: 7px 10px;
+    background: rgba(255,255,255,0.6);
+    border: 0.5px solid var(--border);
+    border-radius: 7px; font-size: 13px; color: var(--text);
+    font-family: inherit; outline: none;
+    backdrop-filter: blur(10px);
+  }
+  @media (prefers-color-scheme: dark) {
+    .login-input { background: rgba(255,255,255,0.08); }
+  }
+  .login-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(13,148,136,0.25); }
+  .btn-login {
+    width: 100%; background: var(--accent); color: white; border: none;
+    border-radius: 7px; padding: 8px 0; font-size: 13px; font-weight: 500;
+    cursor: pointer; font-family: inherit; letter-spacing: -0.1px;
+  }
+  .btn-login:hover { background: var(--accent-dark); }
+  .login-error { font-size: 11px; color: var(--red); text-align: center; display: none; }
 
   /* ── Header ── */
-  .popup-header { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
-  .header-icon { width: 24px; height: 24px; background: var(--accent-bg); border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .header-title { font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700; color: var(--text); flex: 1; }
-  .btn-icon { background: none; border: none; cursor: pointer; color: var(--muted); padding: 3px; border-radius: 5px; display: flex; align-items: center; }
-  .btn-icon:hover { color: var(--text); }
+  .popup-header {
+    padding: 10px 12px 8px;
+    border-bottom: 0.5px solid var(--separator);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .header-icon {
+    width: 22px; height: 22px;
+    background: rgba(13,148,136,0.15);
+    border-radius: 5px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .header-title { font-size: 13px; font-weight: 600; color: var(--text); flex: 1; letter-spacing: -0.2px; }
+  .btn-icon {
+    background: none; border: none; cursor: pointer; color: var(--text-sec);
+    padding: 3px; border-radius: 4px; display: flex; align-items: center; opacity: 0.7;
+  }
+  .btn-icon:hover { opacity: 1; background: var(--bg-hover); }
 
-  /* ── Timer section ── */
-  .timer-section { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); }
-  .timer-label { font-size: 10px; font-weight: 600; color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 8px; }
-  .timer-row { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
-  .project-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
-  .branch-name { font-size: 11px; color: var(--muted); }
-  .timer-display { font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
-  .progress-bar { height: 4px; background: var(--border); border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+  /* ── Timer ── */
+  .timer-section { padding: 10px 12px 8px; border-bottom: 0.5px solid var(--separator); }
+  .timer-label { font-size: 10px; font-weight: 600; color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 7px; }
+  .timer-row { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 7px; }
+  .project-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 1px; letter-spacing: -0.1px; }
+  .branch-name { font-size: 11px; color: var(--text-sec); }
+  .timer-display { font-size: 22px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.5px; line-height: 1; }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
   .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; }
   .timer-actions { display: flex; gap: 6px; }
-  .btn-action { flex: 1; border: none; border-radius: 7px; padding: 6px 0; font-size: 11px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; gap: 4px; }
-  .btn-pause { background: var(--border); color: var(--text); }
-  .btn-stop { background: var(--stop-bg); color: var(--stop-fg); }
+  .btn-action {
+    flex: 1; border: none; border-radius: 6px; padding: 6px 0;
+    font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .btn-pause { background: var(--bg-hover); color: var(--text); }
+  .btn-pause:hover { background: var(--bg-pressed); }
+  .btn-stop { background: var(--red-bg); color: var(--red); }
+  .btn-stop:hover { background: rgba(255,59,48,0.18); }
 
   /* ── No timer ── */
-  .no-timer { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); text-align: center; }
-  .no-timer-text { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .no-timer { padding: 10px 12px 8px; border-bottom: 0.5px solid var(--separator); text-align: center; }
+  .no-timer-text { font-size: 12px; color: var(--text-sec); margin-bottom: 7px; }
 
   /* ── Projets ── */
-  .projects-section { padding: 8px 10px 6px; flex: 1; overflow-y: auto; }
-  .section-label { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 4px; padding: 0 4px; }
-  .project-list { display: flex; flex-direction: column; gap: 1px; }
-  .project-item { display: flex; align-items: center; gap: 7px; padding: 6px 7px; border-radius: 7px; cursor: pointer; }
-  .project-item:hover { background: var(--border); }
-  .project-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .projects-section { padding: 6px 8px 4px; flex: 1; overflow-y: auto; }
+  .section-label { font-size: 10px; font-weight: 600; color: var(--text-sec); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 2px; padding: 0 4px; }
+  .project-list { display: flex; flex-direction: column; }
+  .project-item { display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+  .project-item:hover { background: var(--bg-hover); }
+  .project-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
   .project-item-name { font-size: 12px; color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .project-budget { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .project-budget { font-size: 11px; color: var(--text-sec); }
 
   /* ── Start ── */
-  .start-section { padding: 7px 10px 8px; border-top: 1px solid var(--border); }
-  .btn-start { width: 100%; background: var(--accent); color: white; border: none; border-radius: 8px; padding: 8px 0; font-size: 12px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .btn-start:hover { background: var(--accent-hover); }
+  .start-section { padding: 6px 8px 7px; border-top: 0.5px solid var(--separator); }
+  .btn-start {
+    width: 100%; background: var(--accent); color: white; border: none;
+    border-radius: 7px; padding: 7px 0; font-size: 12px; font-weight: 500;
+    cursor: pointer; font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn-start:hover { background: var(--accent-dark); }
 
   /* ── Footer ── */
-  .popup-footer { padding: 6px 14px 8px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; }
-  .popup-footer a { font-size: 11px; color: var(--muted); text-decoration: none; }
+  .popup-footer {
+    padding: 5px 12px 7px;
+    border-top: 0.5px solid var(--separator);
+    display: flex; justify-content: space-between;
+  }
+  .popup-footer a { font-size: 11px; color: var(--text-sec); text-decoration: none; }
   .popup-footer a:hover { color: var(--text); }
 
   .hidden { display: none !important; }
-  .spinner { font-size: 11px; color: var(--muted); text-align: center; padding: 8px 0; }
+  .spinner { font-size: 11px; color: var(--text-sec); text-align: center; padding: 8px 0; }
 </style>
 </head>
 <body>
