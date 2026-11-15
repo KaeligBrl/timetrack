@@ -55,6 +55,9 @@ export type TimeEntry = {
 /**
  * Supabase Database type map — used as the generic parameter for
  * createBrowserClient<Database>() / createServerClient<Database>().
+ *
+ * Each table entry includes `Relationships: []` to satisfy the GenericTable
+ * constraint required by @supabase/supabase-js v2.119+.
  */
 export type Database = {
   public: {
@@ -63,33 +66,41 @@ export type Database = {
         Row: Profile;
         Insert: Omit<Profile, 'created_at'> & { created_at?: string };
         Update: Partial<Omit<Profile, 'id'>>;
+        Relationships: [];
       };
       projects: {
         Row: Project;
         Insert: Omit<Project, 'id' | 'created_at'> & { id?: string; created_at?: string };
         Update: Partial<Omit<Project, 'id' | 'created_by' | 'created_at'>>;
+        Relationships: [];
       };
       project_members: {
         Row: ProjectMember;
         Insert: Omit<ProjectMember, 'joined_at'> & { joined_at?: string };
         Update: never;
+        Relationships: [];
       };
       branches: {
         Row: Branch;
         Insert: Omit<Branch, 'id' | 'created_at'> & { id?: string; created_at?: string };
         Update: Partial<Omit<Branch, 'id' | 'project_id' | 'created_at'>>;
+        Relationships: [];
       };
       branch_assignments: {
         Row: BranchAssignment;
         Insert: Omit<BranchAssignment, 'assigned_at'> & { assigned_at?: string };
         Update: never;
+        Relationships: [];
       };
       time_entries: {
         Row: TimeEntry;
         Insert: Omit<TimeEntry, 'id' | 'created_at'> & { id?: string; created_at?: string };
         Update: Partial<Omit<TimeEntry, 'id' | 'user_id' | 'created_at'>>;
+        Relationships: [];
       };
     };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
     Enums: {
       project_status: 'active' | 'archived';
     };
