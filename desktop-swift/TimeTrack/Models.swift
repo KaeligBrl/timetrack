@@ -44,3 +44,58 @@ struct TimeEntry: Codable, Identifiable {
         }
     }
 }
+
+// ── Project detail ────────────────────────────────────────────────────────────
+
+struct BranchWithStats: Codable, Identifiable {
+    let id: String
+    let name: String
+    let project_id: String
+    let allocated_hours: Double?
+    let branch_assignments: [BranchAssignment]
+    var logged_seconds: Int = 0
+
+    struct BranchAssignment: Codable {
+        let user_id: String
+        let profiles: AssigneeProfile?
+        struct AssigneeProfile: Codable {
+            let first_name: String?
+            let last_name: String?
+            let full_name: String?
+        }
+        var displayName: String {
+            let parts = [profiles?.first_name, profiles?.last_name].compactMap { $0 }.filter { !$0.isEmpty }
+            if !parts.isEmpty { return parts.joined(separator: " ") }
+            return profiles?.full_name ?? user_id
+        }
+    }
+
+    var allocatedSeconds: Int { Int((allocated_hours ?? 0) * 3600) }
+    var consumedPct: Int {
+        guard allocatedSeconds > 0 else { return 0 }
+        return Int(Double(logged_seconds) / Double(allocatedSeconds) * 100)
+    }
+    var remainingSeconds: Int { max(0, allocatedSeconds - logged_seconds) }
+}
+
+struct ProjectMember: Codable, Identifiable {
+    let id: String
+    let first_name: String?
+    let last_name: String?
+    let full_name: String?
+    let email: String?
+    var displayName: String {
+        let parts = [first_name, last_name].compactMap { $0 }.filter { !$0.isEmpty }
+        if !parts.isEmpty { return parts.joined(separator: " ") }
+        return full_name ?? email ?? id
+    }
+}
+
+struct HistoryEntry: Identifiable {
+    let id: String
+    let branchName: String
+    let userName: String
+    let startedAt: Date
+    let endedAt: Date
+    let totalSeconds: Int
+}

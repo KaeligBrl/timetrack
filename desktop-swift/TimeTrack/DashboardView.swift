@@ -1,5 +1,23 @@
 import SwiftUI
 
+func openProjectWindow(project: Project) {
+    let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700),
+        styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+        backing: .buffered,
+        defer: false
+    )
+    window.title = project.name
+    window.center()
+    window.minSize = NSSize(width: 800, height: 500)
+    window.contentViewController = NSHostingController(
+        rootView: ProjectDetailView(projectId: project.id, projectName: project.name)
+    )
+    window.makeKeyAndOrderFront(nil)
+    window.orderFrontRegardless()
+    NSApp.activate(ignoringOtherApps: true)
+}
+
 struct DashboardView: View {
     @StateObject private var vm = DashboardViewModel()
 
@@ -50,7 +68,12 @@ struct DashboardView: View {
                         } else {
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                                 ForEach(vm.projects) { project in
-                                    ProjectCardView(project: project)
+                                    Button(action: {
+                                        openProjectWindow(project: project)
+                                    }) {
+                                        ProjectCardView(project: project)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
                         }
