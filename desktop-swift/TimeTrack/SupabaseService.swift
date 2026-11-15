@@ -52,8 +52,20 @@ class SupabaseService: ObservableObject {
     private func get<T: Decodable>(_ path: String) async throws -> T {
         var req = URLRequest(url: URL(string: "\(baseURL)\(path)")!)
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
-        let (data, _) = try await URLSession.shared.data(for: req)
-        return try JSONDecoder().decode(T.self, from: data)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let body = String(data: data, encoding: .utf8) ?? "nil"
+            print("[SupabaseService] get error \(status) on \(path): \(body)")
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: "HTTP \(status): \(body)"])
+        }
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            print("[SupabaseService] decode error on \(path):", error)
+            print("[SupabaseService] raw data:", String(data: data, encoding: .utf8) ?? "nil")
+            throw error
+        }
     }
 
     private func post(_ path: String, body: [String: String] = [:]) async throws -> Data {
