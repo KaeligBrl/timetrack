@@ -43,66 +43,48 @@ describe('startTimer', () => {
 })
 
 describe('stopTimer', () => {
-  it('updates ended_at and returns the stopped entry', async () => {
-    const updateChain = {
-      update: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      select: vi.fn().mockResolvedValue({ data: [mockStoppedEntry], error: null }),
-    }
-    const supabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
-      },
-      from: vi.fn().mockReturnValue(updateChain),
-    } as any // partial mock satisfying the runtime contract
+  it('calls rpc stop_timer and returns the stopped entry', async () => {
+    const rpcMock = vi.fn().mockResolvedValue({ data: [mockStoppedEntry], error: null })
+    const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const result = await stopTimer(supabase)
 
-    expect(supabase.from).toHaveBeenCalledWith('time_entries')
-    expect(result).toMatchObject({ ended_at: '2024-01-01T11:00:00Z' })
+    expect(rpcMock).toHaveBeenCalledWith('stop_timer')
+    expect(result).toMatchObject({ ended_at: '2024-01-01T11:00:00Z', duration_seconds: 3600 })
   })
 
-  it('returns no_active_timer when none running', async () => {
-    // Simulate an empty data array — 0 rows updated
-    const updateChain = {
-      update: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      select: vi.fn().mockResolvedValue({ data: [], error: null }),
-    }
-    const supabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
-      },
-      from: vi.fn().mockReturnValue(updateChain),
-    } as any // partial mock satisfying the runtime contract
+  it('returns no_active_timer when none running (rpc returns 0 rows)', async () => {
+    // RPC success but 0 rows returned → no active timer
+    const rpcMock = vi.fn().mockResolvedValue({ data: [], error: null })
+    const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const result = await stopTimer(supabase)
 
     expect(result).toEqual({ error: 'no_active_timer' })
   })
 
-  it('is idempotent — returns no_active_timer when called twice', async () => {
-    // First call: 1 row updated
-    // Second call: 0 rows updated → no_active_timer
-    let callCount = 0
-    const makeChain = (rows: unknown[]) => ({
-      update: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      select: vi.fn().mockResolvedValue({ data: rows, error: null }),
-    })
+  it('propagates a real DB error (not masked as no_active_timer)', async () => {
+    // A connection/permission error must not silently become 'no_active_timer'
+    const rpcMock = vi.fn().mockResolvedValue({ data: null, error: { message: 'connection refused' } })
+    const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
-    const supabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
-      },
-      from: vi.fn().mockImplementation(() => {
-        callCount++
-        return callCount === 1 ? makeChain([mockStoppedEntry]) : makeChain([])
-      }),
-    } as any // partial mock satisfying the runtime contract
+    const result = await stopTimer(supabase)
+
+    expect(result).toEqual({ error: 'connection refused' })
+  })
+
+  it('is idempotent — returns no_active_timer when called twice', async () => {
+    // First call: 1 row returned; second call: 0 rows → no_active_timer
+    let callCount = 0
+    const rpcMock = vi.fn().mockImplementation(() => {
+      callCount++
+      return Promise.resolve(
+        callCount === 1
+          ? { data: [mockStoppedEntry], error: null }
+          : { data: [], error: null },
+      )
+    })
+    const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const first = await stopTimer(supabase)
     const second = await stopTimer(supabase)

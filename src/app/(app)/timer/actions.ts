@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createServerClient } from '@/lib/supabase/server'
 import { startTimer, stopTimer } from '@/lib/timer'
+import { getUserBranchesForProject } from '@/lib/queries'
 import type { TimeEntry } from '@/types/database'
 
 /**
@@ -26,7 +27,7 @@ export async function startTimerAction(
  * Server action — stops the currently running timer for the authenticated user.
  * Revalidates dashboard and project pages.
  */
-export async function stopTimerAction(): Promise<TimeEntry | { error: 'no_active_timer' }> {
+export async function stopTimerAction(): Promise<TimeEntry | { error: string }> {
   const supabase = await createServerClient()
   const result = await stopTimer(supabase)
 
@@ -45,6 +46,5 @@ export async function getUserBranchesAction(project_id: string) {
   const { data: { user }, error: authError } = await supabase.auth.getUser()
   if (authError || !user) return []
 
-  const { getUserBranchesForProject } = await import('@/lib/queries')
   return getUserBranchesForProject(supabase, project_id, user.id)
 }

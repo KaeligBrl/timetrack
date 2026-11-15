@@ -26,33 +26,22 @@ export async function startTimer(
 }
 
 /**
- * Stops the currently running timer for the authenticated user by setting
- * `ended_at = now()` and computing `duration_seconds`.
+ * Calls the `stop_timer` Postgres RPC, which atomically:
+ * 1. Sets `ended_at = now()` on the user's running timer.
+ * 2. Computes `duration_seconds = EXTRACT(EPOCH FROM (now() - started_at))`.
  *
- * Returns the updated TimeEntry on success, or `{ error: 'no_active_timer' }`
- * when no open entry exists (idempotent — safe to call twice).
+ * Returns the updated TimeEntry on success.
+ * Returns `{ error: 'no_active_timer' }` when no open entry exists (idempotent).
+ * Returns `{ error: string }` with the DB error message for any other failure,
+ * so connection failures are not silently misreported as "no timer running".
  */
 export async function stopTimer(
   supabase: SupabaseDb,
-): Promise<TimeEntry | { error: 'no_active_timer' }> {
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
-  if (authError || !user) return { error: 'no_active_timer' }
+): Promise<TimeEntry | { error: string }> {
+  const { data, error } = await supabase.rpc('stop_timer')
 
-  const now = new Date().toISOString()
-
-  const { data, error } = await supabase
-    .from('time_entries')
-    .update({
-      ended_at: now,
-      // duration_seconds is computed server-side by DB default/trigger in production;
-      // here we provide a client-side estimate. The RPC path is preferred for atomic ops.
-      duration_seconds: null,
-    })
-    .eq('user_id', user.id)
-    .is('ended_at', null)
-    .select()
-
-  if (error) return { error: 'no_active_timer' }
+  // Distinguish a real DB error from "0 rows updated" (no active timer).
+  if (error) return { error: error.message }
 
   const rows = data as TimeEntry[] | null
   if (!rows || rows.length === 0) return { error: 'no_active_timer' }

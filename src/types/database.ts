@@ -110,6 +110,10 @@ export type Database = {
         Args: { p_branch_id: string };
         Returns: TimeEntry[];
       };
+      stop_timer: {
+        Args: Record<string, never>;
+        Returns: TimeEntry[];
+      };
     };
     Enums: {
       project_status: 'active' | 'archived';
