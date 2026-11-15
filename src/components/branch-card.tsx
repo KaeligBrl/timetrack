@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
-import { stopTimerAction } from '@/app/(app)/timer/actions'
+import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
 interface BranchCardProps {
@@ -60,10 +61,26 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
 
   const barWidth = Math.min(consumed_pct, 100)
   const [isStopping, startStopTransition] = useTransition()
+  const [isStarting, startStartTransition] = useTransition()
+  const [startError, setStartError] = useState<string | null>(null)
+  const router = useRouter()
 
   function handleStop() {
     startStopTransition(async () => {
       await stopTimerAction()
+      router.refresh()
+    })
+  }
+
+  function handleStart() {
+    setStartError(null)
+    startStartTransition(async () => {
+      const result = await startTimerAction(branch.id)
+      if ('error' in result) {
+        setStartError(result.error === 'not_assigned' ? 'Vous n\'êtes pas assigné à cette tâche.' : 'Impossible de démarrer.')
+      } else {
+        router.refresh()
+      }
     })
   }
 
@@ -104,7 +121,7 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
         )}
 
         {/* Active timer — ticks client-side */}
-        {activeEntry && (
+        {activeEntry ? (
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-mono text-primary font-medium">
               ● En cours · {activeUserName} · {formatSeconds(elapsed)}
@@ -118,6 +135,19 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
             >
               {isStopping ? '…' : '■ Arrêter'}
             </Button>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 w-full text-xs text-primary border-primary/30 hover:bg-primary/5"
+              onClick={handleStart}
+              disabled={isStarting}
+            >
+              {isStarting ? 'Démarrage…' : '▶ Lancer le timer'}
+            </Button>
+            {startError && <p className="text-xs text-destructive">{startError}</p>}
           </div>
         )}
       </CardContent>
