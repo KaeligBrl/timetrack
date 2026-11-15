@@ -3,9 +3,21 @@
 import { useState, useTransition, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import type { ProjectMemberOption } from '@/lib/project-members'
 import { createProjectAction } from '@/app/(app)/dashboard/actions'
 
-export function CreateProjectDialog() {
+type Props = {
+  availableUsers: ProjectMemberOption[]
+}
+
+function displayName(member: ProjectMemberOption) {
+  return [member.first_name, member.last_name].filter(Boolean).join(' ')
+    || member.full_name
+    || member.email
+    || 'Utilisateur sans nom'
+}
+
+export function CreateProjectDialog({ availableUsers }: Props) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -47,7 +59,9 @@ export function CreateProjectDialog() {
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <h2 id="create-project-title" className="text-lg font-semibold">Nouveau projet</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Donnez un nom à votre projet pour commencer.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Donnez un nom au projet et choisissez le membre à ajouter.
+                </p>
               </div>
               <button
                 type="button"
@@ -71,6 +85,33 @@ export function CreateProjectDialog() {
                   maxLength={80}
                   autoFocus
                 />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="project-member" className="text-sm font-medium">
+                  Membre à ajouter
+                </label>
+                <select
+                  id="project-member"
+                  name="member_id"
+                  defaultValue=""
+                  disabled={availableUsers.length === 0}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <option value="">
+                    {availableUsers.length > 0
+                      ? 'Aucun membre supplémentaire'
+                      : 'Aucun autre utilisateur inscrit'}
+                  </option>
+                  {availableUsers.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {displayName(member)}{member.email ? ` · ${member.email}` : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Tu seras automatiquement ajouté comme créateur du projet.
+                </p>
               </div>
 
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
