@@ -222,8 +222,8 @@ async fn open_main_window(app: AppHandle) {
 }
 
 #[tauri::command]
-async fn toggle_popup(app: AppHandle, state: State<'_, AppState>) {
-    let mut visible = state.popup_visible.lock().unwrap();
+async fn toggle_popup(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut visible = state.popup_visible.lock().map_err(|e| e.to_string())?;
     if let Some(popup) = app.get_webview_window("popup") {
         if *visible {
             let _ = popup.hide();
@@ -234,6 +234,7 @@ async fn toggle_popup(app: AppHandle, state: State<'_, AppState>) {
             *visible = true;
         }
     }
+    Ok(())
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
