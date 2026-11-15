@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { signIn } from './actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -81,6 +82,10 @@ export default function LoginPage() {
               />
             </div>
 
+            <div className="-mt-2 text-right">
+              <Link href="/mot-de-passe-oublie" className="text-sm text-primary hover:underline">Mot de passe oublié ?</Link>
+            </div>
+
             {error && (
               <p
                 role="alert"
@@ -95,7 +100,7 @@ export default function LoginPage() {
             </Button>
           </form>
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            Pas encore de compte ? <Link href="/signup" className="font-medium text-primary hover:underline">Créer un compte</Link>
+            Pas encore de compte ? <Link href="/inscription" className="font-medium text-primary hover:underline">Créer un compte</Link>
           </p>
         </CardContent>
       </Card>
