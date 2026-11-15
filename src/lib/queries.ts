@@ -103,6 +103,26 @@ export async function removeProjectMember(
   project_id: string,
   user_id: string,
 ): Promise<void> {
+  // Remove branch assignments first so a removed member is no longer
+  // assigned to any branch of this project.
+  const { data: branches, error: branchesError } = await supabase
+    .from('branches')
+    .select('id')
+    .eq('project_id', project_id)
+
+  if (branchesError) throw new Error(branchesError.message)
+
+  const branchIds = (branches ?? []).map((branch) => branch.id)
+  if (branchIds.length > 0) {
+    const { error: assignmentsError } = await supabase
+      .from('branch_assignments')
+      .delete()
+      .in('branch_id', branchIds)
+      .eq('user_id', user_id)
+
+    if (assignmentsError) throw new Error(assignmentsError.message)
+  }
+
   const { error } = await supabase
     .from('project_members')
     .delete()
