@@ -7,6 +7,8 @@ import {
   type RecentTimeEntry,
 } from '@/lib/queries'
 import { getRegisteredProjectMembers, type ProjectMemberOption } from '@/lib/project-members'
+import { getCalendarEntries } from '@/lib/calendar'
+import { ActivityCalendar } from '@/components/activity-calendar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
 import { DashboardTimer } from '@/components/dashboard-timer'
@@ -15,7 +17,7 @@ import { formatSeconds } from '@/lib/utils'
 
 /**
  * Time-tracking dashboard.
- * Shows the active timer, recent activity and the user's active projects.
+ * Shows the active timer, the user's personal calendar and active projects.
  */
 export default async function DashboardPage() {
   const supabase = await createServerClient()
@@ -24,6 +26,15 @@ export default async function DashboardPage() {
   let projects: ProjectWithMemberCount[] = []
   let availableUsers: ProjectMemberOption[] = []
   let recentEntries: RecentTimeEntry[] = []
+
+  const rangeStart = new Date()
+  rangeStart.setDate(rangeStart.getDate() - 90)
+  rangeStart.setHours(0, 0, 0, 0)
+  const rangeEnd = new Date()
+  rangeEnd.setDate(rangeEnd.getDate() + 90)
+  rangeEnd.setHours(23, 59, 59, 999)
+
+  let calendarEntries = await getCalendarEntries(supabase, rangeStart, rangeEnd, { ownOnly: true })
 
   try {
     projects = await getProjects(supabase)
@@ -69,6 +80,8 @@ export default async function DashboardPage() {
       <div className="flex justify-end">
         <ManualTimeEntryForm projects={projects} />
       </div>
+
+      <ActivityCalendar entries={calendarEntries} currentUserId={user?.id ?? ''} />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
