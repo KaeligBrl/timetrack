@@ -363,3 +363,34 @@ export async function getHistory(
     (a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime(),
   )
 }
+
+/** A recent time entry enriched with its branch and project labels. */
+export type RecentTimeEntry = TimeEntry & {
+  branches: {
+    id: string
+    name: string
+    projects: { id: string; name: string; slug: string }
+  }
+}
+
+/**
+ * Returns the authenticated user's latest time entries, including the
+ * branch and project names used by the time-tracking dashboard.
+ */
+export async function getRecentTimeEntries(
+  supabase: SupabaseDb,
+  limit = 8,
+): Promise<RecentTimeEntry[]> {
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return []
+
+  const { data, error } = await supabase
+    .from('time_entries')
+    .select('*, branches!inner(id, name, projects!inner(id, name, slug))')
+    .eq('user_id', user.id)
+    .order('started_at', { ascending: false })
+    .limit(limit)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as unknown as RecentTimeEntry[]
+}
