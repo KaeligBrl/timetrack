@@ -84,14 +84,51 @@ class ActivityCalendarViewModel: ObservableObject {
         }
     }
 
-    func entriesFor(day: Date) -> [CalendarEntry] {
+    func entriesFor(day: Date) -> [MergedBlock] {
         let cal = Calendar.current
-        return entries.filter { cal.isDate($0.startedAt, inSameDayAs: day) }
+        let dayEntries = entries
+            .filter { cal.isDate($0.startedAt, inSameDayAs: day) }
             .sorted { $0.startedAt < $1.startedAt }
+        return mergeConsecutive(dayEntries)
+    }
+
+    struct MergedBlock: Identifiable {
+        let id: String
+        let branchId: String
+        let branchName: String
+        let projectName: String
+        let startedAt: Date
+        var endedAt: Date
+        var totalSeconds: Int
+        var count: Int
+    }
+
+    private func mergeConsecutive(_ sorted: [CalendarEntry]) -> [MergedBlock] {
+        let gapSeconds: Double = 10 * 60 // 10 min
+        var result: [MergedBlock] = []
+        for entry in sorted {
+            let entryEnd = entry.endedAt
+            if var last = result.last,
+               last.branchId == entry.branchId,
+               entry.startedAt.timeIntervalSince(last.endedAt) <= gapSeconds {
+                last.endedAt     = entryEnd
+                last.totalSeconds += entry.durationSeconds
+                last.count       += 1
+                result[result.count - 1] = last
+            } else {
+                result.append(MergedBlock(
+                    id: entry.id, branchId: entry.branchId,
+                    branchName: entry.branchName, projectName: entry.projectName,
+                    startedAt: entry.startedAt, endedAt: entryEnd,
+                    totalSeconds: entry.durationSeconds, count: 1
+                ))
+            }
+        }
+        return result
     }
 
     func totalSecondsFor(day: Date) -> Int {
-        entriesFor(day: day).reduce(0) { $0 + $1.durationSeconds }
+        entriesFor(day: day).reduce(0) { $0 + $1.totalSeconds }
     }
 
     func goBack() {
@@ -318,7 +355,7 @@ struct WeekDayHeader: View {
 
 struct WeekDayColumn: View {
     let day: Date
-    let entries: [CalendarEntry]
+    let entries: [ActivityCalendarViewModel.MergedBlock]
     let hourHeight: CGFloat
     let dayStartHour: Double
     let dayEndHour: Double
@@ -339,27 +376,35 @@ struct WeekDayColumn: View {
                     }
                 }
 
-                // Entrées clippées à la plage visible
-                ForEach(entries) { entry in
+                // Blocs fusionnés
+                ForEach(entries) { block in
                     let cal = Calendar.current
-                    let startH2 = Double(cal.component(.hour, from: entry.startedAt))
-                              + Double(cal.component(.minute, from: entry.startedAt)) / 60.0
-                    let endH2   = startH2 + Double(entry.durationSeconds) / 3600.0
+                    let startH2 = Double(cal.component(.hour, from: block.startedAt))
+                              + Double(cal.component(.minute, from: block.startedAt)) / 60.0
+                    let endH2   = Double(cal.component(.hour, from: block.endedAt))
+                              + Double(cal.component(.minute, from: block.endedAt)) / 60.0
 
                     let clippedStart = max(startH2, dayStartHour)
                     let clippedEnd   = min(endH2,   dayEndHour)
-                    guard clippedEnd > clippedStart else { return AnyView(EmptyView()) }
+                    if clippedEnd > clippedStart {
+                        let offsetY = CGFloat(clippedStart - dayStartHour) * hourHeight
+                        let blockH  = max(16, CGFloat(clippedEnd - clippedStart) * hourHeight)
 
-                    let offsetY = CGFloat(clippedStart - dayStartHour) * hourHeight
-                    let blockH  = max(16, CGFloat(clippedEnd - clippedStart) * hourHeight)
-
-                    return AnyView(
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(entry.branchName)
-                                .font(.system(size: 10, weight: .semibold))
-                                .lineLimit(1)
+                            HStack(spacing: 3) {
+                                if block.count > 1 {
+                                    Text("\(block.count)×")
+                                        .font(.system(size: 8, weight: .bold))
+                                        .padding(.horizontal, 2)
+                                        .background(Color.white.opacity(0.3))
+                                        .clipShape(RoundedRectangle(cornerRadius: 2))
+                                }
+                                Text(block.branchName)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .lineLimit(1)
+                            }
                             if blockH > 28 {
-                                Text(vm.formatDuration(entry.durationSeconds))
+                                Text(vm.formatDuration(block.totalSeconds))
                                     .font(.system(size: 9))
                             }
                         }
@@ -370,8 +415,8 @@ struct WeekDayColumn: View {
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 3))
                         .offset(x: 1, y: offsetY)
-                        .help("\(entry.branchName) · \(entry.projectName)\n\(vm.formatDuration(entry.durationSeconds))")
-                    )
+                        .help("\(block.branchName) · \(block.projectName)\n\(vm.formatDuration(block.totalSeconds))\(block.count > 1 ? " (\(block.count) sessions)" : "")")
+                    }
                 }
             }
         }
@@ -430,10 +475,10 @@ struct MonthCalendarView: View {
 
 struct MonthDayCell: View {
     let day: Date
-    let entries: [CalendarEntry]
+    let entries: [ActivityCalendarViewModel.MergedBlock]
     @ObservedObject var vm: ActivityCalendarViewModel
 
-    var total: Int { entries.reduce(0) { $0 + $1.durationSeconds } }
+    var total: Int { entries.reduce(0) { $0 + $1.totalSeconds } }
     var isToday: Bool { Calendar.current.isDateInToday(day) }
     var dayNum: Int { Calendar.current.component(.day, from: day) }
 

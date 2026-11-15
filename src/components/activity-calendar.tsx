@@ -52,6 +52,57 @@ function minutesOf(date: Date) {
   return date.getHours() * 60 + date.getMinutes()
 }
 
+interface MergedEntry {
+  id: string
+  branch_id: string
+  branch_name: string
+  project_id: string
+  project_name: string
+  user_id: string
+  user_name: string
+  started_at: string
+  ended_at: string | null
+  total_duration: number
+  count: number
+}
+
+function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
+  const GAP_MINUTES = 10
+  const sorted = [...entries].sort(
+    (a, b) => new Date(a.started_at).getTime() - new Date(b.started_at).getTime(),
+  )
+  const merged: MergedEntry[] = []
+  for (const entry of sorted) {
+    const entryStart = new Date(entry.started_at)
+    const entryEnd = entry.ended_at ? new Date(entry.ended_at) : new Date()
+    const last = merged[merged.length - 1]
+    if (last && last.branch_id === entry.branch_id) {
+      const lastEnd = last.ended_at ? new Date(last.ended_at) : new Date()
+      const gapMinutes = (entryStart.getTime() - lastEnd.getTime()) / 60000
+      if (gapMinutes <= GAP_MINUTES) {
+        last.ended_at = entry.ended_at
+        last.total_duration += entry.duration_seconds
+        last.count++
+        continue
+      }
+    }
+    merged.push({
+      id: entry.id,
+      branch_id: entry.branch_id,
+      branch_name: entry.branch_name,
+      project_id: entry.project_id,
+      project_name: entry.project_name,
+      user_id: entry.user_id,
+      user_name: entry.user_name,
+      started_at: entry.started_at,
+      ended_at: entry.ended_at,
+      total_duration: entry.duration_seconds,
+      count: 1,
+    })
+  }
+  return merged
+}
+
 function snap(value: number) {
   return Math.round(value / SNAP_MINUTES) * SNAP_MINUTES
 }
@@ -421,56 +472,35 @@ export function ActivityCalendar({
                   if (top <= 0 || top >= visibleDayHeight) return null
                   return <div key={hour} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top }} />
                 })}
-                {(grouped.get(dayKey(day)) ?? []).map((entry) => {
-                  const start = new Date(entry.started_at)
-                  const end = entry.ended_at ? new Date(entry.ended_at) : new Date()
+                {mergeConsecutiveEntries(grouped.get(dayKey(day)) ?? []).map((block) => {
+                  const start = new Date(block.started_at)
+                  const end = block.ended_at ? new Date(block.ended_at) : new Date()
                   const startMinute = minutesOf(start)
                   const endMinute = Math.max(startMinute + 15, Math.min(1440, minutesOf(end)))
-                  const own = entry.user_id === currentUserId
+                  const own = block.user_id === currentUserId
                   const clippedStart = Math.max(startMinute, startMinuteOfDay)
                   const clippedEnd = Math.min(endMinute, endMinuteOfDay)
                   if (clippedEnd <= clippedStart) return null
                   const top = ((clippedStart - startMinuteOfDay) / 60) * HOUR_HEIGHT
                   const height = Math.max(22, ((clippedEnd - clippedStart) / 60) * HOUR_HEIGHT)
-                  const duration = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000))
+                  const isMerged = block.count > 1
                   return (
                     <div
-                      key={entry.id}
-                      data-editing={entry.id}
-                      className={`group absolute z-10 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] shadow-sm ${own ? 'cursor-grab border-primary/40 bg-primary/15 text-foreground active:cursor-grabbing' : 'border-slate-300 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
-                      style={{ top, height, left: '3px', right: '3px', touchAction: 'none' }}
-                      onPointerDown={(event) => beginEdit(event, entry, day, 'move')}
-                      title={own ? 'Glisser pour déplacer' : entry.user_name}
+                      key={block.id}
+                      className={`group absolute z-10 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] shadow-sm ${own ? 'border-primary/40 bg-primary/15 text-foreground' : 'border-slate-300 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
+                      style={{ top, height, left: '3px', right: '3px' }}
+                      title={isMerged ? `${block.count} sessions · ${block.branch_name}` : block.branch_name}
                     >
                       <div className="flex items-center gap-1 truncate font-semibold">
-                        <GripVertical className="h-3 w-3 shrink-0 opacity-50" />
-                        {entry.branch_name}
+                        {isMerged && <span className="rounded bg-primary/20 px-0.5 text-[9px]">{block.count}×</span>}
+                        {block.branch_name}
                       </div>
-                      <div className="truncate opacity-80">{entry.project_name}</div>
-                      {showTeam && <div className="truncate opacity-70">{entry.user_name}</div>}
+                      <div className="truncate opacity-80">{block.project_name}</div>
+                      {showTeam && <div className="truncate opacity-70">{block.user_name}</div>}
                       <div className="truncate font-mono opacity-80">
-                        {formatTime(start)} – {entry.ended_at ? formatTime(end) : 'En cours'}
+                        {formatTime(start)} – {block.ended_at ? formatTime(end) : 'En cours'}
                       </div>
-                      <div className="truncate font-medium opacity-80">{formatSeconds(duration)}</div>
-                      {own && (
-                        <>
-                          <button
-                            type="button"
-                            aria-label="Modifier précisément cette activité"
-                            className="absolute right-1 top-1 rounded bg-background/80 p-0.5 opacity-0 hover:opacity-100 group-hover:opacity-100"
-                            onPointerDown={(event) => event.stopPropagation()}
-                            onClick={(event) => { event.stopPropagation(); openEditor(entry) }}
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Ajuster la durée"
-                            className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize bg-primary/20 opacity-0 group-hover:opacity-100"
-                            onPointerDown={(event) => beginEdit(event, entry, day, 'resize')}
-                          />
-                        </>
-                      )}
+                      <div className="truncate font-medium opacity-80">{formatSeconds(block.total_duration)}</div>
                     </div>
                   )
                 })}
