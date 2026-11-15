@@ -86,7 +86,7 @@ export default async function DashboardPage() {
 
 function ProjectCard({ project }: { project: ProjectWithMemberCount }) {
   return (
-    <Link href={`/projects/${project.id}`} className="block">
+    <Link href={`/projects/${project.slug}`} className="block">
       <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
         <CardHeader className="pb-2">
           <CardTitle className="text-base">{project.name}</CardTitle>
