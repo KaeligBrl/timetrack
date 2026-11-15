@@ -43,7 +43,7 @@ export function HistoryTable({ sessions }: HistoryTableProps) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b bg-muted/50">
-            <th className="px-4 py-2 text-left font-medium text-muted-foreground">Branche</th>
+            <th className="px-4 py-2 text-left font-medium text-muted-foreground">Tâche</th>
             <th className="px-4 py-2 text-left font-medium text-muted-foreground">Membre</th>
             <th className="px-4 py-2 text-left font-medium text-muted-foreground">Date</th>
             <th className="px-4 py-2 text-left font-medium text-muted-foreground">Durée</th>
