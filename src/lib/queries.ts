@@ -4,30 +4,42 @@ import type { Project } from '@/types/database'
 
 type SupabaseDb = SupabaseClient<Database>
 
+/** Project row extended with the total number of members (derived from DB query). */
+export type ProjectWithMemberCount = Project & { member_count: number }
+
 /**
- * Returns all active projects where the current authenticated user is a member.
- * Uses an INNER JOIN on project_members to filter by membership.
+ * Returns all active projects where the current authenticated user is a member,
+ * each annotated with its total member count.
+ * Uses an INNER JOIN on project_members both to filter by membership and to
+ * retrieve the aggregate count returned by PostgREST.
  */
-export async function getProjects(supabase: SupabaseDb): Promise<Project[]> {
+export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemberCount[]> {
   const { data: { user }, error: userError } = await supabase.auth.getUser()
   if (userError || !user) return []
 
   const { data, error } = await supabase
     .from('projects')
-    .select('*, project_members!inner(user_id)')
+    .select('id, name, status, created_by, created_at, project_members!inner(count)')
     .eq('project_members.user_id', user.id)
     .eq('status', 'active')
 
   if (error) throw new Error(error.message)
 
-  // Strip the joined project_members field — only return Project columns.
-  // We cast each row to Record<string, unknown> before spreading because the
-  // Supabase join type includes the nested relation and TS cannot statically
-  // narrow the spread to just the Project keys.
+  // The query returns rows where project_members is an array of aggregate objects
+  // like [{ count: 3 }]. We cast to Record to access the joined field, since the
+  // Supabase TS type for custom selects cannot be inferred statically here.
   return (data ?? []).map((row) => {
-    const { project_members: _pm, ...project } = row as Record<string, unknown>
-    void _pm
-    return project as unknown as Project
+    const r = row as Record<string, unknown>
+    const membersAgg = r.project_members as Array<{ count: number }> | null
+    const member_count = Number(membersAgg?.[0]?.count ?? 0)
+    return {
+      id: r.id as string,
+      name: r.name as string,
+      status: r.status as 'active' | 'archived',
+      created_by: r.created_by as string,
+      created_at: r.created_at as string,
+      member_count,
+    }
   })
 }
 

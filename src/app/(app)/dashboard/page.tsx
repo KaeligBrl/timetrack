@@ -1,20 +1,20 @@
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
-import { getProjects } from '@/lib/queries'
+import { getProjects, type ProjectWithMemberCount } from '@/lib/queries'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createProjectAction, addMemberAction } from './actions'
-import type { Project } from '@/types/database'
 
 /**
  * Dashboard page — server component.
- * Loads the authenticated user's active projects and displays them as cards.
+ * Loads the authenticated user's active projects and displays them as cards
+ * with name, status and member count.
  * Also provides inline forms for creating a project and adding a member.
  */
 export default async function DashboardPage() {
   const supabase = await createServerClient()
-  let projects: Project[] = []
+  let projects: ProjectWithMemberCount[] = []
 
   try {
     projects = await getProjects(supabase)
@@ -83,14 +83,14 @@ export default async function DashboardPage() {
   )
 }
 
-function ProjectCard({ project }: { project: Project }) {
+function ProjectCard({ project }: { project: ProjectWithMemberCount }) {
   return (
     <Link href={`/projects/${project.id}`} className="block">
       <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
         <CardHeader className="pb-2">
           <CardTitle className="text-base">{project.name}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex items-center justify-between gap-2">
           <span
             className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
               project.status === 'active'
@@ -99,6 +99,9 @@ function ProjectCard({ project }: { project: Project }) {
             }`}
           >
             {project.status === 'active' ? 'Actif' : 'Archivé'}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {project.member_count} {project.member_count === 1 ? 'membre' : 'membres'}
           </span>
         </CardContent>
       </Card>
