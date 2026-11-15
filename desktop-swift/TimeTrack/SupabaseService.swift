@@ -15,6 +15,25 @@ class SupabaseService: ObservableObject {
         isLoggedIn = accessToken != nil
     }
 
+    func refreshIfNeeded() async {
+        guard let refresh = UserDefaults.standard.string(forKey: "tt_refresh_token") else { return }
+        let url = URL(string: "\(baseURL)/auth/v1/token?grant_type=refresh_token")!
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(anonKey, forHTTPHeaderField: "apikey")
+        req.httpBody = try? JSONEncoder().encode(["refresh_token": refresh])
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let auth = try? JSONDecoder().decode(AuthResponse.self, from: data) else {
+            signOut(); return
+        }
+        accessToken = auth.access_token
+        UserDefaults.standard.set(auth.access_token, forKey: "tt_access_token")
+        if let newRefresh = auth.refresh_token {
+            UserDefaults.standard.set(newRefresh, forKey: "tt_refresh_token")
+        }
+    }
+
     // ── Auth ──────────────────────────────────────────────────────────────────
 
     func signIn(email: String, password: String) async throws {
@@ -30,6 +49,9 @@ class SupabaseService: ObservableObject {
         accessToken = auth.access_token
         isLoggedIn = true
         UserDefaults.standard.set(auth.access_token, forKey: "tt_access_token")
+        if let refresh = auth.refresh_token {
+            UserDefaults.standard.set(refresh, forKey: "tt_refresh_token")
+        }
     }
 
     func signOut() {
@@ -52,8 +74,16 @@ class SupabaseService: ObservableObject {
     private func get<T: Decodable>(_ path: String) async throws -> T {
         var req = URLRequest(url: URL(string: "\(baseURL)\(path)")!)
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
-        let (data, response) = try await URLSession.shared.data(for: req)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        var (data, response) = try await URLSession.shared.data(for: req)
+        var status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // Token expiré → refresh automatique et retry
+        if status == 401 {
+            await refreshIfNeeded()
+            var req2 = URLRequest(url: URL(string: "\(baseURL)\(path)")!)
+            authHeaders().forEach { req2.setValue($1, forHTTPHeaderField: $0) }
+            (data, response) = try await URLSession.shared.data(for: req2)
+            status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        }
         if status >= 400 {
             let body = String(data: data, encoding: .utf8) ?? "nil"
             print("[SupabaseService] get error \(status) on \(path): \(body)")
