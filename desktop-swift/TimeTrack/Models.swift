@@ -11,7 +11,7 @@ struct AuthUser: Codable {
     let email: String?
 }
 
-struct Project: Codable, Identifiable {
+struct Project: Codable, Identifiable, Hashable {
     let id: String
     let name: String
     let slug: String
