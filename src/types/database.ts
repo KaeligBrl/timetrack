@@ -16,6 +16,7 @@ export type Profile = {
 export type Project = {
   id: string;
   name: string;
+  slug: string;
   status: 'active' | 'archived';
   created_by: string;
   created_at: string;
