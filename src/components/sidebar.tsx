@@ -22,6 +22,8 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   const projects = await getProjects(supabase)
+  const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle() : { data: null }
+  const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
   return (
     <aside className="flex w-56 flex-col border-r bg-card px-4 py-6">
@@ -39,6 +41,8 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
           Projets
         </Link>
 
+        <Link href="/profile" className="flex items-center rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors">Mon profil</Link>
+
         {/* Active timer badge — Realtime with 5 s poll fallback */}
         {user && (
           <ActiveTimerBadge
@@ -55,7 +59,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
       <div className="space-y-1">
         {user && (
           <p className="truncate px-3 py-1 text-xs text-muted-foreground">
-            {user.email}
+            {displayName}
           </p>
         )}
         <form action={signOut}>
