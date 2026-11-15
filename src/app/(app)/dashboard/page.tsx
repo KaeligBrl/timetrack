@@ -49,13 +49,44 @@ export default async function DashboardPage() {
   }
 
   try {
-    recentEntries = await getRecentTimeEntries(supabase, 8)
+    recentEntries = await getRecentTimeEntries(supabase, 100)
   } catch (err) {
     console.error('[DashboardPage] Failed to load recent time entries:', err)
   }
 
   const activeEntry = recentEntries.find((entry) => entry.ended_at === null) ?? null
-  const completedEntries = recentEntries.filter((entry) => entry.ended_at !== null)
+  const completedEntries = Array.from(
+    recentEntries
+      .filter((entry) => entry.ended_at !== null)
+      .reduce((groups, entry) => {
+        // Regrouper les sessions d'une même tâche sur une même journée
+        // (date française), tout en conservant chaque entrée en base.
+        const day = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Paris',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date(entry.started_at))
+        const key = `${entry.branch_id}::${day}`
+        const existing = groups.get(key)
+
+        if (existing) {
+          existing.duration_seconds += entry.duration_seconds ?? 0
+          if (new Date(entry.started_at) > new Date(existing.started_at)) {
+            existing.started_at = entry.started_at
+          }
+        } else {
+          groups.set(key, {
+            ...entry,
+            id: key,
+            duration_seconds: entry.duration_seconds ?? 0,
+          })
+        }
+
+        return groups
+      }, new Map<string, RecentTimeEntry & { duration_seconds: number }>())
+      .values(),
+  ).sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime())
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
