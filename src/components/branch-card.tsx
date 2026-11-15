@@ -47,10 +47,13 @@ export function BranchCard({ branch }: BranchCardProps) {
   }, [activeEntry])
 
   // Find the name of the user currently running the active timer
+  const activeAssignment = activeEntry
+    ? branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)
+    : null
   const activeUserName = activeEntry
-    ? (branch.branch_assignments.find(
-        (a) => a.user_id === activeEntry.user_id,
-      )?.profiles ? [branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)?.profiles?.first_name, branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)?.profiles?.last_name].filter(Boolean).join(' ') || branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)?.profiles?.full_name || activeEntry.user_id : activeEntry.user_id)
+    ? [activeAssignment?.profiles?.first_name, activeAssignment?.profiles?.last_name]
+        .filter(Boolean)
+        .join(' ') || activeAssignment?.profiles?.full_name || activeEntry.user_id
     : null
 
   const barWidth = Math.min(consumed_pct, 100)
