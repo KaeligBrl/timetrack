@@ -97,7 +97,29 @@ export function ActivityCalendar({
   }, [])
 
   const daysCount = ((weekEndDay - weekStartDay + 7) % 7) + 1
-  const days = useMemo(() => Array.from({ length: daysCount }, (_, index) => addDays(weekStart, index)), [weekStart, daysCount])
+  const days = useMemo(() => {
+    const configuredDays = Array.from({ length: daysCount }, (_, index) => addDays(weekStart, index))
+    const weekendDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
+      .filter((day) => day.getDay() === 0 || day.getDay() === 6)
+      .filter((day) => {
+        const dayStart = new Date(day)
+        dayStart.setHours(0, 0, 0, 0)
+        const dayEnd = addDays(dayStart, 1)
+
+        return visibleEntries.some((entry) => {
+          const entryStart = new Date(entry.started_at)
+          const entryEnd = entry.ended_at ? new Date(entry.ended_at) : new Date()
+          return entryStart < dayEnd && entryEnd > dayStart
+        })
+      })
+
+    // Le samedi et le dimanche apparaissent automatiquement dès qu'une
+    // activité existe sur ces journées, même si les réglages habituels
+    // affichent uniquement du lundi au vendredi.
+    return [...configuredDays, ...weekendDays]
+      .filter((day, index, allDays) => allDays.findIndex((candidate) => dayKey(candidate) === dayKey(day)) === index)
+      .sort((a, b) => a.getTime() - b.getTime())
+  }, [weekStart, daysCount, visibleEntries])
   const startMinuteOfDay = Math.round(dayStartHour * 60)
   const endMinuteOfDay = Math.round(dayEndHour * 60)
   const visibleDayHeight = ((endMinuteOfDay - startMinuteOfDay) / 60) * HOUR_HEIGHT
