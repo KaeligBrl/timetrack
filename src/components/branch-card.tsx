@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
+import { stopTimerAction } from '@/app/(app)/timer/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
 interface BranchCardProps {
@@ -21,7 +23,8 @@ export function BranchCard({ branch }: BranchCardProps) {
     logged_seconds: branch.logged_seconds,
   })
 
-  const activeEntry = branch.active_entry
+  // Use the first active entry for display purposes
+  const activeEntry = branch.active_entries[0] ?? null
 
   const [elapsed, setElapsed] = useState<number>(() => {
     if (!activeEntry) return 0
@@ -51,6 +54,13 @@ export function BranchCard({ branch }: BranchCardProps) {
     : null
 
   const barWidth = Math.min(consumed_pct, 100)
+  const [isStopping, startStopTransition] = useTransition()
+
+  function handleStop() {
+    startStopTransition(async () => {
+      await stopTimerAction()
+    })
+  }
 
   return (
     <Card>
@@ -85,9 +95,20 @@ export function BranchCard({ branch }: BranchCardProps) {
 
         {/* Active timer — ticks client-side */}
         {activeEntry && (
-          <p className="text-xs font-mono text-primary font-medium">
-            ● En cours · {activeUserName} · {formatSeconds(elapsed)}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-mono text-primary font-medium">
+              ● En cours · {activeUserName} · {formatSeconds(elapsed)}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-6 px-2 text-xs"
+              onClick={handleStop}
+              disabled={isStopping}
+            >
+              {isStopping ? '…' : '■ Arrêter'}
+            </Button>
+          </div>
         )}
       </CardContent>
     </Card>

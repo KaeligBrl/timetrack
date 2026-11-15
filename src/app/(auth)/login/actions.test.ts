@@ -21,6 +21,7 @@ describe('signInWithPassword', () => {
     const result = await signInWithPassword(
       'bad@example.com',
       'wrong',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       mockSupabase as any, // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
     )
 
@@ -40,6 +41,7 @@ describe('signInWithPassword', () => {
     const result = await signInWithPassword(
       'good@example.com',
       'correct',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       mockSupabase as any, // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
     )
 

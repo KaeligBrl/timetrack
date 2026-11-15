@@ -2,7 +2,7 @@
  * Tests for timer functions: startTimer, stopTimer, getActiveTimer.
  * We mock the Supabase client to test only the function logic.
  */
-import { vi, it, expect, describe, beforeEach } from 'vitest'
+import { vi, it, expect, describe } from 'vitest'
 import { startTimer, stopTimer, getActiveTimer } from './timer'
 
 const mockEntry = {
@@ -24,6 +24,7 @@ const mockStoppedEntry = {
 describe('startTimer', () => {
   it('calls rpc start_timer with p_branch_id and returns the new entry', async () => {
     const rpcMock = vi.fn().mockResolvedValue({ data: [mockEntry], error: null })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const result = await startTimer(supabase, 'branch-1')
@@ -34,6 +35,7 @@ describe('startTimer', () => {
 
   it('returns an error object when the rpc returns an error', async () => {
     const rpcMock = vi.fn().mockResolvedValue({ data: null, error: { message: 'not_assigned' } })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const result = await startTimer(supabase, 'branch-1')
@@ -45,6 +47,7 @@ describe('startTimer', () => {
 describe('stopTimer', () => {
   it('calls rpc stop_timer and returns the stopped entry', async () => {
     const rpcMock = vi.fn().mockResolvedValue({ data: [mockStoppedEntry], error: null })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const result = await stopTimer(supabase)
@@ -56,6 +59,7 @@ describe('stopTimer', () => {
   it('returns no_active_timer when none running (rpc returns 0 rows)', async () => {
     // RPC success but 0 rows returned → no active timer
     const rpcMock = vi.fn().mockResolvedValue({ data: [], error: null })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const result = await stopTimer(supabase)
@@ -66,6 +70,7 @@ describe('stopTimer', () => {
   it('propagates a real DB error (not masked as no_active_timer)', async () => {
     // A connection/permission error must not silently become 'no_active_timer'
     const rpcMock = vi.fn().mockResolvedValue({ data: null, error: { message: 'connection refused' } })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const result = await stopTimer(supabase)
@@ -84,6 +89,7 @@ describe('stopTimer', () => {
           : { data: [], error: null },
       )
     })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = { rpc: rpcMock } as any // partial mock satisfying the runtime contract
 
     const first = await stopTimer(supabase)
@@ -103,12 +109,14 @@ describe('getActiveTimer', () => {
       limit: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({ data: mockEntry, error: null }),
     }
-    const supabase = {
+    const supabaseObj = {
       auth: {
         getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
       },
       from: vi.fn().mockReturnValue(selectChain),
-    } as any // partial mock satisfying the runtime contract
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = supabaseObj as any // partial mock satisfying the runtime contract
 
     const result = await getActiveTimer(supabase)
 
@@ -123,12 +131,14 @@ describe('getActiveTimer', () => {
       limit: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } }),
     }
-    const supabase = {
+    const supabaseObj = {
       auth: {
         getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
       },
       from: vi.fn().mockReturnValue(selectChain),
-    } as any // partial mock satisfying the runtime contract
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = supabaseObj as any // partial mock satisfying the runtime contract
 
     const result = await getActiveTimer(supabase)
 

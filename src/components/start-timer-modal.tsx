@@ -19,7 +19,6 @@ interface StartTimerModalProps {
  * - "Démarrer" calls startTimerAction and closes the modal on success.
  */
 export function StartTimerModal({ projects }: StartTimerModalProps) {
-  const [open, setOpen] = useState(false)
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [branches, setBranches] = useState<Branch[]>([])
   const [selectedBranchId, setSelectedBranchId] = useState('')
@@ -29,7 +28,6 @@ export function StartTimerModal({ projects }: StartTimerModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   function openModal() {
-    setOpen(true)
     setSelectedProjectId('')
     setBranches([])
     setSelectedBranchId('')
@@ -38,7 +36,6 @@ export function StartTimerModal({ projects }: StartTimerModalProps) {
   }
 
   function closeModal() {
-    setOpen(false)
     dialogRef.current?.close()
   }
 

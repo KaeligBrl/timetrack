@@ -9,15 +9,6 @@ import { getProjects, createProject, addProjectMember, getBranches, getUserBranc
 describe('getProjects', () => {
   it('returns only projects where user is a member', async () => {
     const mockData: Array<{ id: string; name: string; status: string; created_by: string; created_at: string }> = []
-    const mockSupabase = {
-      auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
-      },
-      from: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      then: vi.fn().mockResolvedValue({ data: mockData, error: null }),
-    }
 
     // Make the chain thenable
     const chain = {
@@ -37,6 +28,7 @@ describe('getProjects', () => {
       from: fromMock,
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await getProjects(supabase as any) // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('projects')
@@ -68,6 +60,7 @@ describe('createProject', () => {
       }),
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await createProject(supabase as any, 'Mon projet') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('projects')
@@ -86,6 +79,7 @@ describe('addProjectMember', () => {
       from: vi.fn().mockReturnValue(memberInsertChain),
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await addProjectMember(supabase as any, 'proj-1', 'user-2') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('project_members')
@@ -111,6 +105,7 @@ describe('getBranches', () => {
       from: vi.fn().mockReturnValue(selectChain),
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await getBranches(supabase as any, 'proj-1') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('branches')
@@ -139,6 +134,7 @@ describe('getUserBranchesForProject', () => {
       from: vi.fn().mockReturnValue(selectChain),
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await getUserBranchesForProject(supabase as any, 'proj-1', 'user-1') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('branch_assignments')
@@ -163,6 +159,7 @@ describe('createBranch', () => {
       from: vi.fn().mockReturnValue(insertChain),
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await createBranch(supabase as any, 'proj-1', 'Branche A', 10) // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('branches')
@@ -183,6 +180,7 @@ describe('assignUserToBranch', () => {
       from: vi.fn().mockReturnValue(insertChain),
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await assignUserToBranch(supabase as any, 'branch-1', 'user-1') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('branch_assignments')

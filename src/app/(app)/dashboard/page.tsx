@@ -18,9 +18,10 @@ export default async function DashboardPage() {
 
   try {
     projects = await getProjects(supabase)
-  } catch {
+  } catch (err) {
     // If the user is not authenticated, middleware will have redirected already.
-    // We show an empty state in case of any other error.
+    // Log unexpected errors; show empty state so the page still renders.
+    console.error('[DashboardPage] Failed to load projects:', err)
   }
 
   return (

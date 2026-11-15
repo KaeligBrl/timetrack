@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
 import { HistoryTable } from '@/components/history-table'
-import { createBranchFormAction } from './actions'
+import { createBranchFormAction, assignUserFormAction } from './actions'
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>
@@ -76,6 +76,36 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               <BranchCard key={branch.id} branch={branch} />
             ))}
           </div>
+        </section>
+      )}
+
+      {/* Assign user to branch */}
+      {branches.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Assigner un utilisateur à une branche
+          </h2>
+          <Card className="max-w-md">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Assigner</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form action={assignUserFormAction} className="flex flex-col gap-3">
+                <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                  <option value="">Sélectionner une branche…</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+                <Input
+                  name="user_id"
+                  placeholder="UUID de l'utilisateur"
+                  required
+                />
+                <Button type="submit">Assigner</Button>
+              </form>
+            </CardContent>
+          </Card>
         </section>
       )}
 

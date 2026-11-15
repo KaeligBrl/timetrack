@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createServerClient } from '@/lib/supabase/server'
-import { createBranch } from '@/lib/queries'
+import { createBranch, assignUserToBranch } from '@/lib/queries'
 
 /**
  * Server action: creates a new branch for the project.
@@ -35,4 +35,19 @@ export async function createBranchAction(formData: FormData): Promise<{ error?: 
  */
 export async function createBranchFormAction(formData: FormData): Promise<void> {
   await createBranchAction(formData)
+}
+
+/**
+ * Server action — assigns a user to a branch.
+ * Expects FormData with: branch_id, user_id.
+ */
+export async function assignUserFormAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const user_id = formData.get('user_id') as string
+
+  if (!branch_id || !user_id) return
+
+  const supabase = await createServerClient()
+  await assignUserToBranch(supabase, branch_id, user_id)
+  revalidatePath('/projects/[id]', 'page')
 }

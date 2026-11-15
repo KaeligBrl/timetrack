@@ -32,6 +32,11 @@ export function ActiveTimerBadge({ initialEntry, userId }: ActiveTimerBadgeProps
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  // Sync state when the initialEntry prop changes (I4B)
+  useEffect(() => {
+    setEntry(initialEntry ?? null)
+  }, [initialEntry])
+
   // Tick the elapsed counter every second while a timer is active
   useEffect(() => {
     if (tickRef.current) {
@@ -77,15 +82,15 @@ export function ActiveTimerBadge({ initialEntry, userId }: ActiveTimerBadgeProps
         },
       )
       .subscribe((status) => {
-        if (status === 'CLOSED') {
-          // Realtime unavailable — fall back to polling every 5 s
+        if (status !== 'SUBSCRIBED') {
+          // Realtime unavailable or degraded — fall back to polling every 5 s (S2)
           if (!pollRef.current) {
             pollRef.current = setInterval(async () => {
               const active = await getActiveTimer(supabase)
               setEntry(active)
             }, 5000)
           }
-        } else if (status === 'SUBSCRIBED') {
+        } else {
           // Realtime recovered — stop polling
           if (pollRef.current) {
             clearInterval(pollRef.current)
@@ -107,7 +112,7 @@ export function ActiveTimerBadge({ initialEntry, userId }: ActiveTimerBadgeProps
 
   return (
     <span className="flex items-center gap-1 px-3 py-1 font-mono text-xs text-primary">
-      ⏱ {formatSeconds(elapsed)}
+      ⏱ {formatSeconds(elapsed)} ●
     </span>
   )
 }

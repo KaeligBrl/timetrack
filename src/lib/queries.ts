@@ -156,10 +156,10 @@ export async function createBranch(
 /** Branch row extended with computed budget data for the project dashboard. */
 export type BranchWithStats = Branch & {
   branch_assignments: Array<{ user_id: string; profiles: { full_name: string | null } | null }>
-  /** Total seconds logged (completed entries + elapsed from active entry if any). */
+  /** Total seconds logged (completed entries + elapsed from all active entries). */
   logged_seconds: number
-  /** Active (open-ended) timer entry for this branch, or null. */
-  active_entry: TimeEntry | null
+  /** Active (open-ended) timer entries for this branch (usually 0 or 1). */
+  active_entries: TimeEntry[]
 }
 
 /** Project row extended with branches + budget stats. */
@@ -218,24 +218,26 @@ export async function getProjectWithStats(
     completedSecsMap.set(row.branch_id, existing + (row.duration_seconds ?? 0))
   }
 
-  // Build per-branch active entry (at most one active timer per branch)
-  const activeEntryMap = new Map<string, TimeEntry>()
+  // Build per-branch active entries (collect all, in case of concurrent timers)
+  const activeEntryMap = new Map<string, TimeEntry[]>()
   for (const row of (activeRows ?? []) as TimeEntry[]) {
-    activeEntryMap.set(row.branch_id, row)
+    const existing = activeEntryMap.get(row.branch_id) ?? []
+    activeEntryMap.set(row.branch_id, [...existing, row])
   }
 
   const now = Date.now()
 
   const branchesWithStats: BranchWithStats[] = branches.map((branch) => {
     const completedSecs = completedSecsMap.get(branch.id) ?? 0
-    const activeEntry = activeEntryMap.get(branch.id) ?? null
-    const activeSecs = activeEntry
-      ? Math.floor((now - new Date(activeEntry.started_at).getTime()) / 1000)
-      : 0
+    const activeEntries = activeEntryMap.get(branch.id) ?? []
+    const activeSecs = activeEntries.reduce(
+      (sum, entry) => sum + Math.floor((now - new Date(entry.started_at).getTime()) / 1000),
+      0,
+    )
     return {
       ...branch,
       logged_seconds: completedSecs + activeSecs,
-      active_entry: activeEntry,
+      active_entries: activeEntries,
     }
   })
 
@@ -300,6 +302,7 @@ export async function getHistory(
       })
     }
     // Strip join aliases so entries conform to TimeEntry
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { branches: _b, profiles: _p, ...entry } = row as RawRow & Record<string, unknown>
     groupMap.get(key)!.entries.push(entry as TimeEntry)
   }

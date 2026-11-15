@@ -23,10 +23,17 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
--- Users can read and update their own profile only
-CREATE POLICY "profiles: select own"
+-- Users can read their own profile; project members can read each other's profiles
+CREATE POLICY "project members can read each other profiles"
   ON public.profiles FOR SELECT
-  USING (auth.uid() = id);
+  USING (
+    id = auth.uid()
+    OR EXISTS (
+      SELECT 1 FROM project_members pm1
+      JOIN project_members pm2 ON pm1.project_id = pm2.project_id
+      WHERE pm1.user_id = auth.uid() AND pm2.user_id = id
+    )
+  );
 
 CREATE POLICY "profiles: update own"
   ON public.profiles FOR UPDATE
@@ -48,7 +55,7 @@ CREATE TABLE IF NOT EXISTS public.projects (
 
 ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
 
--- Members of a project can see it
+-- Members of a project can see it; creator can see it immediately (before member row exists)
 CREATE POLICY "projects: select for members"
   ON public.projects FOR SELECT
   USING (
@@ -57,6 +64,7 @@ CREATE POLICY "projects: select for members"
       FROM public.project_members
       WHERE user_id = auth.uid()
     )
+    OR created_by = auth.uid()
   );
 
 -- Only the creator can insert a project (then also add themselves as member)
@@ -185,20 +193,30 @@ CREATE TABLE IF NOT EXISTS public.branch_assignments (
 
 ALTER TABLE public.branch_assignments ENABLE ROW LEVEL SECURITY;
 
--- Users can see their own assignments
-CREATE POLICY "branch_assignments: select own"
+-- Project members can see all assignments on their projects (I7)
+CREATE POLICY "project members can read branch assignments"
   ON public.branch_assignments FOR SELECT
-  USING (user_id = auth.uid());
+  USING (
+    EXISTS (
+      SELECT 1 FROM project_members
+      WHERE project_id = (SELECT project_id FROM branches WHERE id = branch_id)
+      AND user_id = auth.uid()
+    )
+  );
 
--- Project creator can assign users to branches
-CREATE POLICY "branch_assignments: insert by project creator"
+-- Project creator can assign users to branches; assignee must already be a project member (I6)
+CREATE POLICY "project creators can assign users to branches"
   ON public.branch_assignments FOR INSERT
   WITH CHECK (
-    branch_id IN (
-      SELECT b.id
-      FROM public.branches b
-      JOIN public.projects p ON p.id = b.project_id
-      WHERE p.created_by = auth.uid()
+    EXISTS (
+      SELECT 1 FROM projects p
+      WHERE p.id = (SELECT project_id FROM branches WHERE id = branch_id)
+      AND p.created_by = auth.uid()
+    )
+    AND EXISTS (
+      SELECT 1 FROM project_members
+      WHERE project_id = (SELECT project_id FROM branches WHERE id = branch_id)
+      AND user_id = NEW.user_id
     )
   );
 
@@ -255,25 +273,9 @@ CREATE POLICY "time_entries: select for project members"
     )
   );
 
--- Users can only insert their own time entries, and only against branches
--- in projects they are a member of (prevents inserting into foreign projects)
-CREATE POLICY "time_entries: insert own"
-  ON public.time_entries FOR INSERT
-  WITH CHECK (
-    user_id = auth.uid()
-    AND branch_id IN (
-      SELECT b.id FROM public.branches b
-      WHERE b.project_id IN (
-        SELECT project_id FROM public.project_members WHERE user_id = auth.uid()
-      )
-    )
-  );
-
--- Users can only update their own time entries
-CREATE POLICY "time_entries: update own"
-  ON public.time_entries FOR UPDATE
-  USING (user_id = auth.uid())
-  WITH CHECK (user_id = auth.uid());
+-- INSERT and UPDATE policies intentionally omitted: writes only go through the
+-- start_timer/stop_timer SECURITY DEFINER RPCs which bypass RLS entirely.
+-- Direct INSERT/UPDATE are not permitted to prevent users setting arbitrary duration_seconds.
 
 -- Users can delete their own time entries
 CREATE POLICY "time_entries: delete own"
@@ -304,3 +306,15 @@ $$;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ---------------------------------------------------------------------------
+-- PostgREST embed FK paths: branch_assignments and time_entries must reference
+-- public.profiles (not auth.users) so PostgREST can build embed routes (C2).
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.branch_assignments
+  ADD CONSTRAINT branch_assignments_user_id_profiles_fkey
+  FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+ALTER TABLE public.time_entries
+  ADD CONSTRAINT time_entries_user_id_profiles_fkey
+  FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
