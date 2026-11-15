@@ -64,7 +64,7 @@ struct SidebarView: View {
                     Text("Aucun projet").font(.system(size: 12)).foregroundStyle(.secondary)
                 } else {
                     ForEach(vm.projects) { project in
-                        Label(project.name, systemImage: "folder")
+                        Label(project.name, systemImage: "folder.fill")
                             .tag(SidebarItem.project(project))
                     }
                 }
@@ -79,20 +79,12 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
-            // Footer profil + déconnexion
             VStack(spacing: 0) {
                 Divider()
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(Color.teal)
-                        .frame(width: 26, height: 26)
-                        .overlay(
-                            Text(String(profileVm.displayName.prefix(1)).uppercased())
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                        )
+                    AvatarView(name: profileVm.displayName, size: 28, colorIndex: 0)
                     Text(profileVm.displayName)
-                        .font(.system(size: 12))
+                        .font(.system(size: 12, weight: .medium))
                         .lineLimit(1)
                     Spacer()
                     Button(action: { supabase.signOut() }) {
@@ -103,7 +95,7 @@ struct SidebarView: View {
                     .help("Se déconnecter")
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.vertical, 10)
             }
         }
         .task { await profileVm.load() }
@@ -124,92 +116,125 @@ struct DashboardHomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 28) {
 
+                // ── Header ────────────────────────────────────────────────────
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Dashboard").font(.largeTitle.bold())
-                        Text("Vue d'ensemble de votre activité").foregroundStyle(.secondary)
+                        Text("Dashboard")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(Color.ttText)
+                        Text("Vue d'ensemble de votre activité")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.ttMuted)
                     }
                     Spacer()
                     Button(action: { showManualEntry = true }) {
-                        Label("Saisie manuelle", systemImage: "plus.circle")
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus.circle.fill").font(.system(size: 12))
+                            Text("Saisie manuelle").font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(Color.ttAccent)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Color.ttAccentBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.ttAccent.opacity(0.3), lineWidth: 1))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.regular)
+                    .buttonStyle(.plain)
                 }
 
-                HStack(spacing: 16) {
-                    KpiCard(label: "Aujourd'hui",    value: vm.formatDuration(vm.todaySeconds), icon: "clock.fill",   color: .teal)
-                    KpiCard(label: "Cette semaine",  value: vm.formatDuration(vm.weekSeconds),  icon: "calendar",     color: .teal)
-                    KpiCard(label: "Projets actifs", value: "\(vm.projects.count)",             icon: "folder.fill",  color: .teal)
+                // ── KPIs ──────────────────────────────────────────────────────
+                HStack(spacing: 14) {
+                    KpiCard(label: "Aujourd'hui",    value: vm.formatDuration(vm.todaySeconds), icon: "clock.fill",   color: .ttAccent)
+                    KpiCard(label: "Cette semaine",  value: vm.formatDuration(vm.weekSeconds),  icon: "calendar",     color: .ttAccent)
+                    KpiCard(label: "Projets actifs", value: "\(vm.projects.count)",             icon: "folder.fill",  color: .ttAccent)
                 }
 
-                // ── Calendrier d'activité ─────────────────────────────────────
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Mon activité").font(.headline)
+                // ── Calendrier ────────────────────────────────────────────────
+                VStack(alignment: .leading, spacing: 10) {
+                    TTSectionLabel("Mon activité")
                     ActivityCalendarView()
                         .frame(minHeight: 350)
                 }
 
                 // ── Mes projets ───────────────────────────────────────────────
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text("Mes projets").font(.headline)
+                        TTSectionLabel("Mes projets")
                         Spacer()
-                        Button(action: { showCreateProject.toggle() }) {
-                            Label("Nouveau", systemImage: "plus")
+                        Button(action: { withAnimation { showCreateProject.toggle() } }) {
+                            HStack(spacing: 5) {
+                                Image(systemName: showCreateProject ? "minus" : "plus").font(.system(size: 10, weight: .bold))
+                                Text("Nouveau").font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(Color.ttAccent)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Color.ttAccentBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.plain)
                     }
 
                     if showCreateProject {
-                        GroupBox {
-                            VStack(alignment: .leading, spacing: 8) {
+                        TTCard {
+                            VStack(alignment: .leading, spacing: 10) {
                                 HStack(spacing: 10) {
-                                    TextField("Nom du projet", text: $newProjectName)
-                                        .textFieldStyle(.roundedBorder)
-                                        .onChange(of: newProjectName) {
-                                            newProjectSlug = newProjectName.lowercased()
-                                                .replacing(/[^a-z0-9]+/, with: "-")
-                                                .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-                                        }
-                                    TextField("slug", text: $newProjectSlug)
-                                        .textFieldStyle(.roundedBorder)
-                                        .frame(maxWidth: 180)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Nom du projet").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                                        TextField("Nom du projet", text: $newProjectName)
+                                            .textFieldStyle(.roundedBorder)
+                                            .onChange(of: newProjectName) {
+                                                newProjectSlug = newProjectName.lowercased()
+                                                    .replacing(/[^a-z0-9]+/, with: "-")
+                                                    .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+                                            }
+                                    }
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Slug").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                                        TextField("slug", text: $newProjectSlug)
+                                            .textFieldStyle(.roundedBorder)
+                                            .frame(maxWidth: 160)
+                                    }
                                 }
                                 if let err = createError {
                                     Text(err).font(.system(size: 11)).foregroundStyle(.red)
                                 }
-                                HStack {
+                                HStack(spacing: 8) {
                                     Button("Créer") {
                                         Task {
                                             isCreating = true; defer { isCreating = false }
                                             do {
                                                 try await SupabaseService.shared.createProject(name: newProjectName, slug: newProjectSlug)
-                                                newProjectName = ""; newProjectSlug = ""; showCreateProject = false
+                                                newProjectName = ""; newProjectSlug = ""
+                                                withAnimation { showCreateProject = false }
                                                 await vm.load()
                                             } catch { createError = "Impossible de créer le projet" }
                                         }
                                     }
-                                    .buttonStyle(.borderedProminent).tint(.teal)
+                                    .buttonStyle(.borderedProminent).tint(Color.ttAccent)
                                     .disabled(newProjectName.isEmpty || newProjectSlug.isEmpty || isCreating)
-                                    Button("Annuler") { showCreateProject = false; newProjectName = ""; newProjectSlug = "" }
-                                        .buttonStyle(.bordered)
+                                    Button("Annuler") {
+                                        withAnimation { showCreateProject = false }
+                                        newProjectName = ""; newProjectSlug = ""
+                                    }
+                                    .buttonStyle(.bordered)
                                 }
                             }
-                            .padding(6)
                         }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
 
                     if vm.projects.isEmpty && !vm.isLoading {
-                        Text("Aucun projet actif").foregroundStyle(.secondary).font(.subheadline)
+                        Text("Aucun projet actif")
+                            .foregroundStyle(Color.ttMuted)
+                            .font(.system(size: 13))
                     } else {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                            ForEach(vm.projects) { project in
-                                Button { onSelectProject(project) } label: { ProjectCardView(project: project) }
-                                    .buttonStyle(.plain)
+                            ForEach(Array(vm.projects.enumerated()), id: \.element.id) { idx, project in
+                                Button { onSelectProject(project) } label: {
+                                    ProjectCardView(project: project, colorIndex: idx)
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
@@ -217,22 +242,54 @@ struct DashboardHomeView: View {
 
                 // ── Activité récente ──────────────────────────────────────────
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Activité récente").font(.headline)
+                    TTSectionLabel("Activité récente")
                     if vm.recentEntries.isEmpty {
-                        Text("Aucune activité enregistrée").foregroundStyle(.secondary).font(.subheadline)
+                        Text("Aucune activité enregistrée")
+                            .foregroundStyle(Color.ttMuted)
+                            .font(.system(size: 13))
                     } else {
-                        Table(vm.recentEntries) {
-                            TableColumn("Tâche")   { e in Text(e.branchName).font(.system(size: 13)) }
-                            TableColumn("Projet")  { e in Text(e.projectName).font(.system(size: 13)).foregroundStyle(.secondary) }
-                            TableColumn("Date")    { e in Text(e.startedAt, style: .date).font(.system(size: 13)).foregroundStyle(.secondary) }
-                            TableColumn("Durée")   { e in Text(vm.formatDuration(e.durationSeconds)).font(.system(size: 13, design: .monospaced).bold()).monospacedDigit() }
+                        TTCard {
+                            VStack(spacing: 0) {
+                                HStack {
+                                    Text("Date").frame(width: 100, alignment: .leading)
+                                    Text("Tâche").frame(maxWidth: .infinity, alignment: .leading)
+                                    Text("Projet").frame(width: 140, alignment: .leading)
+                                    Text("Durée").frame(width: 70, alignment: .trailing)
+                                }
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.ttMuted)
+                                .padding(.horizontal, 4).padding(.bottom, 8)
+                                Divider().background(Color.ttBorder)
+                                ForEach(vm.recentEntries) { entry in
+                                    HStack {
+                                        Text(entry.startedAt, style: .date)
+                                            .frame(width: 100, alignment: .leading)
+                                            .foregroundStyle(Color.ttMuted)
+                                        Text(entry.branchName)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .fontWeight(.medium)
+                                        Text(entry.projectName)
+                                            .frame(width: 140, alignment: .leading)
+                                            .foregroundStyle(Color.ttMuted)
+                                        Text(vm.formatDuration(entry.durationSeconds))
+                                            .frame(width: 70, alignment: .trailing)
+                                            .fontWeight(.semibold).monospacedDigit()
+                                    }
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Color.ttText)
+                                    .padding(.horizontal, 4).padding(.vertical, 10)
+                                    if entry.id != vm.recentEntries.last?.id {
+                                        Divider().background(Color.ttBorder)
+                                    }
+                                }
+                            }
                         }
-                        .frame(minHeight: 300)
                     }
                 }
             }
             .padding(32)
         }
+        .background(Color.ttBg)
         .overlay { if vm.isLoading { ProgressView() } }
         .sheet(isPresented: $showManualEntry) {
             ManualTimeEntryView(onSaved: { Task { await vm.load() } })
@@ -245,16 +302,23 @@ struct DashboardHomeView: View {
 struct KpiCard: View {
     let label: String; let value: String; let icon: String; let color: Color
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 8) {
+        TTCard {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(label.uppercased()).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).tracking(0.8)
+                    Text(label.uppercased())
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.ttMuted)
+                        .tracking(0.8)
                     Spacer()
-                    Image(systemName: icon).foregroundStyle(color).font(.system(size: 13))
+                    Image(systemName: icon)
+                        .foregroundStyle(color)
+                        .font(.system(size: 13))
                 }
-                Text(value).font(.system(size: 24, weight: .bold)).monospacedDigit()
+                Text(value)
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundStyle(Color.ttText)
+                    .monospacedDigit()
             }
-            .padding(4)
         }
     }
 }
@@ -263,20 +327,25 @@ struct KpiCard: View {
 
 struct ProjectCardView: View {
     let project: Project
+    var colorIndex: Int = 0
+    @State private var isHovered = false
+
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(project.name).font(.system(size: 13, weight: .semibold)).lineLimit(2)
-                Spacer()
-                HStack {
-                    Text("Actif").font(.system(size: 11, weight: .medium)).foregroundStyle(.teal)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Color.teal.opacity(0.1)).clipShape(Capsule())
-                    Spacer()
+        TTCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    AvatarView(name: project.name, size: 32, colorIndex: colorIndex)
+                    Text(project.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.ttText)
+                        .lineLimit(2)
                 }
+                Spacer(minLength: 0)
+                StatusBadge(label: "Actif")
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(4)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         }
-        .frame(height: 80)
+        .opacity(isHovered ? 0.85 : 1)
+        .onHover { isHovered = $0 }
     }
 }

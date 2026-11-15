@@ -9,29 +9,53 @@ struct ProjectDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 28) {
 
                 // ── Header ────────────────────────────────────────────────────
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(vm.projectName)
-                        .font(.largeTitle.bold())
-                    Text("\(vm.branches.count) \(vm.branches.count == 1 ? "tâche" : "tâches")")
-                        .foregroundStyle(.secondary)
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        TTSectionLabel("Projet")
+                        Text(vm.projectName)
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(Color.ttText)
+                        HStack(spacing: 8) {
+                            StatusBadge(label: "En cours")
+                            Text("\(vm.branches.count) tâche\(vm.branches.count == 1 ? "" : "s")")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color.ttMuted)
+                        }
+                    }
+                    Spacer()
+                    Button(action: { }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock.fill").font(.system(size: 12))
+                            Text("Lancer le timer")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color.ttAccent)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
                 }
 
-                // ── Budget overview ───────────────────────────────────────────
+                // ── Budget global ─────────────────────────────────────────────
                 BudgetOverviewSection(vm: vm)
 
                 // ── Membres ───────────────────────────────────────────────────
-                MembersSection(members: vm.members)
+                if !vm.members.isEmpty {
+                    MembersSection(members: vm.members)
+                }
 
                 // ── Tâches ────────────────────────────────────────────────────
                 if !vm.branches.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionTitle("Tâches")
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                            ForEach(vm.branches) { branch in
-                                BranchCardView(branch: branch, vm: vm)
+                        TTSectionLabel("Tâches")
+                        VStack(spacing: 10) {
+                            ForEach(Array(vm.branches.enumerated()), id: \.element.id) { idx, branch in
+                                BranchCardView(branch: branch, colorIndex: idx, vm: vm)
                             }
                         }
                     }
@@ -41,8 +65,8 @@ struct ProjectDetailView: View {
                 CreateBranchSection(vm: vm)
 
                 // ── Calendrier d'activité ─────────────────────────────────────
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionTitle("Calendrier d'activité")
+                VStack(alignment: .leading, spacing: 10) {
+                    TTSectionLabel("Calendrier d'activité")
                     ActivityCalendarView(projectId: vm.projectId)
                         .frame(minHeight: 320)
                 }
@@ -55,6 +79,7 @@ struct ProjectDetailView: View {
             }
             .padding(32)
         }
+        .background(Color.ttBg)
         .task { await vm.load() }
         .overlay {
             if vm.isLoading { ProgressView() }
@@ -67,49 +92,36 @@ struct ProjectDetailView: View {
 struct BudgetOverviewSection: View {
     @ObservedObject var vm: ProjectDetailViewModel
 
+    var remaining: Int { max(0, vm.totalAllocatedSeconds - vm.totalLoggedSeconds) }
+
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Budget consommé")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .tracking(0.5)
-                        Text("\(vm.consumedPct)%")
-                            .font(.system(size: 28, weight: .bold))
+        TTCard {
+            VStack(spacing: 16) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TTSectionLabel("Budget total")
+                        HStack(alignment: .lastTextBaseline, spacing: 6) {
+                            Text(vm.formatDuration(vm.totalLoggedSeconds))
+                                .font(.system(size: 32, weight: .bold))
+                                .foregroundStyle(Color.ttText)
+                                .monospacedDigit()
+                            Text("/ \(vm.formatDuration(vm.totalAllocatedSeconds))")
+                                .font(.system(size: 15))
+                                .foregroundStyle(Color.ttMuted)
+                        }
                     }
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 4) {
-                        statBadge(label: "Alloué", value: vm.formatDuration(vm.totalAllocatedSeconds))
-                        statBadge(label: "Consommé", value: vm.formatDuration(vm.totalLoggedSeconds))
-                        statBadge(label: "Restant", value: vm.formatDuration(max(0, vm.totalAllocatedSeconds - vm.totalLoggedSeconds)))
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(vm.consumedPct)%")
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundStyle(Color.ttAccent)
+                        Text("consommé · \(vm.formatDuration(remaining)) restantes")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.ttMuted)
                     }
                 }
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.secondary.opacity(0.15))
-                            .frame(height: 8)
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(vm.consumedPct > 90 ? Color.red : Color.teal)
-                            .frame(width: geo.size.width * CGFloat(vm.consumedPct) / 100, height: 8)
-                    }
-                }
-                .frame(height: 8)
+                BudgetBar(pct: vm.consumedPct, height: 9)
             }
-            .padding(4)
-        }
-    }
-
-    @ViewBuilder
-    func statBadge(label: String, value: String) -> some View {
-        HStack(spacing: 6) {
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
         }
     }
 }
@@ -121,31 +133,20 @@ struct MembersSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("Membres")
-            if members.isEmpty {
-                Text("Aucun membre")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-            } else {
-                FlowLayout(spacing: 8) {
-                    ForEach(members) { member in
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Color.teal)
-                                .frame(width: 22, height: 22)
-                                .overlay(
-                                    Text(String(member.displayName.prefix(1)).uppercased())
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.white)
-                                )
-                            Text(member.displayName)
-                                .font(.system(size: 12))
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.secondary.opacity(0.08))
-                        .clipShape(Capsule())
+            TTSectionLabel("Membres")
+            FlowLayout(spacing: 8) {
+                ForEach(Array(members.enumerated()), id: \.element.id) { idx, member in
+                    HStack(spacing: 7) {
+                        AvatarView(name: member.displayName, size: 22, colorIndex: idx)
+                        Text(member.displayName)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.ttText)
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.ttSurface)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(Color.ttBorder, lineWidth: 1))
                 }
             }
         }
@@ -156,63 +157,68 @@ struct MembersSection: View {
 
 struct BranchCardView: View {
     let branch: BranchWithStats
+    var colorIndex: Int = 0
     @ObservedObject var vm: ProjectDetailViewModel
     @State private var showDetail = false
+    @State private var isHovered = false
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(branch.name)
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(2)
+        TTCard {
+            VStack(spacing: 14) {
+                HStack(spacing: 12) {
+                    // Avatar + nom + assigné
+                    HStack(spacing: 11) {
+                        AvatarView(
+                            name: branch.branch_assignments.first?.displayName ?? branch.name,
+                            size: 36,
+                            colorIndex: colorIndex
+                        )
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(branch.name)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.ttText)
+                                .lineLimit(1)
+                            Text(branch.branch_assignments.first?.displayName ?? "Non assigné")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color.ttMuted)
+                        }
+                    }
+
                     Spacer()
-                    Button("Détails") { showDetail = true }
-                        .font(.system(size: 11))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.teal)
-                }
 
-                // Barre de progression
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("\(branch.consumedPct)% consommé")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(vm.formatDuration(branch.remainingSeconds) + " restant")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(Color.secondary.opacity(0.15))
-                                .frame(height: 5)
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(branch.consumedPct > 100 ? Color.red : Color.teal)
-                                .frame(width: geo.size.width * CGFloat(min(branch.consumedPct, 100)) / 100, height: 5)
-                        }
-                    }
-                    .frame(height: 5)
-                }
-
-                // Assignés
-                if branch.branch_assignments.isEmpty {
-                    Text("Aucun membre assigné")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(branch.branch_assignments, id: \.user_id) { a in
-                            Text("· \(a.displayName)")
+                    // Stats + bouton
+                    HStack(spacing: 16) {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                                Text(vm.formatDuration(branch.logged_seconds))
+                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(Color.ttText)
+                                Text("/ \(vm.formatDuration(branch.allocatedSeconds))")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color.ttMuted)
+                            }
+                            Text("\(branch.consumedPct)% · \(vm.formatDuration(branch.remainingSeconds)) restant")
                                 .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.ttMuted)
                         }
+
+                        Button {
+                            showDetail = true
+                        } label: {
+                            Text("Détails")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.ttAccent)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color.ttAccentBg)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
+
+                BudgetBar(pct: branch.consumedPct, height: 6)
             }
-            .padding(4)
         }
         .sheet(isPresented: $showDetail) {
             BranchDetailView(
@@ -233,35 +239,63 @@ struct BranchCardView: View {
 
 struct CreateBranchSection: View {
     @ObservedObject var vm: ProjectDetailViewModel
+    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("Nouvelle tâche")
-            GroupBox {
-                VStack(alignment: .leading, spacing: 10) {
-                    TextField("Nom de la tâche", text: $vm.newBranchName)
-                        .textFieldStyle(.roundedBorder)
-                    TextField("Heures allouées (ex: 8)", text: $vm.newBranchHours)
-                        .textFieldStyle(.roundedBorder)
-                    if let err = vm.errorMessage {
-                        Text(err).font(.system(size: 11)).foregroundStyle(.red)
-                    }
-                    if vm.saveSuccess {
-                        Text("Tâche créée !").font(.system(size: 11)).foregroundStyle(.teal)
-                    }
-                    Button(action: { Task { await vm.createBranch() } }) {
-                        if vm.isSaving {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Text("Créer la tâche")
-                                .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.teal)
-                    .disabled(vm.isSaving || vm.newBranchName.isEmpty || vm.newBranchHours.isEmpty)
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: expanded ? "minus.circle.fill" : "plus.circle.fill")
+                        .foregroundStyle(Color.ttAccent)
+                    Text("Nouvelle tâche")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.ttAccent)
                 }
-                .padding(4)
+            }
+            .buttonStyle(.plain)
+
+            if expanded {
+                TTCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Nom").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                                TextField("Nom de la tâche", text: $vm.newBranchName)
+                                    .textFieldStyle(.roundedBorder)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Heures allouées").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                                TextField("ex. 10", text: $vm.newBranchHours)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(maxWidth: 120)
+                            }
+                        }
+                        if let err = vm.errorMessage {
+                            Text(err).font(.system(size: 11)).foregroundStyle(.red)
+                        }
+                        if vm.saveSuccess {
+                            Text("✓ Tâche créée !").font(.system(size: 11)).foregroundStyle(Color.ttAccent)
+                        }
+                        Button(action: { Task { await vm.createBranch() } }) {
+                            if vm.isSaving {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Text("Créer la tâche")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
+                                    .background(Color.ttAccent)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(vm.isSaving || vm.newBranchName.isEmpty || vm.newBranchHours.isEmpty)
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
     }
@@ -279,52 +313,46 @@ struct AssignMemberSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("Assigner un membre à une tâche")
-            GroupBox {
-                VStack(alignment: .leading, spacing: 10) {
+            TTSectionLabel("Assigner un membre à une tâche")
+            TTCard {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Tâche").font(.system(size: 12, weight: .medium))
+                            Text("Tâche").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
                             Picker("", selection: $selectedBranchId) {
                                 Text("Choisir une tâche").tag("")
-                                ForEach(vm.branches) { b in
-                                    Text(b.name).tag(b.id)
-                                }
+                                ForEach(vm.branches) { b in Text(b.name).tag(b.id) }
                             }
                             .labelsHidden()
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Membre").font(.system(size: 12, weight: .medium))
+                            Text("Membre").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
                             Picker("", selection: $selectedMemberId) {
                                 Text("Choisir un membre").tag("")
-                                ForEach(vm.members) { m in
-                                    Text(m.displayName).tag(m.id)
-                                }
+                                ForEach(vm.members) { m in Text(m.displayName).tag(m.id) }
                             }
                             .labelsHidden()
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("").font(.system(size: 12))
+                            Text(" ").font(.system(size: 11))
                             Button(action: assign) {
-                                if isAssigning {
-                                    ProgressView().controlSize(.small)
-                                } else {
+                                if isAssigning { ProgressView().controlSize(.small) }
+                                else {
                                     Text("Assigner")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 12).padding(.vertical, 6)
+                                        .background(Color.ttAccent)
+                                        .clipShape(RoundedRectangle(cornerRadius: 7))
                                 }
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.teal)
+                            .buttonStyle(.plain)
                             .disabled(isAssigning || selectedBranchId.isEmpty || selectedMemberId.isEmpty)
                         }
                     }
-                    if let err = assignError {
-                        Text(err).font(.system(size: 11)).foregroundStyle(.red)
-                    }
-                    if assignSuccess {
-                        Text("Membre assigné !").font(.system(size: 11)).foregroundStyle(.teal)
-                    }
+                    if let err = assignError { Text(err).font(.system(size: 11)).foregroundStyle(.red) }
+                    if assignSuccess { Text("✓ Membre assigné !").font(.system(size: 11)).foregroundStyle(Color.ttAccent) }
                 }
-                .padding(4)
             }
         }
     }
@@ -339,7 +367,7 @@ struct AssignMemberSection: View {
                 selectedBranchId = ""; selectedMemberId = ""
                 await vm.load()
             } catch {
-                assignError = "Impossible d'assigner ce membre (peut-être déjà assigné ?)"
+                assignError = "Impossible d'assigner ce membre"
             }
         }
     }
@@ -353,23 +381,55 @@ struct HistorySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("Historique")
+            TTSectionLabel("Historique")
             if history.isEmpty {
                 Text("Aucune session enregistrée")
                     .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.ttMuted)
             } else {
-                Table(history) {
-                    TableColumn("Tâche") { e in Text(e.branchName).font(.system(size: 13)) }
-                    TableColumn("Membre") { e in Text(e.userName).font(.system(size: 13)).foregroundStyle(.secondary) }
-                    TableColumn("Date") { e in Text(e.startedAt, style: .date).font(.system(size: 13)).foregroundStyle(.secondary) }
-                    TableColumn("Durée") { e in
-                        Text(vm.formatDuration(e.totalSeconds))
-                            .font(.system(size: 13, design: .monospaced).bold())
-                            .monospacedDigit()
+                TTCard {
+                    VStack(spacing: 0) {
+                        // Header
+                        HStack {
+                            Text("Date").frame(width: 100, alignment: .leading)
+                            Text("Tâche").frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Membre").frame(width: 120, alignment: .leading)
+                            Text("Durée").frame(width: 70, alignment: .trailing)
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.ttMuted)
+                        .padding(.horizontal, 4)
+                        .padding(.bottom, 8)
+
+                        Divider().background(Color.ttBorder)
+
+                        ForEach(history) { entry in
+                            HStack {
+                                Text(entry.startedAt, style: .date)
+                                    .frame(width: 100, alignment: .leading)
+                                    .foregroundStyle(Color.ttMuted)
+                                Text(entry.branchName)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fontWeight(.medium)
+                                Text(entry.userName)
+                                    .frame(width: 120, alignment: .leading)
+                                    .foregroundStyle(Color.ttMuted)
+                                Text(vm.formatDuration(entry.totalSeconds))
+                                    .frame(width: 70, alignment: .trailing)
+                                    .fontWeight(.semibold)
+                                    .monospacedDigit()
+                            }
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.ttText)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 10)
+
+                            if entry.id != history.last?.id {
+                                Divider().background(Color.ttBorder)
+                            }
+                        }
                     }
                 }
-                .frame(minHeight: 240)
             }
         }
     }
@@ -377,16 +437,8 @@ struct HistorySection: View {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-struct SectionTitle: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .tracking(0.8)
-    }
-}
+// Rétrocompatibilité
+typealias SectionTitle = TTSectionLabel
 
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
