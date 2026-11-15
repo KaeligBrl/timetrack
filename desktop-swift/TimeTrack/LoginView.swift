@@ -23,7 +23,6 @@ struct LoginView: View {
             VStack(spacing: 8) {
                 TextField("Email", text: $email)
                     .textFieldStyle(.roundedBorder)
-                    .textContentType(.emailAddress)
                     .autocorrectionDisabled()
 
                 SecureField("Mot de passe", text: $password)
