@@ -94,6 +94,24 @@ export async function addProjectMember(
   if (error) throw new Error(error.message)
 }
 
+
+/**
+ * Removes a user from a project. Database RLS restricts this to project creators.
+ */
+export async function removeProjectMember(
+  supabase: SupabaseDb,
+  project_id: string,
+  user_id: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('project_members')
+    .delete()
+    .eq('project_id', project_id)
+    .eq('user_id', user_id)
+
+  if (error) throw new Error(error.message)
+}
+
 /**
  * Returns all branches for a given project, with their assignments and
  * the assigned profiles (name) joined in.
