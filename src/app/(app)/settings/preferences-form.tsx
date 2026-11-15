@@ -40,6 +40,15 @@ export function PreferencesForm() {
 
   const supabase = createBrowserClient()
 
+  function syncToLocalStorage(theme: string, dateFormat: string, weekStart: string, weekEnd: string, dayStart: string, dayEnd: string) {
+    localStorage.setItem('timetrack-theme', theme)
+    localStorage.setItem('timetrack-date-format', dateFormat)
+    localStorage.setItem('timetrack-week-start', weekStart)
+    localStorage.setItem('timetrack-week-end', weekEnd)
+    localStorage.setItem('timetrack-day-start', dayStart)
+    localStorage.setItem('timetrack-day-end', dayEnd)
+  }
+
   // Charger depuis Supabase au montage
   useEffect(() => {
     async function load() {
@@ -59,6 +68,8 @@ export function PreferencesForm() {
         if (weekdays.some(d => d.value === data.week_end)) setWeekEnd(data.week_end)
         if (data.day_start) setDayStart(data.day_start)
         if (data.day_end) setDayEnd(data.day_end)
+        // Sync localStorage pour activity-calendar.tsx
+        syncToLocalStorage(data.theme, data.date_format, data.week_start, data.week_end, data.day_start, data.day_end)
       }
       setReady(true)
     }
@@ -77,6 +88,9 @@ export function PreferencesForm() {
     setSaved(false)
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { setSaving(false); return }
+
+    // Sync localStorage pour que activity-calendar.tsx voie les nouvelles valeurs
+    syncToLocalStorage(theme, dateFormat, weekStart, weekEnd, dayStart, dayEnd)
 
     await supabase.from('user_preferences').upsert({
       user_id: user.id,

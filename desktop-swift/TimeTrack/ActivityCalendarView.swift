@@ -12,9 +12,23 @@ class ActivityCalendarViewModel: ObservableObject {
     @Published var ownOnly: Bool = true
 
     var projectId: String?
+    @Published var dayStartHour: Double = 8.0
+    @Published var dayEndHour: Double = 18.0
 
     init(projectId: String? = nil) {
         self.projectId = projectId
+    }
+
+    func loadPreferences() async {
+        let prefs = (try? await SupabaseService.shared.getPreferences()) ?? UserPreferences()
+        // Convertir "08:30" → 8.5
+        func parseHour(_ s: String) -> Double {
+            let parts = s.split(separator: ":").compactMap { Double($0) }
+            guard parts.count == 2 else { return 8 }
+            return parts[0] + parts[1] / 60.0
+        }
+        dayStartHour = parseHour(prefs.dayStart)
+        dayEndHour   = parseHour(prefs.dayEnd)
     }
 
     var weekDays: [Date] {
@@ -118,14 +132,17 @@ struct ActivityCalendarView: View {
             if vm.isLoading {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             } else if vm.viewMode == .week {
-                WeekCalendarView(vm: vm)
+                WeekCalendarView(vm: vm, dayStartHour: vm.dayStartHour)
             } else {
                 MonthCalendarView(vm: vm)
             }
         }
         .background(Color(NSColor.controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .task { await vm.load() }
+        .task {
+            await vm.loadPreferences()
+            await vm.load()
+        }
     }
 }
 
@@ -194,6 +211,7 @@ struct CalendarToolbar: View {
 
 struct WeekCalendarView: View {
     @ObservedObject var vm: ActivityCalendarViewModel
+    let dayStartHour: Double
     private let hourHeight: CGFloat = 48
     private let leftWidth: CGFloat = 44
     private let hours = Array(0..<24)
@@ -229,10 +247,12 @@ struct WeekCalendarView: View {
                 }
             }
             .onAppear {
-                // Scroll to 8h au démarrage
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    proxy.scrollTo("grid", anchor: UnitPoint(x: 0, y: 8.0 / 24.0))
+                    proxy.scrollTo("grid", anchor: UnitPoint(x: 0, y: dayStartHour / 24.0))
                 }
+            }
+            .onChange(of: dayStartHour) { newVal in
+                proxy.scrollTo("grid", anchor: UnitPoint(x: 0, y: newVal / 24.0))
             }
         }
         .frame(minHeight: 400)
