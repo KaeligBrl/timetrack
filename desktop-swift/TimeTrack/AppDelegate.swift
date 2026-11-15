@@ -36,7 +36,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func openDashboard() {
+    @MainActor func openDashboard() {
         popover.performClose(nil)
 
         if let win = dashboardWindow {
