@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
-import type { Project } from '@/types/database'
+import type { Project, Branch } from '@/types/database'
 
 type SupabaseDb = SupabaseClient<Database>
 
@@ -86,6 +86,79 @@ export async function addProjectMember(
   const { error } = await supabase
     .from('project_members')
     .insert({ project_id, user_id })
+
+  if (error) throw new Error(error.message)
+}
+
+/**
+ * Returns all branches for a given project, with their assignments and
+ * the assigned profiles (name) joined in.
+ */
+export async function getBranches(supabase: SupabaseDb, project_id: string): Promise<Branch[]> {
+  const { data, error } = await supabase
+    .from('branches')
+    .select('*, branch_assignments(user_id, profiles(full_name))')
+    .eq('project_id', project_id)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as Branch[]
+}
+
+/**
+ * Returns the branches of a project that the given user is assigned to.
+ * Queries branch_assignments with an inner join on branches, filtered by
+ * both user_id and project_id.
+ */
+export async function getUserBranchesForProject(
+  supabase: SupabaseDb,
+  project_id: string,
+  user_id: string,
+): Promise<Branch[]> {
+  const { data, error } = await supabase
+    .from('branch_assignments')
+    .select('branches!inner(*)')
+    .eq('branch_assignments.user_id', user_id)
+    .eq('branches.project_id', project_id)
+
+  if (error) throw new Error(error.message)
+
+  // The join returns rows like { branches: BranchRow }; extract the branch objects.
+  return (data ?? []).map((row) => {
+    const r = row as Record<string, unknown>
+    return r.branches as Branch
+  })
+}
+
+/**
+ * Creates a new branch in the given project with an allocated hour budget.
+ */
+export async function createBranch(
+  supabase: SupabaseDb,
+  project_id: string,
+  name: string,
+  allocated_hours: number,
+): Promise<Branch> {
+  const { data, error } = await supabase
+    .from('branches')
+    .insert({ project_id, name, allocated_hours })
+    .select()
+    .single()
+
+  if (error || !data) throw new Error(error?.message ?? 'Failed to create branch')
+  return data as Branch
+}
+
+/**
+ * Assigns a user to a branch by inserting a branch_assignment row.
+ */
+export async function assignUserToBranch(
+  supabase: SupabaseDb,
+  branch_id: string,
+  user_id: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('branch_assignments')
+    .insert({ branch_id, user_id })
 
   if (error) throw new Error(error.message)
 }
