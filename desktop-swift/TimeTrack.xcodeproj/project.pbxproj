@@ -61,7 +61,7 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXResourcesBuildPhase section */
-		AA0005000000000000000001 /* Resources */ = {
+		AABB000000000000000000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -121,7 +121,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA0008000000000000000002 /* Build configuration list for PBXNativeTarget "TimeTrack" */;
 			buildPhases = (
-				AA0005000000000000000001 /* Resources */,
+				AABB000000000000000000001 /* Resources */,
 				AA0004000000000000000001 /* Frameworks */,
 				AA0007000000000000000001 /* Sources */,
 			);
