@@ -41,7 +41,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor func openDashboard() {
         popover.performClose(nil)
 
-        if let win = dashboardWindow {
+        if let win = dashboardWindow, win.isVisible {
             win.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
