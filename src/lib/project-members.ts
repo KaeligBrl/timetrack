@@ -42,8 +42,8 @@ export async function getProjectMembers(
 
 /**
  * Returns profiles that are not yet members of the project.
- * The creator-only profiles SELECT policy added in migration 007 allows
- * project owners to choose from registered users without exposing UUIDs.
+ * The authenticated-profile SELECT policy added in migration 008 allows
+ * signed-in users to choose from registered accounts.
  */
 export async function getAvailableProjectMembers(
   supabase: SupabaseDb,
