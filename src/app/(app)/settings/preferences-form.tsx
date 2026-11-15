@@ -37,6 +37,7 @@ export function PreferencesForm() {
   const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const supabase = createBrowserClient()
 
@@ -92,7 +93,8 @@ export function PreferencesForm() {
     // Sync localStorage pour que activity-calendar.tsx voie les nouvelles valeurs
     syncToLocalStorage(theme, dateFormat, weekStart, weekEnd, dayStart, dayEnd)
 
-    await supabase.from('user_preferences').upsert({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase as any).from('user_preferences').upsert({
       user_id: user.id,
       theme,
       date_format: dateFormat,
@@ -104,7 +106,13 @@ export function PreferencesForm() {
     }, { onConflict: 'user_id' })
 
     setSaving(false)
+    if (error) {
+      console.error('user_preferences upsert error:', error)
+      setSaveError(`Erreur : ${error.message}`)
+      return
+    }
     setSaved(true)
+    setSaveError(null)
     setTimeout(() => setSaved(false), 2000)
   }
 
@@ -178,6 +186,7 @@ export function PreferencesForm() {
           {saving ? 'Enregistrement…' : 'Enregistrer'}
         </button>
         {saved && <span className="text-sm text-green-600">Préférences enregistrées ✓</span>}
+        {saveError && <span className="text-sm text-red-600">{saveError}</span>}
       </div>
     </div>
   )
