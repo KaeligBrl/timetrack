@@ -29,13 +29,7 @@ export function BudgetOverviewCard({
           <div>
             <p className="text-xs text-muted-foreground">Alloué</p>
             <p className="font-medium">
-              {(() => {
-                const total = Math.max(0, Math.floor(total_allocated_seconds))
-                const hours = Math.floor(total / 3600)
-                const minutes = Math.floor((total % 3600) / 60)
-                const seconds = total % 60
-                return `${hours}h ${String(minutes).padStart(2, '0')}min ${String(seconds).padStart(2, '0')}s`
-              })()}
+              {formatSeconds(total_allocated_seconds)}
             </p>
           </div>
           <div>
