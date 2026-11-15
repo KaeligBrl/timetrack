@@ -33,6 +33,17 @@ function addDays(date: Date, days: number) {
   return result
 }
 
+function addMonths(date: Date, months: number) {
+  return new Date(date.getFullYear(), date.getMonth() + months, 1)
+}
+
+function monthStart(date: Date, view: 'month' | 'quarter' | 'half-year' | 'year') {
+  if (view === 'quarter') return new Date(date.getFullYear(), Math.floor(date.getMonth() / 3) * 3, 1)
+  if (view === 'half-year') return new Date(date.getFullYear(), Math.floor(date.getMonth() / 6) * 6, 1)
+  if (view === 'year') return new Date(date.getFullYear(), 0, 1)
+  return new Date(date.getFullYear(), date.getMonth(), 1)
+}
+
 function dayKey(date: Date) {
   return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate()
 }
@@ -62,7 +73,8 @@ export function ActivityCalendar({
   allowTeamToggle = false,
   initialShowTeam = false,
 }: ActivityCalendarProps) {
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), 1))
+  const [weekStart, setWeekStart] = useState(() => new Date())
+  const [calendarView, setCalendarView] = useState<'day' | 'week' | 'month' | 'quarter' | 'half-year' | 'year'>('week')
   const [weekStartDay, setWeekStartDay] = useState(1)
   const [weekEndDay, setWeekEndDay] = useState(5)
   const [dayStartHour, setDayStartHour] = useState(DEFAULT_START_HOUR)
@@ -93,7 +105,7 @@ export function ActivityCalendar({
     setWeekEndDay(endDay)
     setDayStartHour(parseHour(savedDayStart, DEFAULT_START_HOUR))
     setDayEndHour(parseHour(savedDayEnd, DEFAULT_END_HOUR))
-    setWeekStart(startOfWeek(new Date(), startDay))
+    setWeekStart(new Date())
   }, [])
 
   const visibleEntries = useMemo(
@@ -103,14 +115,18 @@ export function ActivityCalendar({
 
   const daysCount = ((weekEndDay - weekStartDay + 7) % 7) + 1
   const days = useMemo(() => {
-    const configuredDays = Array.from({ length: daysCount }, (_, index) => addDays(weekStart, index))
-    const weekendDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
+    const firstDay = calendarView === 'day'
+      ? new Date(weekStart)
+      : startOfWeek(weekStart, weekStartDay)
+    if (calendarView === 'day') return [firstDay]
+
+    const configuredDays = Array.from({ length: daysCount }, (_, index) => addDays(firstDay, index))
+    const weekendDays = Array.from({ length: 7 }, (_, index) => addDays(firstDay, index))
       .filter((day) => day.getDay() === 0 || day.getDay() === 6)
       .filter((day) => {
         const dayStart = new Date(day)
         dayStart.setHours(0, 0, 0, 0)
         const dayEnd = addDays(dayStart, 1)
-
         return visibleEntries.some((entry) => {
           const entryStart = new Date(entry.started_at)
           const entryEnd = entry.ended_at ? new Date(entry.ended_at) : new Date()
@@ -118,13 +134,10 @@ export function ActivityCalendar({
         })
       })
 
-    // Le samedi et le dimanche apparaissent automatiquement dès qu'une
-    // activité existe sur ces journées, même si les réglages habituels
-    // affichent uniquement du lundi au vendredi.
     return [...configuredDays, ...weekendDays]
       .filter((day, index, allDays) => allDays.findIndex((candidate) => dayKey(candidate) === dayKey(day)) === index)
       .sort((a, b) => a.getTime() - b.getTime())
-  }, [weekStart, daysCount, visibleEntries])
+  }, [weekStart, weekStartDay, daysCount, visibleEntries, calendarView])
   const startMinuteOfDay = Math.round(dayStartHour * 60)
   const endMinuteOfDay = Math.round(dayEndHour * 60)
   const visibleDayHeight = ((endMinuteOfDay - startMinuteOfDay) / 60) * HOUR_HEIGHT
@@ -251,18 +264,32 @@ export function ActivityCalendar({
           <h2 className="text-lg font-semibold">Calendrier</h2>
           <p className="text-xs text-muted-foreground">Déplacez une activité pour changer ses horaires, tirez son bord inférieur pour ajuster sa durée.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {allowTeamToggle && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showTeam} onChange={(event) => setShowTeam(event.target.checked)} />
               Afficher les autres membres du projet
             </label>
           )}
-          <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -7))}>
+          <div className="flex flex-wrap rounded-md border p-1">
+            {([
+              ['day', 'Jour'],
+              ['week', 'Semaine'],
+              ['month', 'Mois'],
+              ['quarter', '3 mois'],
+              ['half-year', '6 mois'],
+              ['year', 'Année'],
+            ] as const).map(([value, label]) => (
+              <Button key={value} type="button" size="sm" variant={calendarView === value ? 'secondary' : 'ghost'} onClick={() => setCalendarView(value)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Button variant="outline" size="icon" aria-label="Période précédente" onClick={() => setWeekStart((date) => calendarView === 'day' ? addDays(date, -1) : calendarView === 'week' ? addDays(date, -7) : addMonths(date, calendarView === 'month' ? -1 : calendarView === 'quarter' ? -3 : calendarView === 'half-year' ? -6 : -12))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setWeekStart(startOfWeek(new Date(), weekStartDay))}>{"Aujourd'hui"}</Button>
-          <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart((date) => addDays(date, 7))}>
+          <Button variant="outline" size="sm" onClick={() => setWeekStart(new Date())}>{"Aujourd'hui"}</Button>
+          <Button variant="outline" size="icon" aria-label="Période suivante" onClick={() => setWeekStart((date) => calendarView === 'day' ? addDays(date, 1) : calendarView === 'week' ? addDays(date, 7) : addMonths(date, calendarView === 'month' ? 1 : calendarView === 'quarter' ? 3 : calendarView === 'half-year' ? 6 : 12))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -296,11 +323,52 @@ export function ActivityCalendar({
 
       {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
+      {(calendarView === 'month' || calendarView === 'quarter' || calendarView === 'half-year' || calendarView === 'year') && (() => {
+        const monthCount = calendarView === 'month' ? 1 : calendarView === 'quarter' ? 3 : calendarView === 'half-year' ? 6 : 12
+        const firstMonth = monthStart(weekStart, calendarView)
+        const monthDates = Array.from({ length: monthCount }, (_, index) => addMonths(firstMonth, index))
+        return (
+          <div className={`grid gap-4 ${monthCount === 1 ? 'grid-cols-1' : monthCount <= 3 ? 'md:grid-cols-3' : monthCount <= 6 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}`}>
+            {monthDates.map((month) => {
+              const offset = (month.getDay() + 6) % 7
+              const totalDays = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+              const cells = Array.from({ length: offset + totalDays }, (_, index) => index < offset ? null : index - offset + 1)
+              return (
+                <div key={month.toISOString()} className="min-w-0 rounded-lg border bg-card p-3">
+                  <h3 className="mb-3 text-sm font-semibold capitalize">{month.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</h3>
+                  <div className="grid grid-cols-7 gap-1 text-center">
+                    {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((label, index) => <span key={label + index} className="pb-1 text-[10px] font-medium text-muted-foreground">{label}</span>)}
+                    {cells.map((dayNumber, index) => {
+                      if (dayNumber === null) return <span key={'empty-' + index} />
+                      const date = new Date(month.getFullYear(), month.getMonth(), dayNumber)
+                      const dayEntries = visibleEntries.filter((entry) => dayKey(new Date(entry.started_at)) === dayKey(date))
+                      const seconds = dayEntries.reduce((sum, entry) => {
+                        const started = new Date(entry.started_at).getTime()
+                        const ended = entry.ended_at ? new Date(entry.ended_at).getTime() : Date.now()
+                        return sum + Math.max(0, Math.floor((ended - started) / 1000))
+                      }, 0)
+                      const isToday = dayKey(date) === dayKey(new Date())
+                      return (
+                        <button key={dayNumber} type="button" onClick={() => { setWeekStart(date); setCalendarView('day') }} className={`flex min-h-10 flex-col items-center justify-center rounded-md text-xs transition-colors hover:bg-accent ${isToday ? 'bg-primary/10 font-bold text-primary' : ''} ${dayEntries.length ? 'bg-muted/60' : ''}`} title={dayEntries.length ? dayEntries.length + ' activité(s) · ' + formatSeconds(seconds) : 'Aucune activité'}>
+                          <span>{dayNumber}</span>
+                          {dayEntries.length > 0 && <span className="mt-0.5 text-[9px] font-medium text-muted-foreground">{formatSeconds(seconds)}</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })()}
+
+      {(calendarView === 'day' || calendarView === 'week') && (
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <div style={{ minWidth: 58 + daysCount * 120 }}>
+        <div style={{ minWidth: 58 + days.length * 120 }}>
           <div
             className="grid border-b bg-muted/30"
-            style={{ gridTemplateColumns: `58px repeat(${daysCount}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0, 1fr))` }}
           >
             <div />
             {days.map((day) => (
@@ -313,7 +381,7 @@ export function ActivityCalendar({
 
           <div
             className="grid"
-            style={{ gridTemplateColumns: `58px repeat(${daysCount}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0, 1fr))` }}
           >
             <div className="relative" style={{ height: visibleDayHeight }}>
               {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
@@ -386,6 +454,7 @@ export function ActivityCalendar({
           </div>
         </div>
       </div>
+      )}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Clock3 className="h-3.5 w-3.5" />
         Affichage : {String(Math.floor(dayStartHour)).padStart(2, '0')}:{String(Math.round((dayStartHour % 1) * 60)).padStart(2, '0')} – {String(Math.floor(dayEndHour)).padStart(2, '0')}:{String(Math.round((dayEndHour % 1) * 60)).padStart(2, '0')}. Les blocs gris sont les activités des autres membres.
