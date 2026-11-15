@@ -4,14 +4,21 @@ import { Button } from '@/components/ui/button'
 import { createServerClient } from '@/lib/supabase/server'
 import { getProjects } from '@/lib/queries'
 import { SidebarTimerButton } from '@/components/sidebar-timer-button'
+import { ActiveTimerBadge } from '@/components/active-timer-badge'
+import type { TimeEntry } from '@/types/database'
+
+interface SidebarProps {
+  /** Pre-fetched active timer entry from the app layout — avoids a first-render flash. */
+  initialActiveTimer?: TimeEntry | null
+}
 
 /**
  * Application sidebar — async Server Component.
- * Renders a logo, navigation links, active-timer badge placeholder,
+ * Renders a logo, navigation links, the active-timer badge (Realtime + fallback poll),
  * "Lancer le timer" modal trigger, the authenticated user's email,
  * and a sign-out button.
  */
-export async function Sidebar() {
+export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   const projects = await getProjects(supabase)
@@ -32,10 +39,13 @@ export async function Sidebar() {
           Projets
         </Link>
 
-        {/* Active-timer-badge placeholder — replaced when timer feature ships */}
-        <div className="px-3 py-1 text-xs text-muted-foreground">
-          Aucun timer actif
-        </div>
+        {/* Active timer badge — Realtime with 5 s poll fallback */}
+        {user && (
+          <ActiveTimerBadge
+            initialEntry={initialActiveTimer}
+            userId={user.id}
+          />
+        )}
 
         {/* "Lancer le timer" — opens StartTimerModal */}
         <SidebarTimerButton projects={projects} />

@@ -1,3 +1,4 @@
+import { it, expect } from 'vitest'
 import { computeBranchStats } from './budget'
 
 it('returns 0% when no time logged', () => {

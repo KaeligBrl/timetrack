@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
-import type { Project, Branch, BranchWithAssignments } from '@/types/database'
+import type { Project, Branch, BranchWithAssignments, TimeEntry } from '@/types/database'
 
 type SupabaseDb = SupabaseClient<Database>
 
@@ -148,6 +148,95 @@ export async function createBranch(
 
   if (error || !data) throw new Error(error?.message ?? 'Failed to create branch')
   return data as Branch
+}
+
+/** Branch row extended with computed budget data for the project dashboard. */
+export type BranchWithStats = Branch & {
+  branch_assignments: Array<{ user_id: string; profiles: { full_name: string | null } | null }>
+  /** Total seconds logged (completed entries + elapsed from active entry if any). */
+  logged_seconds: number
+  /** Active (open-ended) timer entry for this branch, or null. */
+  active_entry: TimeEntry | null
+}
+
+/** Project row extended with branches + budget stats. */
+export type ProjectWithStats = Project & {
+  branches: BranchWithStats[]
+}
+
+/**
+ * Returns a project with all its branches, each enriched with:
+ * - `logged_seconds`: sum of completed `duration_seconds` + elapsed from any active entry
+ * - `active_entry`: the open TimeEntry (ended_at IS NULL) for the branch, or null
+ * - `branch_assignments`: assignees with their profile names
+ *
+ * Returns null if the project does not exist.
+ */
+export async function getProjectWithStats(
+  supabase: SupabaseDb,
+  project_id: string,
+): Promise<ProjectWithStats | null> {
+  // 1. Load the project row
+  const { data: project, error: projectError } = await supabase
+    .from('projects')
+    .select('id, name, status, created_by, created_at')
+    .eq('id', project_id)
+    .single()
+
+  if (projectError || !project) return null
+
+  // 2. Load branches with assignments + profile names
+  const branches = await getBranches(supabase, project_id)
+
+  if (branches.length === 0) {
+    return { ...(project as Project), branches: [] }
+  }
+
+  const branchIds = branches.map((b) => b.id)
+
+  // 3. Completed time entries — only rows with duration_seconds set
+  const { data: completedRows } = await supabase
+    .from('time_entries')
+    .select('branch_id, duration_seconds')
+    .in('branch_id', branchIds)
+    .not('ended_at', 'is', null)
+
+  // 4. Active (open) time entries — ended_at IS NULL
+  const { data: activeRows } = await supabase
+    .from('time_entries')
+    .select('*')
+    .in('branch_id', branchIds)
+    .is('ended_at', null)
+
+  // Build per-branch accumulated completed seconds
+  const completedSecsMap = new Map<string, number>()
+  for (const row of completedRows ?? []) {
+    const existing = completedSecsMap.get(row.branch_id) ?? 0
+    completedSecsMap.set(row.branch_id, existing + (row.duration_seconds ?? 0))
+  }
+
+  // Build per-branch active entry (at most one active timer per branch)
+  const activeEntryMap = new Map<string, TimeEntry>()
+  for (const row of (activeRows ?? []) as TimeEntry[]) {
+    activeEntryMap.set(row.branch_id, row)
+  }
+
+  const now = Date.now()
+
+  const branchesWithStats: BranchWithStats[] = branches.map((branch) => {
+    const completedSecs = completedSecsMap.get(branch.id) ?? 0
+    const activeEntry = activeEntryMap.get(branch.id) ?? null
+    const activeSecs = activeEntry
+      ? Math.floor((now - new Date(activeEntry.started_at).getTime()) / 1000)
+      : 0
+    return {
+      ...branch,
+      logged_seconds: completedSecs + activeSecs,
+      active_entry: activeEntry,
+    }
+  })
+
+  return { ...(project as Project), branches: branchesWithStats }
 }
 
 /**
