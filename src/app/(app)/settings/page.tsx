@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -124,7 +125,7 @@ export default async function SettingsPage({
             ) : projects.map((project) => (
               <div key={project.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{project.name}</p>
+                  <Link href={`/projects/${project.slug}`} className="truncate text-sm font-medium hover:underline">{project.name}</Link>
                   <p className="text-xs text-muted-foreground">{project.status === 'active' ? 'Actif' : 'Archivé'} · {project.created_by === user.id ? 'Vous êtes administrateur' : 'Projet partagé'}</p>
                 </div>
                 {project.created_by === user.id ? (
@@ -152,6 +153,11 @@ export default async function SettingsPage({
           </CardHeader>
           <CardContent>
             {params.password === 'updated' && <p className="mb-4 text-sm text-green-700">Votre mot de passe a été modifié.</p>}
+            {params.password === 'mismatch' && <p className="mb-4 text-sm text-destructive">Les deux mots de passe ne correspondent pas.</p>}
+            {params.password === 'too-short' && <p className="mb-4 text-sm text-destructive">Le mot de passe doit contenir au moins 8 caractères.</p>}
+            {params.password === 'error' && <p className="mb-4 text-sm text-destructive">Impossible de modifier le mot de passe. Réessayez.</p>}
+            {params.projects === 'updated' && <p className="mb-4 text-sm text-green-700">Le statut du projet a été mis à jour.</p>}
+            {params.projects === 'error' && <p className="mb-4 text-sm text-destructive">Impossible de modifier ce projet. Seul son créateur peut changer son statut.</p>}
             <form action={changePasswordAction} className="max-w-md space-y-4">
               <div className="space-y-2">
                 <label htmlFor="new_password" className="text-sm font-medium">Nouveau mot de passe</label>
