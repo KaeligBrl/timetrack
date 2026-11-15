@@ -392,18 +392,35 @@ export function ActivityCalendar({
             style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0, 1fr))` }}
           >
             <div className="relative" style={{ height: visibleDayHeight }}>
-              {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
-                <div key={index} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }}>
-                  {String(Math.floor(dayStartHour) + index).padStart(2, '0')}:00
-                </div>
-              ))}
+              {/* Heure de début exacte */}
+              <div className="absolute right-2 text-[10px] font-medium text-primary" style={{ top: 0 }}>
+                {String(Math.floor(dayStartHour)).padStart(2, '0')}:{String(Math.round((dayStartHour % 1) * 60)).padStart(2, '0')}
+              </div>
+              {/* Heures entières intermédiaires */}
+              {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) }, (_, index) => {
+                const hour = Math.floor(dayStartHour) + index + 1
+                const top = (hour - dayStartHour) * HOUR_HEIGHT
+                if (top < 8 || top > visibleDayHeight - 8) return null
+                return (
+                  <div key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top }}>
+                    {String(hour).padStart(2, '0')}:00
+                  </div>
+                )
+              })}
+              {/* Heure de fin exacte */}
+              <div className="absolute right-2 text-[10px] font-medium text-primary" style={{ top: visibleDayHeight }}>
+                {String(Math.floor(dayEndHour)).padStart(2, '0')}:{String(Math.round((dayEndHour % 1) * 60)).padStart(2, '0')}
+              </div>
             </div>
 
             {days.map((day) => (
               <div key={dayKey(day)} className="relative border-l" style={{ height: visibleDayHeight }}>
-                {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
-                  <div key={index} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }} />
-                ))}
+                {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) }, (_, index) => {
+                  const hour = Math.floor(dayStartHour) + index + 1
+                  const top = (hour - dayStartHour) * HOUR_HEIGHT
+                  if (top <= 0 || top >= visibleDayHeight) return null
+                  return <div key={hour} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top }} />
+                })}
                 {(grouped.get(dayKey(day)) ?? []).map((entry) => {
                   const start = new Date(entry.started_at)
                   const end = entry.ended_at ? new Date(entry.ended_at) : new Date()

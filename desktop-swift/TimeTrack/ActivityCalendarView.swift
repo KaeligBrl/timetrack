@@ -14,6 +14,13 @@ class ActivityCalendarViewModel: ObservableObject {
     var projectId: String?
     @Published var dayStartHour: Double = 8.0
     @Published var dayEndHour: Double = 18.0
+    @Published var weekStartName: String = "monday"
+    @Published var weekEndName: String = "friday"
+
+    private static let dayOrder: [String: Int] = [
+        "sunday": 0, "monday": 1, "tuesday": 2, "wednesday": 3,
+        "thursday": 4, "friday": 5, "saturday": 6
+    ]
 
     init(projectId: String? = nil) {
         self.projectId = projectId
@@ -21,18 +28,22 @@ class ActivityCalendarViewModel: ObservableObject {
 
     func loadPreferences() async {
         let prefs = (try? await SupabaseService.shared.getPreferences()) ?? UserPreferences()
-        // Convertir "08:30" → 8.5
         func parseHour(_ s: String) -> Double {
             let parts = s.split(separator: ":").compactMap { Double($0) }
             guard parts.count == 2 else { return 8 }
             return parts[0] + parts[1] / 60.0
         }
-        dayStartHour = parseHour(prefs.dayStart)
-        dayEndHour   = parseHour(prefs.dayEnd)
+        dayStartHour  = parseHour(prefs.dayStart)
+        dayEndHour    = parseHour(prefs.dayEnd)
+        weekStartName = prefs.weekStart
+        weekEndName   = prefs.weekEnd
     }
 
     var weekDays: [Date] {
-        (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: currentWeekStart) }
+        let startIdx = Self.dayOrder[weekStartName] ?? 1
+        let endIdx   = Self.dayOrder[weekEndName]   ?? 5
+        let count    = ((endIdx - startIdx + 7) % 7) + 1
+        return (0..<count).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: currentWeekStart) }
     }
 
     var monthDays: [Date?] {
