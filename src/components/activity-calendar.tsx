@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useState, useTransition, type PointerEvent as ReactPointerEvent } from 'react'
+import { useMemo, useState, useTransition, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Clock3, GripVertical } from 'lucide-react'
-import { updateCalendarEntryAction } from '@/app/(app)/calendar/actions'
+import { ChevronLeft, ChevronRight, Clock3, GripVertical, Pencil, Trash2 } from 'lucide-react'
+import { deleteCalendarEntryAction, updateCalendarEntryAction } from '@/app/(app)/calendar/actions'
 import type { CalendarEntry } from '@/lib/calendar'
 import { Button } from '@/components/ui/button'
 
@@ -47,6 +47,19 @@ function formatTime(date: Date) {
   return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
+function localDateValue(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return year + '-' + month + '-' + day
+}
+
+function formatDuration(seconds: number) {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  return hours > 0 ? hours + ' h ' + String(minutes).padStart(2, '0') : minutes + ' min'
+}
+
 export function ActivityCalendar({
   entries,
   currentUserId,
@@ -55,6 +68,10 @@ export function ActivityCalendar({
 }: ActivityCalendarProps) {
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()))
   const [showTeam, setShowTeam] = useState(initialShowTeam)
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
+  const [editDate, setEditDate] = useState('')
+  const [editStart, setEditStart] = useState('09:00')
+  const [editEnd, setEditEnd] = useState('10:00')
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -74,6 +91,54 @@ export function ActivityCalendar({
     }
     return result
   }, [days, visibleEntries])
+  const selectedEntry = entries.find((entry) => entry.id === selectedEntryId && entry.user_id === currentUserId) ?? null
+
+  function openEditor(entry: CalendarEntry) {
+    const start = new Date(entry.started_at)
+    const end = entry.ended_at ? new Date(entry.ended_at) : new Date()
+    setSelectedEntryId(entry.id)
+    setEditDate(localDateValue(start))
+    setEditStart(formatTime(start))
+    setEditEnd(formatTime(end))
+    setError(null)
+  }
+
+  function submitManualEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedEntry) return
+    const start = new Date(editDate + 'T' + editStart)
+    const end = new Date(editDate + 'T' + editEnd)
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+      setError('L’heure de fin doit être après l’heure de début.')
+      return
+    }
+    setError(null)
+    startTransition(async () => {
+      const result = await updateCalendarEntryAction(selectedEntry.id, start.toISOString(), end.toISOString())
+      if ('error' in result) {
+        setError(result.error.includes('time_overlap')
+          ? 'Cette modification chevauche une autre activité.'
+          : 'Impossible de modifier cette activité.')
+        return
+      }
+      setSelectedEntryId(null)
+      router.refresh()
+    })
+  }
+
+  function deleteSelectedEntry() {
+    if (!selectedEntry || !window.confirm('Supprimer définitivement cette activité ?')) return
+    setError(null)
+    startTransition(async () => {
+      const result = await deleteCalendarEntryAction(selectedEntry.id)
+      if ('error' in result) {
+        setError('Impossible de supprimer cette activité.')
+        return
+      }
+      setSelectedEntryId(null)
+      router.refresh()
+    })
+  }
 
   function saveEntry(entry: CalendarEntry, startMinutes: number, endMinutes: number, day: Date) {
     const start = new Date(day)
@@ -143,7 +208,7 @@ export function ActivityCalendar({
           {allowTeamToggle && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showTeam} onChange={(event) => setShowTeam(event.target.checked)} />
-              Toute l'équipe
+              Afficher les autres membres du projet
             </label>
           )}
           <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -7))}>
@@ -155,6 +220,32 @@ export function ActivityCalendar({
           </Button>
         </div>
       </div>
+
+      {selectedEntry && (
+        <form onSubmit={submitManualEdit} className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/20 p-3">
+          <div className="mr-auto min-w-32">
+            <p className="text-sm font-semibold">{selectedEntry.branch_name}</p>
+            <p className="text-xs text-muted-foreground">{selectedEntry.project_name}</p>
+          </div>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            Date
+            <input className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} required />
+          </label>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            Début
+            <input className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" type="time" value={editStart} onChange={(event) => setEditStart(event.target.value)} required />
+          </label>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            Fin
+            <input className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" type="time" value={editEnd} onChange={(event) => setEditEnd(event.target.value)} required />
+          </label>
+          <Button type="submit" size="sm" disabled={pending}>Enregistrer</Button>
+          <Button type="button" size="sm" variant="outline" onClick={deleteSelectedEntry} disabled={pending}>
+            <Trash2 className="h-3.5 w-3.5" /> Supprimer
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedEntryId(null)}>Annuler</Button>
+        </form>
+      )}
 
       {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
@@ -192,6 +283,7 @@ export function ActivityCalendar({
                   const own = entry.user_id === currentUserId
                   const top = startMinute / 60 * HOUR_HEIGHT
                   const height = Math.max(22, (endMinute - startMinute) / 60 * HOUR_HEIGHT)
+                  const duration = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000))
                   return (
                     <div
                       key={entry.id}
@@ -210,13 +302,25 @@ export function ActivityCalendar({
                       <div className="truncate font-mono opacity-80">
                         {formatTime(start)} – {entry.ended_at ? formatTime(end) : 'En cours'}
                       </div>
+                      <div className="truncate font-medium opacity-80">{formatDuration(duration)}</div>
                       {own && (
-                        <button
-                          type="button"
-                          aria-label="Ajuster la durée"
-                          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize bg-primary/20 opacity-0 group-hover:opacity-100"
-                          onPointerDown={(event) => beginEdit(event, entry, day, 'resize')}
-                        />
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Modifier précisément cette activité"
+                            className="absolute right-1 top-1 rounded bg-background/80 p-0.5 opacity-0 hover:opacity-100 group-hover:opacity-100"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={(event) => { event.stopPropagation(); openEditor(entry) }}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Ajuster la durée"
+                            className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize bg-primary/20 opacity-0 group-hover:opacity-100"
+                            onPointerDown={(event) => beginEdit(event, entry, day, 'resize')}
+                          />
+                        </>
                       )}
                     </div>
                   )
