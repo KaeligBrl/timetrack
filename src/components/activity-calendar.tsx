@@ -318,7 +318,7 @@ export function ActivityCalendar({
       {(calendarView === 'day' || calendarView === 'week') && (
       <div className="overflow-x-auto rounded-lg border bg-card">
         <div className="min-w-[900px]">
-          <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b bg-muted/30">
+          <div className={`grid ${calendarView === 'day' ? 'grid-cols-[58px_minmax(0,1fr)]' : 'grid-cols-[58px_repeat(7,minmax(0,1fr))]'} border-b bg-muted/30">
             <div />
             {days.map((day) => (
               <div key={dayKey(day)} className="border-l px-2 py-3 text-center">
@@ -328,7 +328,7 @@ export function ActivityCalendar({
             ))}
           </div>
 
-          <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))]">
+          <div className={`grid ${calendarView === 'day' ? 'grid-cols-[58px_minmax(0,1fr)]' : 'grid-cols-[58px_repeat(7,minmax(0,1fr))]'}">
             <div className="relative" style={{ height: DAY_HEIGHT }}>
               {Array.from({ length: 24 }, (_, hour) => (
                 <div key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: hour * HOUR_HEIGHT }}>
