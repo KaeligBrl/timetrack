@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { getProjectWithStats, getHistory } from '@/lib/queries'
 import { getProjectMembers, getAvailableProjectMembers } from '@/lib/project-members'
+import { getCalendarEntries } from '@/lib/calendar'
+import { ActivityCalendar } from '@/components/activity-calendar'
 import { computeProjectStats } from '@/lib/budget'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -21,18 +23,25 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   const supabase = await createServerClient()
 
   const projectWithStats = await getProjectWithStats(supabase, slug)
-
   if (!projectWithStats) notFound()
 
   const { data: { user } } = await supabase.auth.getUser()
   const canManageMembers = user?.id === projectWithStats.created_by
 
-  const [historySessions, projectMembers, availableMembers] = await Promise.all([
+  const rangeStart = new Date()
+  rangeStart.setDate(rangeStart.getDate() - 90)
+  rangeStart.setHours(0, 0, 0, 0)
+  const rangeEnd = new Date()
+  rangeEnd.setDate(rangeEnd.getDate() + 90)
+  rangeEnd.setHours(23, 59, 59, 999)
+
+  const [historySessions, projectMembers, availableMembers, calendarEntries] = await Promise.all([
     getHistory(supabase, projectWithStats.id),
     getProjectMembers(supabase, projectWithStats.id),
     canManageMembers
       ? getAvailableProjectMembers(supabase, projectWithStats.id)
       : Promise.resolve([]),
+    getCalendarEntries(supabase, rangeStart, rangeEnd, { projectId: projectWithStats.id }),
   ])
 
   const { branches, ...project } = projectWithStats
@@ -56,6 +65,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         total_allocated_seconds={projectStats.total_allocated_seconds}
         logged_seconds={projectStats.logged_seconds}
         consumed_pct={projectStats.consumed_pct}
+      />
+
+      <ActivityCalendar
+        entries={calendarEntries}
+        currentUserId={user?.id ?? ''}
+        allowTeamToggle
       />
 
       <ProjectMembersManager
