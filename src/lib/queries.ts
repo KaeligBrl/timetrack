@@ -29,7 +29,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
 
   const { data, error } = await supabase
     .from('projects')
-    .select('id, name, status, created_by, created_at, member_filter:project_members!inner(user_id), all_members:project_members(count)')
+    .select('id, name, slug, status, created_by, created_at, member_filter:project_members!inner(user_id), all_members:project_members(count)')
     .eq('member_filter.user_id', user.id)
     .eq('status', 'active')
 
@@ -44,6 +44,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
     return {
       id: r.id as string,
       name: r.name as string,
+      slug: r.slug as string,
       status: r.status as 'active' | 'archived',
       created_by: r.created_by as string,
       created_at: r.created_at as string,
@@ -177,19 +178,19 @@ export type ProjectWithStats = Project & {
  */
 export async function getProjectWithStats(
   supabase: SupabaseDb,
-  project_id: string,
+  project_slug: string,
 ): Promise<ProjectWithStats | null> {
   // 1. Load the project row
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, name, status, created_by, created_at')
-    .eq('id', project_id)
+    .select('id, name, slug, status, created_by, created_at')
+    .eq('slug', project_slug)
     .single()
 
   if (projectError || !project) return null
 
   // 2. Load branches with assignments + profile names
-  const branches = await getBranches(supabase, project_id)
+  const branches = await getBranches(supabase, project.id)
 
   if (branches.length === 0) {
     return { ...(project as Project), branches: [] }
