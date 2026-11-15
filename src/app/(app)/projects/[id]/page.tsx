@@ -84,61 +84,63 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         </section>
       )}
 
-      {branches.length > 0 && (
+      <div className="grid gap-6 md:grid-cols-2">
         <section>
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Assigner un membre à une tâche
+            Nouvelle tâche
           </h2>
-          <Card className="max-w-md">
+          <Card className="h-full">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Assigner</CardTitle>
+              <CardTitle className="text-sm">Créer une tâche</CardTitle>
             </CardHeader>
             <CardContent>
-              {projectMembers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun membre dans ce projet.</p>
-              ) : (
-                <form action={assignUserFormAction} className="flex flex-col gap-3">
-                  <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                    <option value="">Sélectionner une tâche…</option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
-                  <select name="user_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                    <option value="">Sélectionner un utilisateur…</option>
-                    {projectMembers.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {[member.first_name, member.last_name].filter(Boolean).join(' ') || member.full_name || member.email || 'Utilisateur sans nom'}
-                        {member.email ? ` · ${member.email}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <Button type="submit">Assigner</Button>
-                </form>
-              )}
+              <form action={createBranchFormAction} className="flex flex-col gap-3">
+                <input type="hidden" name="project_id" value={projectWithStats.id} />
+                <Input name="name" placeholder="Nom de la tâche" required />
+                <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Heures allouées" required />
+                <Button type="submit">Créer la tâche</Button>
+              </form>
             </CardContent>
           </Card>
         </section>
-      )}
 
-      <section>
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          Nouvelle tâche
-        </h2>
-        <Card className="max-w-md">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Créer une tâche</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form action={createBranchFormAction} className="flex flex-col gap-3">
-              <input type="hidden" name="project_id" value={projectWithStats.id} />
-              <Input name="name" placeholder="Nom de la tâche" required />
-              <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Heures allouées" required />
-              <Button type="submit">Créer la tâche</Button>
-            </form>
-          </CardContent>
-        </Card>
-      </section>
+        {branches.length > 0 && (
+          <section>
+            <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+              Assigner un membre à une tâche
+            </h2>
+            <Card className="h-full">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Assigner</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {projectMembers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Aucun membre dans ce projet.</p>
+                ) : (
+                  <form action={assignUserFormAction} className="flex flex-col gap-3">
+                    <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                      <option value="">Sélectionner une tâche…</option>
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                    <select name="user_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                      <option value="">Sélectionner un utilisateur…</option>
+                      {projectMembers.map((member) => (
+                        <option key={member.id} value={member.id}>
+                          {[member.first_name, member.last_name].filter(Boolean).join(' ') || member.full_name || member.email || 'Utilisateur sans nom'}
+                          {member.email ? ` · ${member.email}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <Button type="submit">Assigner</Button>
+                  </form>
+                )}
+              </CardContent>
+            </Card>
+          </section>
+        )}
+      </div>
 
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
