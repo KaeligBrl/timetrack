@@ -65,6 +65,30 @@ class SupabaseService: ObservableObject {
         return data
     }
 
+    // ── Profil ────────────────────────────────────────────────────────────────
+
+    func getProfile() async throws -> UserProfile? {
+        let profiles: [UserProfile] = try await get("/rest/v1/profiles?select=id,first_name,last_name,full_name,email&limit=1")
+        return profiles.first
+    }
+
+    func updateProfile(firstName: String, lastName: String) async throws {
+        guard let token = accessToken else { return }
+        // On a besoin de l'user id — on le récupère depuis le token JWT
+        let parts = token.split(separator: ".")
+        guard parts.count >= 2,
+              let data = Data(base64Encoded: String(parts[1]).paddedBase64),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let userId = json["sub"] as? String else { return }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/profiles?id=eq.\(userId)")!)
+        req.httpMethod = "PATCH"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let body: [String: String] = ["first_name": firstName, "last_name": lastName]
+        req.httpBody = try JSONEncoder().encode(body)
+        _ = try await URLSession.shared.data(for: req)
+    }
+
     // ── Projets ───────────────────────────────────────────────────────────────
 
     func getProjects() async throws -> [Project] {
@@ -168,6 +192,17 @@ class SupabaseService: ObservableObject {
         let body: [String: Any] = ["project_id": projectId, "name": name, "allocated_hours": allocatedHours]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         _ = try await URLSession.shared.data(for: req)
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    func getUserId() -> String? {
+        guard let token = accessToken else { return nil }
+        let parts = token.split(separator: ".")
+        guard parts.count >= 2,
+              let data = Data(base64Encoded: String(parts[1]).paddedBase64),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return json["sub"] as? String
     }
 
     // ── Generic raw helper ────────────────────────────────────────────────────

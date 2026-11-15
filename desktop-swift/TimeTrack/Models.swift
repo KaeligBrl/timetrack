@@ -1,5 +1,14 @@
 import Foundation
 
+extension String {
+    var paddedBase64: String {
+        var s = replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let r = s.count % 4
+        if r > 0 { s += String(repeating: "=", count: 4 - r) }
+        return s
+    }
+}
+
 struct AuthResponse: Codable {
     let access_token: String
     let token_type: String
@@ -9,6 +18,19 @@ struct AuthResponse: Codable {
 struct AuthUser: Codable {
     let id: String
     let email: String?
+}
+
+struct UserProfile: Codable {
+    let id: String
+    let first_name: String?
+    let last_name: String?
+    let full_name: String?
+    let email: String?
+    var displayName: String {
+        let parts = [first_name, last_name].compactMap { $0 }.filter { !$0.isEmpty }
+        if !parts.isEmpty { return parts.joined(separator: " ") }
+        return full_name ?? email ?? "Mon profil"
+    }
 }
 
 struct Project: Codable, Identifiable, Hashable {

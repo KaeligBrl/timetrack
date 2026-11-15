@@ -18,6 +18,8 @@
 		AA0001000000000000000010 /* DashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000010 /* DashboardViewModel.swift */; };
 		AA0001000000000000000011 /* ProjectDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000011 /* ProjectDetailView.swift */; };
 		AA0001000000000000000012 /* ProjectDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000012 /* ProjectDetailViewModel.swift */; };
+		AA0001000000000000000013 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000013 /* ProfileView.swift */; };
+		AA0001000000000000000014 /* TimerPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000014 /* TimerPageView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +35,8 @@
 		AA0002000000000000000010 /* DashboardViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewModel.swift; sourceTree = "<group>"; };
 		AA0002000000000000000011 /* ProjectDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDetailView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000012 /* ProjectDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDetailViewModel.swift; sourceTree = "<group>"; };
+		AA0002000000000000000013 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		AA0002000000000000000014 /* TimerPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerPageView.swift; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* TimeTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -61,6 +65,8 @@
 				AA0002000000000000000010 /* DashboardViewModel.swift */,
 				AA0002000000000000000011 /* ProjectDetailView.swift */,
 				AA0002000000000000000012 /* ProjectDetailViewModel.swift */,
+				AA0002000000000000000013 /* ProfileView.swift */,
+				AA0002000000000000000014 /* TimerPageView.swift */,
 				AA0002000000000000000008 /* Info.plist */,
 			);
 			path = TimeTrack;
@@ -146,6 +152,8 @@
 				AA0001000000000000000010 /* DashboardViewModel.swift in Sources */,
 				AA0001000000000000000011 /* ProjectDetailView.swift in Sources */,
 				AA0001000000000000000012 /* ProjectDetailViewModel.swift in Sources */,
+				AA0001000000000000000013 /* ProfileView.swift in Sources */,
+				AA0001000000000000000014 /* TimerPageView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
