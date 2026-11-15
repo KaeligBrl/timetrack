@@ -9,9 +9,16 @@ export type ProjectWithMemberCount = Project & { member_count: number }
 
 /**
  * Returns all active projects where the current authenticated user is a member,
- * each annotated with its total member count.
- * Uses an INNER JOIN on project_members both to filter by membership and to
- * retrieve the aggregate count returned by PostgREST.
+ * each annotated with the total member count across all members (not just the
+ * current user).
+ *
+ * Two separate joins on project_members are used:
+ *   - `member_filter` (INNER, filtered by user_id): restricts results to
+ *     projects the current user belongs to.
+ *   - `all_members` (outer, unfiltered): counts every member of those projects.
+ *
+ * Without the split, the `.eq` filter would be pushed into the aggregate join
+ * and the count would always be 1 (only the current user's row).
  */
 export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemberCount[]> {
   const { data: { user }, error: userError } = await supabase.auth.getUser()
@@ -19,19 +26,18 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
 
   const { data, error } = await supabase
     .from('projects')
-    .select('id, name, status, created_by, created_at, project_members!inner(count)')
-    .eq('project_members.user_id', user.id)
+    .select('id, name, status, created_by, created_at, member_filter:project_members!inner(user_id), all_members:project_members(count)')
+    .eq('member_filter.user_id', user.id)
     .eq('status', 'active')
 
   if (error) throw new Error(error.message)
 
-  // The query returns rows where project_members is an array of aggregate objects
-  // like [{ count: 3 }]. We cast to Record to access the joined field, since the
-  // Supabase TS type for custom selects cannot be inferred statically here.
+  // Cast each row to Record so we can access the two aliased join fields whose
+  // types Supabase TS cannot infer statically from a custom select string.
   return (data ?? []).map((row) => {
     const r = row as Record<string, unknown>
-    const membersAgg = r.project_members as Array<{ count: number }> | null
-    const member_count = Number(membersAgg?.[0]?.count ?? 0)
+    const allMembers = r.all_members as Array<{ count: number }> | null
+    const member_count = Number(allMembers?.[0]?.count ?? 0)
     return {
       id: r.id as string,
       name: r.name as string,
