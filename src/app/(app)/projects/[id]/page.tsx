@@ -93,7 +93,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {branches.map((branch) => (
-              <BranchCard key={branch.id} branch={branch} />
+              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} />
             ))}
           </div>
         </section>

@@ -174,6 +174,38 @@ class SupabaseService: ObservableObject {
         }
     }
 
+    func updateBranch(branchId: String, name: String, allocatedHours: Double) async throws {
+        guard let token = accessToken else { return }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches?id=eq.\(branchId)")!)
+        req.httpMethod = "PATCH"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let body: [String: Any] = ["name": name, "allocated_hours": allocatedHours]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            throw NSError(domain: "Supabase", code: status,
+                          userInfo: [NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "error"])
+        }
+        _ = token
+    }
+
+    func deleteBranch(branchId: String) async throws {
+        guard let token = accessToken else { return }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches?id=eq.\(branchId)")!)
+        req.httpMethod = "DELETE"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            throw NSError(domain: "Supabase", code: status,
+                          userInfo: [NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "error"])
+        }
+        _ = token
+    }
+
     func getCompletedSecondsPerBranch(branchIds: [String]) async throws -> [String: Int] {
         guard !branchIds.isEmpty else { return [:] }
         let inClause = branchIds.map { "\"\($0)\"" }.joined(separator: ",")

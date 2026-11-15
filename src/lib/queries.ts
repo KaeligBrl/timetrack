@@ -399,3 +399,42 @@ export async function getRecentTimeEntries(
   if (error) throw new Error(error.message)
   return (data ?? []) as unknown as RecentTimeEntry[]
 }
+
+export async function getBranchById(
+  supabase: SupabaseDb,
+  branch_id: string,
+): Promise<(BranchWithStats & { project: Project }) | null> {
+  const { data, error } = await supabase
+    .from('branches')
+    .select('*, branch_assignments(user_id, profiles(first_name, last_name, full_name)), projects(id, name, slug, status, created_by, created_at)')
+    .eq('id', branch_id)
+    .single()
+  if (error || !data) return null
+  const raw = data as unknown as Record<string, unknown>
+  const { projects: project, ...branch } = raw
+  return { ...(branch as BranchWithStats), logged_seconds: 0, active_entries: [], project: project as Project }
+}
+
+export async function updateBranch(
+  supabase: SupabaseDb,
+  branch_id: string,
+  name: string,
+  allocated_hours: number,
+): Promise<void> {
+  const { error } = await supabase
+    .from('branches')
+    .update({ name, allocated_hours })
+    .eq('id', branch_id)
+  if (error) throw new Error(error.message)
+}
+
+export async function deleteBranch(
+  supabase: SupabaseDb,
+  branch_id: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('branches')
+    .delete()
+    .eq('id', branch_id)
+  if (error) throw new Error(error.message)
+}

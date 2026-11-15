@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import type { BranchWithStats } from '@/lib/queries'
 
 interface BranchCardProps {
   branch: BranchWithStats
+  projectSlug: string
 }
 
 /**
@@ -17,7 +19,7 @@ interface BranchCardProps {
  * When a timer is active on this branch, ticks the elapsed time every second
  * purely on the client (no server calls on each tick).
  */
-export function BranchCard({ branch }: BranchCardProps) {
+export function BranchCard({ branch, projectSlug }: BranchCardProps) {
   const { consumed_pct, remaining_seconds } = computeBranchStats({
     allocated_hours: branch.allocated_hours,
     logged_seconds: branch.logged_seconds,
@@ -68,7 +70,12 @@ export function BranchCard({ branch }: BranchCardProps) {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">{branch.name}</CardTitle>
+        <CardTitle className="flex items-center justify-between gap-2 text-base">
+          {branch.name}
+          <Link href={`/projects/${projectSlug}/branches/${branch.id}`} className="text-xs font-normal text-muted-foreground hover:text-foreground">
+            Détails →
+          </Link>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {/* Budget progress */}

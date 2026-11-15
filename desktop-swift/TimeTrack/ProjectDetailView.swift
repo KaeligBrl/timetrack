@@ -157,13 +157,21 @@ struct MembersSection: View {
 struct BranchCardView: View {
     let branch: BranchWithStats
     @ObservedObject var vm: ProjectDetailViewModel
+    @State private var showDetail = false
 
     var body: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
-                Text(branch.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(2)
+                HStack {
+                    Text(branch.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(2)
+                    Spacer()
+                    Button("Détails") { showDetail = true }
+                        .font(.system(size: 11))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.teal)
+                }
 
                 // Barre de progression
                 VStack(alignment: .leading, spacing: 4) {
@@ -205,6 +213,18 @@ struct BranchCardView: View {
                 }
             }
             .padding(4)
+        }
+        .sheet(isPresented: $showDetail) {
+            BranchDetailView(
+                branch: branch,
+                projectId: vm.projectId,
+                projectName: vm.projectName,
+                onDelete: {
+                    showDetail = false
+                    Task { await vm.load() }
+                }
+            )
+            .frame(minWidth: 480, minHeight: 500)
         }
     }
 }
