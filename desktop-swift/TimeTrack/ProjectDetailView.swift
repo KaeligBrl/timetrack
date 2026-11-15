@@ -40,6 +40,16 @@ struct ProjectDetailView: View {
                 // ── Créer une tâche ───────────────────────────────────────────
                 CreateBranchSection(vm: vm)
 
+                // ── Calendrier d'activité ─────────────────────────────────────
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionTitle("Calendrier d'activité")
+                    ActivityCalendarView(projectId: vm.projectId)
+                        .frame(minHeight: 320)
+                }
+
+                // ── Assigner un membre ─────────────────────────────────────────
+                AssignMemberSection(vm: vm)
+
                 // ── Historique ────────────────────────────────────────────────
                 HistorySection(history: vm.history, vm: vm)
             }
@@ -232,6 +242,84 @@ struct CreateBranchSection: View {
                     .disabled(vm.isSaving || vm.newBranchName.isEmpty || vm.newBranchHours.isEmpty)
                 }
                 .padding(4)
+            }
+        }
+    }
+}
+
+// ── Assigner un membre ────────────────────────────────────────────────────────
+
+struct AssignMemberSection: View {
+    @ObservedObject var vm: ProjectDetailViewModel
+    @State private var selectedBranchId = ""
+    @State private var selectedMemberId = ""
+    @State private var isAssigning = false
+    @State private var assignSuccess = false
+    @State private var assignError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle("Assigner un membre à une tâche")
+            GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Tâche").font(.system(size: 12, weight: .medium))
+                            Picker("", selection: $selectedBranchId) {
+                                Text("Choisir une tâche").tag("")
+                                ForEach(vm.branches) { b in
+                                    Text(b.name).tag(b.id)
+                                }
+                            }
+                            .labelsHidden()
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Membre").font(.system(size: 12, weight: .medium))
+                            Picker("", selection: $selectedMemberId) {
+                                Text("Choisir un membre").tag("")
+                                ForEach(vm.members) { m in
+                                    Text(m.displayName).tag(m.id)
+                                }
+                            }
+                            .labelsHidden()
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("").font(.system(size: 12))
+                            Button(action: assign) {
+                                if isAssigning {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Text("Assigner")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.teal)
+                            .disabled(isAssigning || selectedBranchId.isEmpty || selectedMemberId.isEmpty)
+                        }
+                    }
+                    if let err = assignError {
+                        Text(err).font(.system(size: 11)).foregroundStyle(.red)
+                    }
+                    if assignSuccess {
+                        Text("Membre assigné !").font(.system(size: 11)).foregroundStyle(.teal)
+                    }
+                }
+                .padding(4)
+            }
+        }
+    }
+
+    private func assign() {
+        isAssigning = true; assignSuccess = false; assignError = nil
+        Task {
+            defer { isAssigning = false }
+            do {
+                try await SupabaseService.shared.assignUserToBranch(branchId: selectedBranchId, userId: selectedMemberId)
+                assignSuccess = true
+                selectedBranchId = ""; selectedMemberId = ""
+                await vm.load()
+            } catch {
+                assignError = "Impossible d'assigner ce membre (peut-être déjà assigné ?)"
             }
         }
     }

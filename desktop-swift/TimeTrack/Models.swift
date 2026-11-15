@@ -121,3 +121,26 @@ struct HistoryEntry: Identifiable {
     let endedAt: Date
     let totalSeconds: Int
 }
+
+struct UserPreferences {
+    var weekStart:  String = "monday"
+    var weekEnd:    String = "friday"
+    var dayStart:   String = "08:30"
+    var dayEnd:     String = "17:00"
+    var theme:      String = "system"
+    var dateFormat: String = "fr"
+}
+
+struct CalendarEntry: Identifiable {
+    let id: String
+    let branchId: String
+    let userId: String
+    let startedAt: Date
+    let endedAt: Date
+    let durationSeconds: Int
+    let branchName: String
+    let projectId: String
+    let projectName: String
+    let projectSlug: String
+    let userName: String
+}

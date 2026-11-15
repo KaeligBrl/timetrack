@@ -7,6 +7,7 @@ enum SidebarItem: Hashable {
     case project(Project)
     case timer
     case profile
+    case settings
 }
 
 // ── Fenêtre principale ────────────────────────────────────────────────────────
@@ -31,6 +32,8 @@ struct DashboardView: View {
                 TimerPageView()
             case .profile:
                 ProfileView()
+            case .settings:
+                SettingsView()
             }
         }
         .task { await vm.load() }
@@ -70,6 +73,8 @@ struct SidebarView: View {
             Section {
                 Label("Mon profil", systemImage: "person.circle")
                     .tag(SidebarItem.profile)
+                Label("Paramètres", systemImage: "gearshape")
+                    .tag(SidebarItem.settings)
             }
         }
         .listStyle(.sidebar)
@@ -110,16 +115,28 @@ struct SidebarView: View {
 struct DashboardHomeView: View {
     @ObservedObject var vm: DashboardViewModel
     let onSelectProject: (Project) -> Void
+    @State private var showManualEntry = false
+    @State private var showCreateProject = false
+    @State private var newProjectName = ""
+    @State private var newProjectSlug = ""
+    @State private var isCreating = false
+    @State private var createError: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Dashboard")
-                        .font(.largeTitle.bold())
-                    Text("Vue d'ensemble de votre activité")
-                        .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Dashboard").font(.largeTitle.bold())
+                        Text("Vue d'ensemble de votre activité").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(action: { showManualEntry = true }) {
+                        Label("Saisie manuelle", systemImage: "plus.circle")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
                 }
 
                 HStack(spacing: 16) {
@@ -128,8 +145,64 @@ struct DashboardHomeView: View {
                     KpiCard(label: "Projets actifs", value: "\(vm.projects.count)",             icon: "folder.fill",  color: .teal)
                 }
 
+                // ── Calendrier d'activité ─────────────────────────────────────
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Mon activité").font(.headline)
+                    ActivityCalendarView()
+                        .frame(minHeight: 350)
+                }
+
+                // ── Mes projets ───────────────────────────────────────────────
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Mes projets").font(.headline)
+                    HStack {
+                        Text("Mes projets").font(.headline)
+                        Spacer()
+                        Button(action: { showCreateProject.toggle() }) {
+                            Label("Nouveau", systemImage: "plus")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    if showCreateProject {
+                        GroupBox {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 10) {
+                                    TextField("Nom du projet", text: $newProjectName)
+                                        .textFieldStyle(.roundedBorder)
+                                        .onChange(of: newProjectName) { v in
+                                            newProjectSlug = v.lowercased()
+                                                .replacing(/[^a-z0-9]+/, with: "-")
+                                                .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+                                        }
+                                    TextField("slug", text: $newProjectSlug)
+                                        .textFieldStyle(.roundedBorder)
+                                        .frame(maxWidth: 180)
+                                }
+                                if let err = createError {
+                                    Text(err).font(.system(size: 11)).foregroundStyle(.red)
+                                }
+                                HStack {
+                                    Button("Créer") {
+                                        Task {
+                                            isCreating = true; defer { isCreating = false }
+                                            do {
+                                                try await SupabaseService.shared.createProject(name: newProjectName, slug: newProjectSlug)
+                                                newProjectName = ""; newProjectSlug = ""; showCreateProject = false
+                                                await vm.load()
+                                            } catch { createError = "Impossible de créer le projet" }
+                                        }
+                                    }
+                                    .buttonStyle(.borderedProminent).tint(.teal)
+                                    .disabled(newProjectName.isEmpty || newProjectSlug.isEmpty || isCreating)
+                                    Button("Annuler") { showCreateProject = false; newProjectName = ""; newProjectSlug = "" }
+                                        .buttonStyle(.bordered)
+                                }
+                            }
+                            .padding(6)
+                        }
+                    }
+
                     if vm.projects.isEmpty && !vm.isLoading {
                         Text("Aucun projet actif").foregroundStyle(.secondary).font(.subheadline)
                     } else {
@@ -142,6 +215,7 @@ struct DashboardHomeView: View {
                     }
                 }
 
+                // ── Activité récente ──────────────────────────────────────────
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Activité récente").font(.headline)
                     if vm.recentEntries.isEmpty {
@@ -160,6 +234,9 @@ struct DashboardHomeView: View {
             .padding(32)
         }
         .overlay { if vm.isLoading { ProgressView() } }
+        .sheet(isPresented: $showManualEntry) {
+            ManualTimeEntryView(onSaved: { Task { await vm.load() } })
+        }
     }
 }
 

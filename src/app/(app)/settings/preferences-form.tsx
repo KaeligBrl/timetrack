@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { createBrowserClient } from '@/lib/supabase/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -17,42 +18,81 @@ const weekdays: { value: WeekDay; label: string }[] = [
   { value: 'sunday', label: 'Dimanche' },
 ]
 
-export function PreferencesForm() {
-  const [theme, setTheme] = useState<Theme>('system')
-  const [dateFormat, setDateFormat] = useState<DateFormat>('fr')
-  const [weekStart, setWeekStart] = useState<WeekDay>('monday')
-  const [weekEnd, setWeekEnd] = useState<WeekDay>('friday')
-  const [dayStart, setDayStart] = useState('08:30')
-  const [dayEnd, setDayEnd] = useState('17:00')
-  const [ready, setReady] = useState(false)
+const defaults = {
+  theme: 'system' as Theme,
+  dateFormat: 'fr' as DateFormat,
+  weekStart: 'monday' as WeekDay,
+  weekEnd: 'friday' as WeekDay,
+  dayStart: '08:30',
+  dayEnd: '17:00',
+}
 
+export function PreferencesForm() {
+  const [theme, setTheme] = useState<Theme>(defaults.theme)
+  const [dateFormat, setDateFormat] = useState<DateFormat>(defaults.dateFormat)
+  const [weekStart, setWeekStart] = useState<WeekDay>(defaults.weekStart)
+  const [weekEnd, setWeekEnd] = useState<WeekDay>(defaults.weekEnd)
+  const [dayStart, setDayStart] = useState(defaults.dayStart)
+  const [dayEnd, setDayEnd] = useState(defaults.dayEnd)
+  const [ready, setReady] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  const supabase = createBrowserClient()
+
+  // Charger depuis Supabase au montage
   useEffect(() => {
-    const storedTheme = localStorage.getItem('timetrack-theme')
-    const storedDate = localStorage.getItem('timetrack-date-format')
-    const storedWeekStart = localStorage.getItem('timetrack-week-start')
-    const storedWeekEnd = localStorage.getItem('timetrack-week-end')
-    const storedDayStart = localStorage.getItem('timetrack-day-start')
-    const storedDayEnd = localStorage.getItem('timetrack-day-end')
-    if (storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system') setTheme(storedTheme)
-    if (storedDate === 'fr' || storedDate === 'iso') setDateFormat(storedDate)
-    if (weekdays.some((day) => day.value === storedWeekStart)) setWeekStart(storedWeekStart as WeekDay)
-    if (weekdays.some((day) => day.value === storedWeekEnd)) setWeekEnd(storedWeekEnd as WeekDay)
-    if (storedDayStart && /^([01]\d|2[0-3]):[0-5]\d$/.test(storedDayStart)) setDayStart(storedDayStart)
-    if (storedDayEnd && /^([01]\d|2[0-3]):[0-5]\d$/.test(storedDayEnd)) setDayEnd(storedDayEnd)
-    setReady(true)
+    async function load() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data } = await supabase
+        .from('user_preferences')
+        .select('*')
+        .eq('user_id', user.id)
+        .single()
+
+      if (data) {
+        if (data.theme === 'light' || data.theme === 'dark' || data.theme === 'system') setTheme(data.theme)
+        if (data.date_format === 'fr' || data.date_format === 'iso') setDateFormat(data.date_format)
+        if (weekdays.some(d => d.value === data.week_start)) setWeekStart(data.week_start)
+        if (weekdays.some(d => d.value === data.week_end)) setWeekEnd(data.week_end)
+        if (data.day_start) setDayStart(data.day_start)
+        if (data.day_end) setDayEnd(data.day_end)
+      }
+      setReady(true)
+    }
+    load()
   }, [])
 
+  // Appliquer le thème localement
   useEffect(() => {
     if (!ready) return
-    localStorage.setItem('timetrack-theme', theme)
-    localStorage.setItem('timetrack-date-format', dateFormat)
-    localStorage.setItem('timetrack-week-start', weekStart)
-    localStorage.setItem('timetrack-week-end', weekEnd)
-    localStorage.setItem('timetrack-day-start', dayStart)
-    localStorage.setItem('timetrack-day-end', dayEnd)
     const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
     document.documentElement.classList.toggle('dark', dark)
-  }, [theme, dateFormat, weekStart, weekEnd, dayStart, dayEnd, ready])
+  }, [theme, ready])
+
+  async function save() {
+    setSaving(true)
+    setSaved(false)
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setSaving(false); return }
+
+    await supabase.from('user_preferences').upsert({
+      user_id: user.id,
+      theme,
+      date_format: dateFormat,
+      week_start: weekStart,
+      week_end: weekEnd,
+      day_start: dayStart,
+      day_end: dayEnd,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' })
+
+    setSaving(false)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
+  }
 
   const selectClass = 'h-10 w-full rounded-md border bg-background px-3 font-normal'
   const timeClass = 'h-10 w-full rounded-md border bg-background px-3 font-normal'
@@ -62,12 +102,12 @@ export function PreferencesForm() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Affichage</CardTitle>
-          <CardDescription>Personnalisez l’apparence et le format des dates.</CardDescription>
+          <CardDescription>Personnalisez l'apparence et le format des dates.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
           <label className="space-y-2 text-sm font-medium">
             Thème
-            <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)} className={selectClass}>
+            <select value={theme} onChange={e => setTheme(e.target.value as Theme)} className={selectClass}>
               <option value="system">Système</option>
               <option value="light">Clair</option>
               <option value="dark">Sombre</option>
@@ -75,7 +115,7 @@ export function PreferencesForm() {
           </label>
           <label className="space-y-2 text-sm font-medium">
             Format de date
-            <select value={dateFormat} onChange={(event) => setDateFormat(event.target.value as DateFormat)} className={selectClass}>
+            <select value={dateFormat} onChange={e => setDateFormat(e.target.value as DateFormat)} className={selectClass}>
               <option value="fr">JJ/MM/AAAA</option>
               <option value="iso">AAAA-MM-JJ</option>
             </select>
@@ -91,27 +131,40 @@ export function PreferencesForm() {
         <CardContent className="grid gap-5 sm:grid-cols-2">
           <label className="space-y-2 text-sm font-medium">
             Premier jour de la semaine
-            <select value={weekStart} onChange={(event) => setWeekStart(event.target.value as WeekDay)} className={selectClass}>
-              {weekdays.map((day) => <option key={day.value} value={day.value}>{day.label}</option>)}
+            <select value={weekStart} onChange={e => setWeekStart(e.target.value as WeekDay)} className={selectClass}>
+              {weekdays.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
           </label>
           <label className="space-y-2 text-sm font-medium">
             Dernier jour de la semaine
-            <select value={weekEnd} onChange={(event) => setWeekEnd(event.target.value as WeekDay)} className={selectClass}>
-              {weekdays.map((day) => <option key={day.value} value={day.value}>{day.label}</option>)}
+            <select value={weekEnd} onChange={e => setWeekEnd(e.target.value as WeekDay)} className={selectClass}>
+              {weekdays.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
           </label>
           <label className="space-y-2 text-sm font-medium">
             Début de la journée
-            <input type="time" value={dayStart} onChange={(event) => setDayStart(event.target.value)} className={timeClass} />
+            <input type="time" value={dayStart} onChange={e => setDayStart(e.target.value)} className={timeClass} />
           </label>
           <label className="space-y-2 text-sm font-medium">
             Fin de la journée
-            <input type="time" value={dayEnd} onChange={(event) => setDayEnd(event.target.value)} className={timeClass} />
+            <input type="time" value={dayEnd} onChange={e => setDayEnd(e.target.value)} className={timeClass} />
           </label>
-          <p className="text-xs text-muted-foreground sm:col-span-2">Valeurs par défaut : du lundi au vendredi, de 08:30 à 17:00. Les heures peuvent être réglées à la minute près, au format 24 h.</p>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Valeurs par défaut : du lundi au vendredi, de 08:30 à 17:00.
+          </p>
         </CardContent>
       </Card>
+
+      <div className="flex items-center gap-3">
+        <button
+          onClick={save}
+          disabled={saving}
+          className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        >
+          {saving ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+        {saved && <span className="text-sm text-green-600">Préférences enregistrées ✓</span>}
+      </div>
     </div>
   )
 }

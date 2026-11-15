@@ -184,6 +184,156 @@ class SupabaseService: ObservableObject {
         }
     }
 
+    // ── Calendrier ────────────────────────────────────────────────────────────
+
+    func getCalendarEntries(from: Date, to: Date, ownOnly: Bool = true, projectId: String? = nil) async throws -> [CalendarEntry] {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let fromStr = iso.string(from: from).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let toStr   = iso.string(from: to).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+
+        var path = "/rest/v1/time_entries?select=id,branch_id,user_id,started_at,ended_at,duration_seconds,branches!inner(id,name,project_id,projects(id,name,slug)),profiles(id,full_name,email)"
+        path += "&started_at=gte.\(fromStr)&started_at=lte.\(toStr)"
+        path += "&ended_at=not.is.null&order=started_at.asc"
+        if ownOnly, let uid = getUserId() {
+            path += "&user_id=eq.\(uid)"
+        }
+
+        let rows = try await getRaw(path)
+        let f1 = ISO8601DateFormatter(); f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let f2 = ISO8601DateFormatter(); f2.formatOptions = [.withInternetDateTime]
+        func pd(_ s: String) -> Date? { f1.date(from: s) ?? f2.date(from: s) }
+
+        return rows.compactMap { row -> CalendarEntry? in
+            guard let id = row["id"] as? String,
+                  let startStr = row["started_at"] as? String,
+                  let endStr   = row["ended_at"] as? String,
+                  let start    = pd(startStr),
+                  let end      = pd(endStr) else { return nil }
+            let branch   = row["branches"] as? [String: Any]
+            let project  = branch?["projects"] as? [String: Any]
+            let profile  = row["profiles"] as? [String: Any]
+            let branchId = row["branch_id"] as? String ?? ""
+            let userId   = row["user_id"]   as? String ?? ""
+            let pid      = branch?["project_id"] as? String ?? ""
+            if let filter = projectId, pid != filter { return nil }
+            return CalendarEntry(
+                id: id, branchId: branchId, userId: userId,
+                startedAt: start, endedAt: end,
+                durationSeconds: row["duration_seconds"] as? Int ?? 0,
+                branchName:  branch?["name"]  as? String ?? "—",
+                projectId:   pid,
+                projectName: project?["name"] as? String ?? "—",
+                projectSlug: project?["slug"] as? String ?? "",
+                userName:    profile?["full_name"] as? String ?? "—"
+            )
+        }
+    }
+
+    // ── Créer un projet ───────────────────────────────────────────────────────
+
+    func createProject(name: String, slug: String) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let body: [String: Any] = ["name": name, "slug": slug, "status": "active"]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        _ = try await URLSession.shared.data(for: req)
+    }
+
+    // ── Saisie manuelle ───────────────────────────────────────────────────────
+
+    func createManualEntry(branchId: String, startedAt: Date, endedAt: Date) async throws {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let duration = Int(endedAt.timeIntervalSince(startedAt))
+        guard duration > 0 else { return }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/time_entries")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let uid = getUserId() ?? ""
+        let body: [String: Any] = [
+            "branch_id": branchId,
+            "user_id": uid,
+            "started_at": iso.string(from: startedAt),
+            "ended_at": iso.string(from: endedAt),
+            "duration_seconds": duration
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        _ = try await URLSession.shared.data(for: req)
+    }
+
+    // ── Assigner un membre à une tâche ────────────────────────────────────────
+
+    func assignUserToBranch(branchId: String, userId: String) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branch_assignments")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let body: [String: Any] = ["branch_id": branchId, "user_id": userId]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        _ = try await URLSession.shared.data(for: req)
+    }
+
+    func unassignUserFromBranch(branchId: String, userId: String) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branch_assignments?branch_id=eq.\(branchId)&user_id=eq.\(userId)")!)
+        req.httpMethod = "DELETE"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        _ = try await URLSession.shared.data(for: req)
+    }
+
+    // ── Préférences utilisateur ───────────────────────────────────────────────
+
+    func getPreferences() async throws -> UserPreferences {
+        let rows: [[String: Any]] = try await getRaw("/rest/v1/user_preferences?select=*&limit=1")
+        guard let row = rows.first else { return UserPreferences() }
+        return UserPreferences(
+            weekStart:  row["week_start"]  as? String ?? "monday",
+            weekEnd:    row["week_end"]    as? String ?? "friday",
+            dayStart:   row["day_start"]   as? String ?? "08:30",
+            dayEnd:     row["day_end"]     as? String ?? "17:00",
+            theme:      row["theme"]       as? String ?? "system",
+            dateFormat: row["date_format"] as? String ?? "fr"
+        )
+    }
+
+    func savePreferences(_ prefs: UserPreferences) async throws {
+        guard let uid = getUserId() else { return }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/user_preferences")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer")
+        let body: [String: Any] = [
+            "user_id": uid,
+            "week_start": prefs.weekStart,
+            "week_end": prefs.weekEnd,
+            "day_start": prefs.dayStart,
+            "day_end": prefs.dayEnd,
+            "theme": prefs.theme,
+            "date_format": prefs.dateFormat,
+            "updated_at": ISO8601DateFormatter().string(from: Date())
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        _ = try await URLSession.shared.data(for: req)
+    }
+
+    // ── Settings projets ──────────────────────────────────────────────────────
+
+    func getAllProjects() async throws -> [Project] {
+        try await get("/rest/v1/projects?select=id,name,slug,status&order=name")
+    }
+
+    func setProjectStatus(_ projectId: String, status: String) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects?id=eq.\(projectId)")!)
+        req.httpMethod = "PATCH"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["status": status])
+        _ = try await URLSession.shared.data(for: req)
+    }
+
     func createBranch(projectId: String, name: String, allocatedHours: Double) async throws {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches")!)
         req.httpMethod = "POST"

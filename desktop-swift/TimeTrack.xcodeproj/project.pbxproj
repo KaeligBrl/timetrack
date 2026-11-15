@@ -20,6 +20,9 @@
 		AA0001000000000000000012 /* ProjectDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000012 /* ProjectDetailViewModel.swift */; };
 		AA0001000000000000000013 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000013 /* ProfileView.swift */; };
 		AA0001000000000000000014 /* TimerPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000014 /* TimerPageView.swift */; };
+		AA0001000000000000000015 /* ActivityCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000015 /* ActivityCalendarView.swift */; };
+		AA0001000000000000000016 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000016 /* SettingsView.swift */; };
+		AA0001000000000000000017 /* ManualTimeEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000017 /* ManualTimeEntryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +40,9 @@
 		AA0002000000000000000012 /* ProjectDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDetailViewModel.swift; sourceTree = "<group>"; };
 		AA0002000000000000000013 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000014 /* TimerPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerPageView.swift; sourceTree = "<group>"; };
+		AA0002000000000000000015 /* ActivityCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCalendarView.swift; sourceTree = "<group>"; };
+		AA0002000000000000000016 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		AA0002000000000000000017 /* ManualTimeEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualTimeEntryView.swift; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* TimeTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -67,6 +73,9 @@
 				AA0002000000000000000012 /* ProjectDetailViewModel.swift */,
 				AA0002000000000000000013 /* ProfileView.swift */,
 				AA0002000000000000000014 /* TimerPageView.swift */,
+				AA0002000000000000000015 /* ActivityCalendarView.swift */,
+				AA0002000000000000000016 /* SettingsView.swift */,
+				AA0002000000000000000017 /* ManualTimeEntryView.swift */,
 				AA0002000000000000000008 /* Info.plist */,
 			);
 			path = TimeTrack;
@@ -154,6 +163,9 @@
 				AA0001000000000000000012 /* ProjectDetailViewModel.swift in Sources */,
 				AA0001000000000000000013 /* ProfileView.swift in Sources */,
 				AA0001000000000000000014 /* TimerPageView.swift in Sources */,
+				AA0001000000000000000015 /* ActivityCalendarView.swift in Sources */,
+				AA0001000000000000000016 /* SettingsView.swift in Sources */,
+				AA0001000000000000000017 /* ManualTimeEntryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
