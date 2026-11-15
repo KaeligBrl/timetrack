@@ -87,28 +87,41 @@ export function PreferencesForm() {
   async function save() {
     setSaving(true)
     setSaved(false)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { setSaving(false); return }
+
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) { setSaving(false); setSaveError('Non authentifié'); return }
 
     // Sync localStorage pour que activity-calendar.tsx voie les nouvelles valeurs
     syncToLocalStorage(theme, dateFormat, weekStart, weekEnd, dayStart, dayEnd)
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase as any).from('user_preferences').upsert({
-      user_id: user.id,
-      theme,
-      date_format: dateFormat,
-      week_start: weekStart,
-      week_end: weekEnd,
-      day_start: dayStart,
-      day_end: dayEnd,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id' })
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/user_preferences`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          'Authorization': `Bearer ${session.access_token}`,
+          'Prefer': 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({
+          user_id: session.user.id,
+          theme,
+          date_format: dateFormat,
+          week_start: weekStart,
+          week_end: weekEnd,
+          day_start: dayStart,
+          day_end: dayEnd,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    )
 
     setSaving(false)
-    if (error) {
-      console.error('user_preferences upsert error:', error)
-      setSaveError(`Erreur : ${error.message}`)
+    if (!res.ok) {
+      const body = await res.text()
+      console.error('user_preferences upsert error:', res.status, body)
+      setSaveError(`Erreur ${res.status} : ${body}`)
       return
     }
     setSaved(true)
