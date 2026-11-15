@@ -15,13 +15,14 @@ interface ActivityCalendarProps {
 }
 
 const HOUR_HEIGHT = 52
-const DAY_HEIGHT = HOUR_HEIGHT * 24
+const DEFAULT_START_HOUR = 8.5
+const DEFAULT_END_HOUR = 17
 const SNAP_MINUTES = 15
 
-function mondayOf(date: Date) {
+function startOfWeek(date: Date, startDay: number) {
   const result = new Date(date)
   result.setHours(0, 0, 0, 0)
-  result.setDate(result.getDate() - ((result.getDay() + 6) % 7))
+  result.setDate(result.getDate() - ((result.getDay() - startDay + 7) % 7))
   return result
 }
 
@@ -66,7 +67,11 @@ export function ActivityCalendar({
   allowTeamToggle = false,
   initialShowTeam = false,
 }: ActivityCalendarProps) {
-  const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()))
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), 1))
+  const [weekStartDay, setWeekStartDay] = useState(1)
+  const [weekEndDay, setWeekEndDay] = useState(5)
+  const [dayStartHour, setDayStartHour] = useState(DEFAULT_START_HOUR)
+  const [dayEndHour, setDayEndHour] = useState(DEFAULT_END_HOUR)
   const [showTeam, setShowTeam] = useState(initialShowTeam)
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
   const [editDate, setEditDate] = useState('')
@@ -76,7 +81,31 @@ export function ActivityCalendar({
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
-  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)), [weekStart])
+  useEffect(() => {
+    const dayIndexes: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
+    const savedStart = localStorage.getItem('timetrack-week-start')
+    const savedEnd = localStorage.getItem('timetrack-week-end')
+    const savedDayStart = localStorage.getItem('timetrack-day-start')
+    const savedDayEnd = localStorage.getItem('timetrack-day-end')
+    const startDay = savedStart && dayIndexes[savedStart] !== undefined ? dayIndexes[savedStart] : 1
+    const endDay = savedEnd && dayIndexes[savedEnd] !== undefined ? dayIndexes[savedEnd] : 5
+    const parseHour = (value: string | null, fallback: number) => {
+      if (!value || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return fallback
+      const [hour, minute] = value.split(':').map(Number)
+      return hour + minute / 60
+    }
+    setWeekStartDay(startDay)
+    setWeekEndDay(endDay)
+    setDayStartHour(parseHour(savedDayStart, DEFAULT_START_HOUR))
+    setDayEndHour(parseHour(savedDayEnd, DEFAULT_END_HOUR))
+    setWeekStart(startOfWeek(new Date(), startDay))
+  }, [])
+
+  const daysCount = ((weekEndDay - weekStartDay + 7) % 7) + 1
+  const days = useMemo(() => Array.from({ length: daysCount }, (_, index) => addDays(weekStart, index)), [weekStart, daysCount])
+  const startMinuteOfDay = Math.round(dayStartHour * 60)
+  const endMinuteOfDay = Math.round(dayEndHour * 60)
+  const visibleDayHeight = ((endMinuteOfDay - startMinuteOfDay) / 60) * HOUR_HEIGHT
   const visibleEntries = useMemo(
     () => entries.filter((entry) => showTeam || entry.user_id === currentUserId),
     [entries, showTeam, currentUserId],
@@ -211,11 +240,11 @@ export function ActivityCalendar({
               Afficher les autres membres du projet
             </label>
           )}
-          <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -7))}>
+          <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -daysCount))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setWeekStart(mondayOf(new Date()))}>{"Aujourd'hui"}</Button>
-          <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart((date) => addDays(date, 7))}>
+          <Button variant="outline" size="sm" onClick={() => setWeekStart(startOfWeek(new Date(), weekStartDay))}>{"Aujourd'hui"}</Button>
+          <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart((date) => addDays(date, daysCount))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -262,18 +291,18 @@ export function ActivityCalendar({
           </div>
 
           <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))]">
-            <div className="relative" style={{ height: DAY_HEIGHT }}>
-              {Array.from({ length: 24 }, (_, hour) => (
-                <div key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: hour * HOUR_HEIGHT }}>
-                  {String(hour).padStart(2, '0')}:00
+            <div className="relative" style={{ height: visibleDayHeight }}>
+              {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
+                <div key={index} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }}>
+                  {String(Math.floor(dayStartHour) + index).padStart(2, '0')}:00
                 </div>
               ))}
             </div>
 
             {days.map((day) => (
               <div key={dayKey(day)} className="relative border-l" style={{ height: DAY_HEIGHT }}>
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <div key={hour} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top: hour * HOUR_HEIGHT }} />
+                {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
+                  <div key={index} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }} />
                 ))}
                 {(grouped.get(dayKey(day)) ?? []).map((entry) => {
                   const start = new Date(entry.started_at)
@@ -281,8 +310,11 @@ export function ActivityCalendar({
                   const startMinute = minutesOf(start)
                   const endMinute = Math.max(startMinute + 15, Math.min(1440, minutesOf(end)))
                   const own = entry.user_id === currentUserId
-                  const top = startMinute / 60 * HOUR_HEIGHT
-                  const height = Math.max(22, (endMinute - startMinute) / 60 * HOUR_HEIGHT)
+                  const clippedStart = Math.max(startMinute, startMinuteOfDay)
+                  const clippedEnd = Math.min(endMinute, endMinuteOfDay)
+                  if (clippedEnd <= clippedStart) return null
+                  const top = ((clippedStart - startMinuteOfDay) / 60) * HOUR_HEIGHT
+                  const height = Math.max(22, ((clippedEnd - clippedStart) / 60) * HOUR_HEIGHT)
                   const duration = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000))
                   return (
                     <div
@@ -332,7 +364,7 @@ export function ActivityCalendar({
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Clock3 className="h-3.5 w-3.5" />
-        Les blocs gris sont les activités des autres membres. Seules tes propres activités sont modifiables.
+        Affichage : {String(Math.floor(dayStartHour)).padStart(2, '0')}:{String(Math.round((dayStartHour % 1) * 60)).padStart(2, '0')} – {String(Math.floor(dayEndHour)).padStart(2, '0')}:{String(Math.round((dayEndHour % 1) * 60)).padStart(2, '0')}. Les blocs gris sont les activités des autres membres.
         {pending && <span className="font-medium text-foreground">Enregistrement…</span>}
       </div>
     </section>
