@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { getProjectWithStats, getHistory } from '@/lib/queries'
-import { getProjectMembers } from '@/lib/project-members'
+import { getProjectMembers, getAvailableProjectMembers } from '@/lib/project-members'
 import { computeProjectStats } from '@/lib/budget'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
 import { HistoryTable } from '@/components/history-table'
+import { ProjectMembersManager } from '@/components/project-members-manager'
 import { createBranchFormAction, assignUserFormAction } from './actions'
 
 interface ProjectDetailPageProps {
@@ -23,9 +24,10 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   if (!projectWithStats) notFound()
 
-  const [historySessions, projectMembers] = await Promise.all([
+  const [historySessions, projectMembers, availableMembers] = await Promise.all([
     getHistory(supabase, projectWithStats.id),
     getProjectMembers(supabase, projectWithStats.id),
+    getAvailableProjectMembers(supabase, projectWithStats.id),
   ])
 
   const { branches, ...project } = projectWithStats
@@ -49,6 +51,14 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         total_allocated_seconds={projectStats.total_allocated_seconds}
         logged_seconds={projectStats.logged_seconds}
         consumed_pct={projectStats.consumed_pct}
+      />
+
+      <ProjectMembersManager
+        projectId={project.id}
+        projectSlug={project.slug}
+        creatorId={project.created_by}
+        members={projectMembers}
+        availableMembers={availableMembers}
       />
 
       {branches.length === 0 ? (
