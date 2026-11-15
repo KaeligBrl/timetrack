@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import { getProjects, type ProjectWithMemberCount } from '@/lib/queries'
+import { getRegisteredProjectMembers, type ProjectMemberOption } from '@/lib/project-members'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
 
@@ -11,11 +12,18 @@ import { CreateProjectDialog } from '@/components/create-project-dialog'
 export default async function DashboardPage() {
   const supabase = await createServerClient()
   let projects: ProjectWithMemberCount[] = []
+  let availableUsers: ProjectMemberOption[] = []
 
   try {
     projects = await getProjects(supabase)
   } catch (err) {
     console.error('[DashboardPage] Failed to load projects:', err)
+  }
+
+  try {
+    availableUsers = await getRegisteredProjectMembers(supabase)
+  } catch (err) {
+    console.error('[DashboardPage] Failed to load registered users:', err)
   }
 
   return (
@@ -25,7 +33,7 @@ export default async function DashboardPage() {
       </div>
 
       <div className="flex justify-end">
-        <CreateProjectDialog />
+        <CreateProjectDialog availableUsers={availableUsers} />
       </div>
 
       {projects.length === 0 ? (
