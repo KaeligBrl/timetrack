@@ -24,6 +24,7 @@
 		AA0001000000000000000016 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000016 /* SettingsView.swift */; };
 		AA0001000000000000000017 /* ManualTimeEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000017 /* ManualTimeEntryView.swift */; };
 		AA0001000000000000000018 /* BranchDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000018 /* BranchDetailView.swift */; };
+		AA0001000000000000000019 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000019 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -58,6 +59,17 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA0005000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0001000000000000000019 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXGroup section */
 		AA0005000000000000000001 /* TimeTrack */ = {
@@ -109,6 +121,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA0008000000000000000002 /* Build configuration list for PBXNativeTarget "TimeTrack" */;
 			buildPhases = (
+				AA0005000000000000000001 /* Resources */,
 				AA0004000000000000000001 /* Frameworks */,
 				AA0007000000000000000001 /* Sources */,
 			);
