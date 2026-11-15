@@ -23,6 +23,7 @@
 		AA0001000000000000000015 /* ActivityCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000015 /* ActivityCalendarView.swift */; };
 		AA0001000000000000000016 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000016 /* SettingsView.swift */; };
 		AA0001000000000000000017 /* ManualTimeEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000017 /* ManualTimeEntryView.swift */; };
+		AA0001000000000000000018 /* BranchDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000018 /* BranchDetailView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,6 +44,7 @@
 		AA0002000000000000000015 /* ActivityCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCalendarView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000016 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000017 /* ManualTimeEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualTimeEntryView.swift; sourceTree = "<group>"; };
+		AA0002000000000000000018 /* BranchDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BranchDetailView.swift; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* TimeTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -76,6 +78,7 @@
 				AA0002000000000000000015 /* ActivityCalendarView.swift */,
 				AA0002000000000000000016 /* SettingsView.swift */,
 				AA0002000000000000000017 /* ManualTimeEntryView.swift */,
+				AA0002000000000000000018 /* BranchDetailView.swift */,
 				AA0002000000000000000008 /* Info.plist */,
 			);
 			path = TimeTrack;
@@ -166,6 +169,7 @@
 				AA0001000000000000000015 /* ActivityCalendarView.swift in Sources */,
 				AA0001000000000000000016 /* SettingsView.swift in Sources */,
 				AA0001000000000000000017 /* ManualTimeEntryView.swift in Sources */,
+				AA0001000000000000000018 /* BranchDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

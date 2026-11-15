@@ -265,8 +265,8 @@ struct ProjectsTab: View {
                         HStack(spacing: 10) {
                             TextField("Nom du projet", text: $newProjectName)
                                 .textFieldStyle(.roundedBorder)
-                                .onChange(of: newProjectName) { v in
-                                    newProjectSlug = v.lowercased()
+                                .onChange(of: newProjectName) {
+                                    newProjectSlug = newProjectName.lowercased()
                                         .replacing(/[^a-z0-9]+/, with: "-")
                                         .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
                                 }

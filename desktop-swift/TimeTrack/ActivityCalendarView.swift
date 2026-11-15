@@ -229,12 +229,12 @@ struct CalendarToolbar: View {
             }
             .pickerStyle(.segmented)
             .frame(width: 160)
-            .onChange(of: vm.viewMode) { _ in Task { await vm.load() } }
+            .onChange(of: vm.viewMode) { Task { await vm.load() } }
 
             Toggle("Moi seul", isOn: $vm.ownOnly)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 12))
-                .onChange(of: vm.ownOnly) { _ in Task { await vm.load() } }
+                .onChange(of: vm.ownOnly) { Task { await vm.load() } }
 
             HStack(spacing: 4) {
                 Button(action: vm.goBack) {

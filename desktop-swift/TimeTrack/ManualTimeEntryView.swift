@@ -43,11 +43,11 @@ struct ManualTimeEntryView: View {
                             }
                         }
                         .labelsHidden()
-                        .onChange(of: selectedProjectId) { pid in
+                        .onChange(of: selectedProjectId) {
                             selectedBranchId = ""
                             branches = []
-                            if !pid.isEmpty {
-                                Task { await loadBranches(projectId: pid) }
+                            if !selectedProjectId.isEmpty {
+                                Task { await loadBranches(projectId: selectedProjectId) }
                             }
                         }
                     }
