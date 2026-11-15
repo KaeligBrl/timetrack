@@ -410,9 +410,10 @@ document.getElementById('btn-new-timer').addEventListener('click', async () => {
 document.getElementById('btn-open-app').addEventListener('click', () => invoke('open_main_window'));
 document.getElementById('link-open').addEventListener('click', (e) => { e.preventDefault(); invoke('open_main_window'); });
 
-// ── Fermer au clic Echap ──
+// ── Fermer au blur (clic en dehors) ──
+window.addEventListener('blur', () => invoke('hide_popup'));
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') invoke('toggle_popup');
+  if (e.key === 'Escape') invoke('hide_popup');
 });
 
 // ── Démarrage ──

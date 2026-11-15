@@ -7,16 +7,30 @@ use tauri::{
     AppHandle, Manager, State,
 };
 use std::sync::Mutex;
+use std::time::{Instant, Duration};
 use reqwest;
 
 // ── État global ──────────────────────────────────────────────────────────────
 
-#[derive(Default)]
 pub struct AppState {
     pub config: Mutex<Option<SupabaseConfig>>,
     pub access_token: Mutex<Option<String>>,
     pub active_entry_id: Mutex<Option<String>>,
     pub popup_visible: Mutex<bool>,
+    // Timestamp de la dernière fermeture par blur (anti-bounce avec clic tray)
+    pub last_hidden_at: Mutex<Option<Instant>>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            config: Mutex::new(None),
+            access_token: Mutex::new(None),
+            active_entry_id: Mutex::new(None),
+            popup_visible: Mutex::new(false),
+            last_hidden_at: Mutex::new(None),
+        }
+    }
 }
 
 // ── Commandes Tauri ──────────────────────────────────────────────────────────
@@ -221,11 +235,32 @@ async fn open_main_window(app: AppHandle) {
     }
 }
 
+// Appelé depuis le blur JS — enregistre le timestamp de fermeture
+#[tauri::command]
+async fn hide_popup(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut visible = state.popup_visible.lock().map_err(|e| e.to_string())?;
+    let mut last_hidden = state.last_hidden_at.lock().map_err(|e| e.to_string())?;
+    if let Some(popup) = app.get_webview_window("popup") {
+        let _ = popup.hide();
+    }
+    *visible = false;
+    *last_hidden = Some(Instant::now());
+    Ok(())
+}
+
+// Appelé depuis le clic tray — ignore si la popup vient d'être fermée par blur
 #[tauri::command]
 async fn toggle_popup(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let mut visible = state.popup_visible.lock().map_err(|e| e.to_string())?;
+    let last_hidden = state.last_hidden_at.lock().map_err(|e| e.to_string())?;
+
+    // Si fermée par blur il y a moins de 300ms, c'est le même clic tray → ne pas rouvrir
+    let just_closed = last_hidden
+        .map(|t| t.elapsed() < Duration::from_millis(300))
+        .unwrap_or(false);
+
     if let Some(popup) = app.get_webview_window("popup") {
-        if *visible {
+        if *visible || just_closed {
             let _ = popup.hide();
             *visible = false;
         } else {
@@ -273,19 +308,11 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 ..
             } = event
             {
-                let app = tray.app_handle();
-                let state = app.state::<AppState>();
-                let mut visible = state.popup_visible.lock().unwrap();
-                if let Some(popup) = app.get_webview_window("popup") {
-                    if *visible {
-                        let _ = popup.hide();
-                        *visible = false;
-                    } else {
-                        let _ = popup.show();
-                        let _ = popup.set_focus();
-                        *visible = true;
-                    }
-                }
+                let app = tray.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let state = app.state::<AppState>();
+                    let _ = toggle_popup(app.clone(), state).await;
+                });
             }
         })
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -331,6 +358,7 @@ pub fn run() {
             get_active_timer,
             open_main_window,
             toggle_popup,
+            hide_popup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running TimeTrack desktop");
