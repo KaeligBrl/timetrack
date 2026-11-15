@@ -207,7 +207,7 @@ export function ActivityCalendar({
         : Math.max(startMinute + SNAP_MINUTES, Math.min(1440, endMinute + delta))
       const block = document.querySelector('[data-editing="' + entry.id + '"]') as HTMLElement | null
       if (block) {
-        block.style.top = (nextStart / 60 * HOUR_HEIGHT) + 'px'
+        block.style.top = ((nextStart - startMinuteOfDay) / 60 * HOUR_HEIGHT) + 'px'
         block.style.height = ((nextEnd - nextStart) / 60 * HOUR_HEIGHT) + 'px'
       }
     }
@@ -300,7 +300,7 @@ export function ActivityCalendar({
             </div>
 
             {days.map((day) => (
-              <div key={dayKey(day)} className="relative border-l" style={{ height: DAY_HEIGHT }}>
+              <div key={dayKey(day)} className="relative border-l" style={{ height: visibleDayHeight }}>
                 {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
                   <div key={index} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }} />
                 ))}
