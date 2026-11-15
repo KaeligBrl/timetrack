@@ -287,33 +287,37 @@ class SupabaseService: ObservableObject {
     // ── Préférences utilisateur ───────────────────────────────────────────────
 
     func getPreferences() async throws -> UserPreferences {
-        let rows: [[String: Any]] = try await getRaw("/rest/v1/user_preferences?select=*&limit=1")
-        guard let row = rows.first else { return UserPreferences() }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/get_preferences")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = "{}".data(using: .utf8)
+        let (data, _) = try await URLSession.shared.data(for: req)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return UserPreferences()
+        }
         return UserPreferences(
-            weekStart:  row["week_start"]  as? String ?? "monday",
-            weekEnd:    row["week_end"]    as? String ?? "friday",
-            dayStart:   row["day_start"]   as? String ?? "08:30",
-            dayEnd:     row["day_end"]     as? String ?? "17:00",
-            theme:      row["theme"]       as? String ?? "system",
-            dateFormat: row["date_format"] as? String ?? "fr"
+            weekStart:  json["week_start"]  as? String ?? "monday",
+            weekEnd:    json["week_end"]    as? String ?? "friday",
+            dayStart:   json["day_start"]   as? String ?? "08:30",
+            dayEnd:     json["day_end"]     as? String ?? "17:00",
+            theme:      json["theme"]       as? String ?? "system",
+            dateFormat: json["date_format"] as? String ?? "fr"
         )
     }
 
     func savePreferences(_ prefs: UserPreferences) async throws {
-        guard let uid = getUserId() else { return }
-        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/user_preferences")!)
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/save_preferences")!)
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
-        req.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = [
-            "user_id": uid,
-            "week_start": prefs.weekStart,
-            "week_end": prefs.weekEnd,
-            "day_start": prefs.dayStart,
-            "day_end": prefs.dayEnd,
-            "theme": prefs.theme,
-            "date_format": prefs.dateFormat,
-            "updated_at": ISO8601DateFormatter().string(from: Date())
+            "p_theme": prefs.theme,
+            "p_date_format": prefs.dateFormat,
+            "p_week_start": prefs.weekStart,
+            "p_week_end": prefs.weekEnd,
+            "p_day_start": prefs.dayStart,
+            "p_day_end": prefs.dayEnd,
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         _ = try await URLSession.shared.data(for: req)
