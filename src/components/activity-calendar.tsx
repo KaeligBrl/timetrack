@@ -96,6 +96,11 @@ export function ActivityCalendar({
     setWeekStart(startOfWeek(new Date(), startDay))
   }, [])
 
+  const visibleEntries = useMemo(
+    () => entries.filter((entry) => showTeam || entry.user_id === currentUserId),
+    [entries, showTeam, currentUserId],
+  )
+
   const daysCount = ((weekEndDay - weekStartDay + 7) % 7) + 1
   const days = useMemo(() => {
     const configuredDays = Array.from({ length: daysCount }, (_, index) => addDays(weekStart, index))
@@ -123,10 +128,6 @@ export function ActivityCalendar({
   const startMinuteOfDay = Math.round(dayStartHour * 60)
   const endMinuteOfDay = Math.round(dayEndHour * 60)
   const visibleDayHeight = ((endMinuteOfDay - startMinuteOfDay) / 60) * HOUR_HEIGHT
-  const visibleEntries = useMemo(
-    () => entries.filter((entry) => showTeam || entry.user_id === currentUserId),
-    [entries, showTeam, currentUserId],
-  )
   const grouped = useMemo(() => {
     const result = new Map<string, CalendarEntry[]>()
     for (const day of days) result.set(dayKey(day), [])
