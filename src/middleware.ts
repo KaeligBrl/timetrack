@@ -44,7 +44,7 @@ export async function middleware(request: NextRequest) {
     pathname === '/login' || pathname === '/signup'
 
   const isProtectedRoute =
-    pathname === '/' || pathname.startsWith('/dashboard') || pathname.startsWith('/projects') || pathname.startsWith('/timer')
+    pathname === '/' || pathname.startsWith('/dashboard') || pathname.startsWith('/projects') || pathname.startsWith('/timer') || pathname.startsWith('/profile')
 
   // Redirect unauthenticated users away from protected routes
   if (!user && isProtectedRoute) {
