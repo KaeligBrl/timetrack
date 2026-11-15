@@ -4,7 +4,7 @@ import { getProjects, type ProjectWithMemberCount } from '@/lib/queries'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { createProjectAction, addMemberAction } from './actions'
+import { createProjectAction, addMemberAction, updateProfileAction } from './actions'
 
 /**
  * Dashboard page — server component.
@@ -15,6 +15,8 @@ import { createProjectAction, addMemberAction } from './actions'
 export default async function DashboardPage() {
   const supabase = await createServerClient()
   let projects: ProjectWithMemberCount[] = []
+  const { data: { user } } = await supabase.auth.getUser()
+  const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle() : { data: null }
 
   try {
     projects = await getProjects(supabase)
@@ -29,6 +31,16 @@ export default async function DashboardPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Projets</h1>
       </div>
+
+      {/* User profile */}
+      <section>
+        <h2 className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">Mon profil</h2>
+        <form action={updateProfileAction} className="flex flex-col gap-3 max-w-md sm:flex-row">
+          <Input name="first_name" placeholder="Prénom" defaultValue={profile?.first_name ?? ''} required />
+          <Input name="last_name" placeholder="Nom" defaultValue={profile?.last_name ?? ''} required />
+          <Button type="submit">Enregistrer</Button>
+        </form>
+      </section>
 
       {/* New project form */}
       <section>
