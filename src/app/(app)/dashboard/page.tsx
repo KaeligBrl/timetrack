@@ -65,6 +65,10 @@ export default async function DashboardPage() {
         userId={user?.id ?? ''}
       />
 
+      <div className="flex justify-end">
+        <ManualTimeEntryForm projects={projects} />
+      </div>
+
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
