@@ -22,7 +22,7 @@ export function BudgetOverviewCard({
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Budget global</CardTitle>
+        <CardTitle className="text-base">Temps total passé</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid grid-cols-3 gap-4 text-sm">
