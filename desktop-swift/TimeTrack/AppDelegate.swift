@@ -22,7 +22,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         popover.animates = true
         popover.contentViewController = NSHostingController(
-            rootView: PopoverView().environmentObject(SupabaseService.shared)
+            rootView: PopoverView(onOpenDashboard: { [weak self] in
+                self?.openDashboard()
+            }).environmentObject(SupabaseService.shared)
         )
     }
 

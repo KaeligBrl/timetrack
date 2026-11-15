@@ -2,11 +2,12 @@ import SwiftUI
 
 struct PopoverView: View {
     @EnvironmentObject var supabase: SupabaseService
+    var onOpenDashboard: (() -> Void)? = nil
 
     var body: some View {
         Group {
             if supabase.isLoggedIn {
-                MainPopoverView()
+                MainPopoverView(onOpenDashboard: onOpenDashboard)
             } else {
                 LoginView()
             }
@@ -18,6 +19,7 @@ struct PopoverView: View {
 struct MainPopoverView: View {
     @EnvironmentObject var supabase: SupabaseService
     @StateObject private var vm = TimerViewModel()
+    var onOpenDashboard: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -81,9 +83,7 @@ struct MainPopoverView: View {
             // ── Footer ──
             HStack {
                 Button(action: {
-                    Task { @MainActor in
-                        (NSApp.delegate as? AppDelegate)?.openDashboard()
-                    }
+                    onOpenDashboard?()
                 }) {
                     Label("Ouvrir TimeTrack", systemImage: "arrow.up.forward.app")
                         .font(.system(size: 11, weight: .medium))
