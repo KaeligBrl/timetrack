@@ -14,9 +14,7 @@ interface SidebarProps {
 
 /**
  * Application sidebar — async Server Component.
- * Renders a logo, navigation links, the active-timer badge (Realtime + fallback poll),
- * "Lancer le timer" modal trigger, the authenticated user's email,
- * and a sign-out button.
+ * Renders the main navigation, active timer, authenticated user and sign-out.
  */
 export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const supabase = await createServerClient()
@@ -25,49 +23,27 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle() : { data: null }
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
+  const linkClass = 'flex items-center rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground'
+
   return (
     <aside className="flex w-56 flex-col border-r bg-card px-4 py-6">
-      {/* Logo / brand */}
       <div className="mb-8">
         <span className="text-lg font-semibold">TimeTrack</span>
       </div>
 
-      {/* Primary navigation */}
       <nav className="flex-1 space-y-2">
-        <Link
-          href="/dashboard"
-          className="flex items-center rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-        >
-          Projets
-        </Link>
+        <Link href="/dashboard" className={linkClass}>Projets</Link>
+        <Link href="/profile" className={linkClass}>Mon profil</Link>
+        <Link href="/settings" className={linkClass}>Paramètres</Link>
 
-        <Link href="/profile" className="flex items-center rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors">Mon profil</Link>
-
-        {/* Active timer badge — Realtime with 5 s poll fallback */}
-        {user && (
-          <ActiveTimerBadge
-            initialEntry={initialActiveTimer}
-            userId={user.id}
-          />
-        )}
-
-        {/* "Lancer le timer" — opens StartTimerModal */}
+        {user && <ActiveTimerBadge initialEntry={initialActiveTimer} userId={user.id} />}
         <SidebarTimerButton projects={projects} />
       </nav>
 
-      {/* User identity + sign-out */}
       <div className="space-y-1">
-        {user && (
-          <p className="truncate px-3 py-1 text-xs text-muted-foreground">
-            {displayName}
-          </p>
-        )}
+        {user && <p className="truncate px-3 py-1 text-xs text-muted-foreground">{displayName}</p>}
         <form action={signOut}>
-          <Button
-            type="submit"
-            variant="ghost"
-            className="w-full justify-start text-muted-foreground"
-          >
+          <Button type="submit" variant="ghost" className="w-full justify-start text-muted-foreground">
             Se déconnecter
           </Button>
         </form>
