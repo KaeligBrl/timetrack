@@ -17,17 +17,19 @@ export function PreferencesSyncer() {
       if (!session) return
 
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/user_preferences?user_id=eq.${session.user.id}&select=*`,
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/get_preferences`,
         {
+          method: 'POST',
           headers: {
+            'Content-Type': 'application/json',
             'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
             'Authorization': `Bearer ${session.access_token}`,
           },
+          body: '{}',
         }
       )
       if (!res.ok) return
-      const rows = await res.json()
-      const data = rows[0]
+      const data = await res.json()
 
       if (!data) return
 
