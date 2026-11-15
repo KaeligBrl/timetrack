@@ -1,8 +1,24 @@
+mod supabase;
+
+use supabase::{AuthResponse, Branch, Project, SupabaseConfig, TimeEntry};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, Runtime,
+    AppHandle, Manager, Runtime, State,
 };
+use std::sync::Mutex;
+use tauri_plugin_http::reqwest;
+
+// ── État global ──────────────────────────────────────────────────────────────
+
+#[derive(Default)]
+pub struct AppState {
+    pub config: Mutex<Option<SupabaseConfig>>,
+    pub access_token: Mutex<Option<String>>,
+    pub active_entry_id: Mutex<Option<String>>,
+}
+
+// ── Commandes Tauri ──────────────────────────────────────────────────────────
 
 #[tauri::command]
 fn get_platform() -> String {
@@ -12,6 +28,178 @@ fn get_platform() -> String {
     return "windows".to_string();
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     return "other".to_string();
+}
+
+#[tauri::command]
+async fn set_supabase_config(
+    state: State<'_, AppState>,
+    url: String,
+    anon_key: String,
+) -> Result<(), String> {
+    let mut config = state.config.lock().map_err(|e| e.to_string())?;
+    *config = Some(SupabaseConfig { url, anon_key, access_token: None });
+    Ok(())
+}
+
+#[tauri::command]
+async fn sign_in(
+    state: State<'_, AppState>,
+    email: String,
+    password: String,
+) -> Result<AuthResponse, String> {
+    let url = {
+        let config = state.config.lock().map_err(|e| e.to_string())?;
+        let cfg = config.as_ref().ok_or("Supabase non configuré")?;
+        format!("{}/auth/v1/token?grant_type=password", cfg.url)
+    };
+
+    let anon_key = {
+        let config = state.config.lock().map_err(|e| e.to_string())?;
+        config.as_ref().unwrap().anon_key.clone()
+    };
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .post(&url)
+        .header("apikey", &anon_key)
+        .header("Content-Type", "application/json")
+        .json(&serde_json::json!({ "email": email, "password": password }))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("Authentification échouée : {}", body));
+    }
+
+    let auth: AuthResponse = resp.json().await.map_err(|e| e.to_string())?;
+
+    let mut token = state.access_token.lock().map_err(|e| e.to_string())?;
+    *token = Some(auth.access_token.clone());
+
+    Ok(auth)
+}
+
+#[tauri::command]
+async fn get_projects(state: State<'_, AppState>) -> Result<Vec<Project>, String> {
+    let (url, anon_key, token) = get_auth_headers(&state)?;
+    let endpoint = format!("{}/rest/v1/projects?status=eq.active&select=id,name,status", url);
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(&endpoint)
+        .header("apikey", &anon_key)
+        .header("Authorization", format!("Bearer {}", token))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    resp.json::<Vec<Project>>().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_branches(state: State<'_, AppState>, project_id: String) -> Result<Vec<Branch>, String> {
+    let (url, anon_key, token) = get_auth_headers(&state)?;
+    let endpoint = format!(
+        "{}/rest/v1/branches?project_id=eq.{}&select=id,project_id,name,allocated_hours",
+        url, project_id
+    );
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(&endpoint)
+        .header("apikey", &anon_key)
+        .header("Authorization", format!("Bearer {}", token))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    resp.json::<Vec<Branch>>().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn start_timer(
+    state: State<'_, AppState>,
+    branch_id: String,
+) -> Result<TimeEntry, String> {
+    let (url, anon_key, token) = get_auth_headers(&state)?;
+    let endpoint = format!("{}/rest/v1/rpc/start_timer", url);
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .post(&endpoint)
+        .header("apikey", &anon_key)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("Content-Type", "application/json")
+        .json(&serde_json::json!({ "p_branch_id": branch_id }))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("Impossible de démarrer le timer : {}", body));
+    }
+
+    let entries: Vec<TimeEntry> = resp.json().await.map_err(|e| e.to_string())?;
+    let entry = entries.into_iter().next().ok_or("Aucune entrée retournée")?;
+
+    let mut active = state.active_entry_id.lock().map_err(|e| e.to_string())?;
+    *active = Some(entry.id.clone());
+
+    Ok(entry)
+}
+
+#[tauri::command]
+async fn stop_timer(state: State<'_, AppState>) -> Result<TimeEntry, String> {
+    let (url, anon_key, token) = get_auth_headers(&state)?;
+    let endpoint = format!("{}/rest/v1/rpc/stop_timer", url);
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .post(&endpoint)
+        .header("apikey", &anon_key)
+        .header("Authorization", format!("Bearer {}", token))
+        .header("Content-Type", "application/json")
+        .json(&serde_json::json!({}))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("Impossible d'arrêter le timer : {}", body));
+    }
+
+    let entries: Vec<TimeEntry> = resp.json().await.map_err(|e| e.to_string())?;
+    let entry = entries.into_iter().next().ok_or("Aucun timer actif")?;
+
+    let mut active = state.active_entry_id.lock().map_err(|e| e.to_string())?;
+    *active = None;
+
+    Ok(entry)
+}
+
+#[tauri::command]
+async fn get_active_timer(state: State<'_, AppState>) -> Result<Option<TimeEntry>, String> {
+    let (url, anon_key, token) = get_auth_headers(&state)?;
+    let endpoint = format!(
+        "{}/rest/v1/time_entries?ended_at=is.null&select=id,branch_id,user_id,started_at,ended_at,duration_seconds",
+        url
+    );
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(&endpoint)
+        .header("apikey", &anon_key)
+        .header("Authorization", format!("Bearer {}", token))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let entries: Vec<TimeEntry> = resp.json().await.map_err(|e| e.to_string())?;
+    Ok(entries.into_iter().next())
 }
 
 #[tauri::command]
@@ -44,6 +232,23 @@ async fn toggle_popup(app: AppHandle) {
     }
 }
 
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+fn get_auth_headers(state: &State<'_, AppState>) -> Result<(String, String, String), String> {
+    let config = state.config.lock().map_err(|e| e.to_string())?;
+    let cfg = config.as_ref().ok_or("Supabase non configuré")?;
+    let url = cfg.url.clone();
+    let anon_key = cfg.anon_key.clone();
+    drop(config);
+
+    let token_guard = state.access_token.lock().map_err(|e| e.to_string())?;
+    let token = token_guard.as_ref().ok_or("Non connecté")?.clone();
+
+    Ok((url, anon_key, token))
+}
+
+// ── Setup ────────────────────────────────────────────────────────────────────
+
 fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     let open_i = MenuItem::with_id(app, "open", "Ouvrir TimeTrack", true, None::<&str>)?;
     let sep = tauri::menu::PredefinedMenuItem::separator(app)?;
@@ -62,7 +267,14 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
             } = event
             {
                 let app = tray.app_handle();
-                let _ = toggle_popup_sync(app);
+                if let Some(popup) = app.get_webview_window("popup") {
+                    if popup.is_visible().unwrap_or(false) {
+                        let _ = popup.hide();
+                    } else {
+                        let _ = popup.show();
+                        let _ = popup.set_focus();
+                    }
+                }
             }
         })
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -80,33 +292,21 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-fn toggle_popup_sync(app: &AppHandle) {
-    if let Some(popup) = app.get_webview_window("popup") {
-        if popup.is_visible().unwrap_or(false) {
-            let _ = popup.hide();
-        } else {
-            let _ = popup.show();
-            let _ = popup.set_focus();
-        }
-    }
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(AppState::default())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .setup(|app| {
             setup_tray(app)?;
 
-            // Masquer la fenêtre popup au démarrage sur macOS (elle s'affiche au clic tray)
             #[cfg(target_os = "macos")]
             {
                 if let Some(popup) = app.get_webview_window("popup") {
                     let _ = popup.hide();
                 }
-                // macOS : ne pas apparaître dans le Dock
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
 
@@ -114,6 +314,13 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_platform,
+            set_supabase_config,
+            sign_in,
+            get_projects,
+            get_branches,
+            start_timer,
+            stop_timer,
+            get_active_timer,
             open_main_window,
             toggle_popup,
         ])
