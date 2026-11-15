@@ -293,7 +293,9 @@ class SupabaseService: ObservableObject {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = "{}".data(using: .utf8)
         let (data, _) = try await URLSession.shared.data(for: req)
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        print("[getPreferences] raw:", String(data: data, encoding: .utf8) ?? "nil")
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["week_start"] != nil else {
             return UserPreferences()
         }
         return UserPreferences(
