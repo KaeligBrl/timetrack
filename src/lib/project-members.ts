@@ -74,3 +74,32 @@ export async function getAvailableProjectMembers(
       email: profile.email,
     }))
 }
+
+/**
+ * Returns registered users available to add during project creation.
+ * The authenticated-profile visibility policy in migration 008 protects this
+ * directory from anonymous access.
+ */
+export async function getRegisteredProjectMembers(
+  supabase: SupabaseDb,
+): Promise<ProjectMemberOption[]> {
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return []
+
+  const { data: profiles, error } = await supabase
+    .from('profiles')
+    .select('id, first_name, last_name, full_name, email')
+    .neq('id', user.id)
+    .order('last_name', { ascending: true })
+    .order('first_name', { ascending: true })
+
+  if (error) throw new Error(error.message)
+
+  return (profiles ?? []).map((profile) => ({
+    id: profile.id,
+    first_name: profile.first_name,
+    last_name: profile.last_name,
+    full_name: profile.full_name,
+    email: profile.email,
+  }))
+}
