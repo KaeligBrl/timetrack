@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeTrack</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #FFFFFF;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --accent: #0D9488;
+    --accent-bg: #F0FDFA;
+    --accent-hover: #0F766E;
+    --stop-bg: #FEE2E2;
+    --stop-fg: #DC2626;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1E293B;
+      --border: #334155;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --accent: #14B8A6;
+      --accent-bg: #0C3B37;
+      --accent-hover: #0D9488;
+      --stop-bg: rgba(220,38,38,0.15);
+      --stop-fg: #FCA5A5;
+      color-scheme: dark;
+    }
+  }
+
+  html, body {
+    width: 280px;
+    height: 420px;
+    overflow: hidden;
+    background: transparent;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  .popup {
+    width: 280px;
+    height: 420px;
+    background: var(--bg);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    box-shadow: 0 16px 48px rgba(0,0,0,0.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  .popup-header {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header-icon {
+    width: 24px;
+    height: 24px;
+    background: var(--accent-bg);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .header-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    flex: 1;
+  }
+  .btn-open-app {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    padding: 4px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    transition: color 0.15s;
+  }
+  .btn-open-app:hover { color: var(--text); }
+
+  /* ── Timer actif ── */
+  .timer-section {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .timer-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .timer-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .timer-info .project-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .timer-info .branch-name {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .timer-display {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+    transition: width 0.5s ease;
+  }
+  .timer-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .btn-pause, .btn-stop {
+    flex: 1;
+    border: none;
+    border-radius: 7px;
+    padding: 7px 0;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .btn-pause {
+    background: var(--border);
+    color: var(--text);
+  }
+  .btn-pause:hover { opacity: 0.8; }
+  .btn-stop {
+    background: var(--stop-bg);
+    color: var(--stop-fg);
+  }
+  .btn-stop:hover { opacity: 0.85; }
+
+  /* ── Projets ── */
+  .projects-section {
+    padding: 10px 10px 8px;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    padding: 0 4px;
+  }
+  .project-list { display: flex; flex-direction: column; gap: 1px; }
+  .project-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .project-item:hover { background: var(--border); }
+  .project-item.active { background: var(--accent-bg); }
+  .project-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .project-item-name {
+    font-size: 12px;
+    color: var(--text);
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .project-item.active .project-item-name { font-weight: 600; }
+  .project-budget {
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .project-item.active .project-budget { color: var(--accent); }
+  .project-item:not(.active) .project-budget { color: var(--muted); }
+
+  /* ── Bouton démarrer timer ── */
+  .start-section {
+    padding: 8px 10px 10px;
+    border-top: 1px solid var(--border);
+  }
+  .btn-start {
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 0;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.15s;
+  }
+  .btn-start:hover { background: var(--accent-hover); }
+
+  /* ── Footer ── */
+  .popup-footer {
+    padding: 7px 16px 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  .popup-footer a {
+    font-size: 11px;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  .popup-footer a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="popup">
+
+  <!-- Header -->
+  <div class="popup-header">
+    <div class="header-icon" aria-hidden="true">
+      <svg width="13" height="13" fill="none" stroke="var(--accent)" stroke-width="2">
+        <circle cx="6.5" cy="6.5" r="5.5"/>
+        <path d="M6.5 3.5v3l2 2"/>
+      </svg>
+    </div>
+    <span class="header-title">TimeTrack</span>
+    <button class="btn-open-app" id="btn-open-app" aria-label="Ouvrir l'app complète">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M7 2H2v10h10V7M9 2h3v3M12 2L6 8"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Timer actif -->
+  <div class="timer-section" id="timer-section">
+    <div class="timer-label">Timer actif</div>
+    <div class="timer-row">
+      <div class="timer-info">
+        <div class="project-name" id="active-project">Site web Client X</div>
+        <div class="branch-name" id="active-branch">Intégration</div>
+      </div>
+      <div class="timer-display" id="timer-display">00:00:00</div>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill" style="width: 25%"></div>
+    </div>
+    <div class="timer-actions">
+      <button class="btn-pause" id="btn-pause">
+        <svg width="11" height="11" fill="currentColor"><rect x="1" y="1" width="3" height="9"/><rect x="7" y="1" width="3" height="9"/></svg>
+        Pause
+      </button>
+      <button class="btn-stop" id="btn-stop">
+        <svg width="10" height="10" fill="currentColor"><rect width="10" height="10" rx="1"/></svg>
+        Stop
+      </button>
+    </div>
+  </div>
+
+  <!-- Projets -->
+  <div class="projects-section">
+    <div class="section-label">Projets</div>
+    <div class="project-list" id="project-list">
+      <div class="project-item active">
+        <div class="project-dot" style="background:#0D9488"></div>
+        <span class="project-item-name">Site web Client X</span>
+        <span class="project-budget">27%</span>
+      </div>
+      <div class="project-item">
+        <div class="project-dot" style="background:#7C3AED"></div>
+        <span class="project-item-name">App mobile Client Y</span>
+        <span class="project-budget">62%</span>
+      </div>
+      <div class="project-item">
+        <div class="project-dot" style="background:#D97706"></div>
+        <span class="project-item-name">Refonte marque Client Z</span>
+        <span class="project-budget">8%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bouton démarrer nouveau timer -->
+  <div class="start-section">
+    <button class="btn-start" id="btn-new-timer">
+      <svg width="12" height="12" fill="currentColor"><polygon points="2,1 11,6 2,11"/></svg>
+      Nouveau timer
+    </button>
+  </div>
+
+  <!-- Footer -->
+  <div class="popup-footer">
+    <a href="#" id="link-open">Ouvrir TimeTrack</a>
+    <a href="#" id="link-settings">Paramètres</a>
+  </div>
+
+</div>
+
+<script>
+const { invoke } = window.__TAURI__.core;
+
+// ── Ouvrir l'app principale ──
+document.getElementById('btn-open-app').addEventListener('click', () => {
+  invoke('open_main_window');
+});
+document.getElementById('link-open').addEventListener('click', (e) => {
+  e.preventDefault();
+  invoke('open_main_window');
+});
+
+// ── Stop timer ──
+document.getElementById('btn-stop').addEventListener('click', () => {
+  // TODO (branche feature/tauri-timer) : appeler stop_timer RPC Supabase
+  document.getElementById('timer-section').style.opacity = '0.5';
+});
+
+// ── Timer tick (UI uniquement pour la branche design) ──
+let seconds = 0;
+function tick() {
+  seconds++;
+  const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+  const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+  const s = String(seconds % 60).padStart(2, '0');
+  document.getElementById('timer-display').textContent = `${h}:${m}:${s}`;
+}
+setInterval(tick, 1000);
+
+// ── Fermer au clic hors du popup (macOS) ──
+window.addEventListener('blur', () => {
+  invoke('toggle_popup');
+});
+</script>
+</body>
+</html>
