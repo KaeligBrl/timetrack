@@ -15,6 +15,14 @@ class TimerViewModel: ObservableObject {
     private var timer: AnyCancellable?
     private var startDate: Date?
 
+    private static func parseDate(_ str: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: str) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: str)
+    }
+
     func load() async {
         isLoading = true
         defer { isLoading = false }
@@ -24,7 +32,7 @@ class TimerViewModel: ObservableObject {
             projects = try await p
             activeEntry = try await a
             if let entry = activeEntry {
-                startDate = ISO8601DateFormatter().date(from: entry.started_at)
+                startDate = Self.parseDate(entry.started_at)
                 startTick()
             }
         } catch {
@@ -45,7 +53,7 @@ class TimerViewModel: ObservableObject {
         do {
             try await SupabaseService.shared.startTimer(branchId: branch.id)
             activeEntry = try await SupabaseService.shared.getActiveTimer()
-            startDate = ISO8601DateFormatter().date(from: activeEntry?.started_at ?? "")
+            startDate = Self.parseDate(activeEntry?.started_at ?? "")
             startTick()
             selectedProject = nil
         } catch {
