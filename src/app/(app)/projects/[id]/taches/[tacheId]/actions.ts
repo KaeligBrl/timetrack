@@ -19,7 +19,7 @@ export async function updateBranchAction(formData: FormData): Promise<{ error?: 
     const supabase = await createServerClient()
     await updateBranch(supabase, branch_id, name, allocated_hours)
     revalidatePath(`/projects/${project_slug}`)
-    revalidatePath(`/projects/${project_slug}/branches/${branch_id}`)
+    revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
     return {}
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'Erreur inattendue.' }

@@ -11,19 +11,19 @@ import { Input } from '@/components/ui/input'
 import { updateBranchAction, deleteBranchAction } from './actions'
 
 interface Props {
-  params: Promise<{ id: string; branchId: string }>
+  params: Promise<{ id: string; tacheId: string }>
 }
 
-export default async function BranchDetailPage({ params }: Props) {
-  const { id: projectSlug, branchId } = await params
+export default async function TacheDetailPage({ params }: Props) {
+  const { id: projectSlug, tacheId } = await params
   const supabase = await createServerClient()
 
-  const branch = await getBranchById(supabase, branchId)
+  const branch = await getBranchById(supabase, tacheId)
   if (!branch || branch.project.slug !== projectSlug) notFound()
 
   // History for this branch only
   const allHistory = await getHistory(supabase, branch.project.id)
-  const branchHistory = allHistory.filter((s) => s.branch_id === branchId)
+  const branchHistory = allHistory.filter((s) => s.branch.id === tacheId)
 
   // Logged seconds from history
   const logged_seconds = branchHistory.reduce((sum, s) => sum + s.total_seconds, 0)
@@ -99,7 +99,7 @@ export default async function BranchDetailPage({ params }: Props) {
           </CardHeader>
           <CardContent>
             <form action={updateBranchAction} className="flex flex-col gap-3">
-              <input type="hidden" name="branch_id" value={branchId} />
+              <input type="hidden" name="branch_id" value={tacheId} />
               <input type="hidden" name="project_slug" value={projectSlug} />
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Nom
@@ -130,11 +130,11 @@ export default async function BranchDetailPage({ params }: Props) {
               </thead>
               <tbody>
                 {branchHistory.map((session) => (
-                  <tr key={session.id} className="border-b last:border-0">
+                  <tr key={session.started_at + session.user.id} className="border-b last:border-0">
                     <td className="px-4 py-2 text-muted-foreground">
                       {new Date(session.started_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="px-4 py-2">{session.user_name}</td>
+                    <td className="px-4 py-2">{session.user.full_name ?? session.user.email ?? '—'}</td>
                     <td className="px-4 py-2 text-right font-mono">{formatSeconds(session.total_seconds)}</td>
                   </tr>
                 ))}
@@ -155,7 +155,7 @@ export default async function BranchDetailPage({ params }: Props) {
               La suppression est définitive et supprime aussi tout l'historique de temps lié à cette tâche.
             </p>
             <form action={deleteBranchAction}>
-              <input type="hidden" name="branch_id" value={branchId} />
+              <input type="hidden" name="branch_id" value={tacheId} />
               <input type="hidden" name="project_slug" value={projectSlug} />
               <Button type="submit" variant="destructive" size="sm">Supprimer la tâche</Button>
             </form>
