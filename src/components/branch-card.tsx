@@ -50,7 +50,7 @@ export function BranchCard({ branch }: BranchCardProps) {
   const activeUserName = activeEntry
     ? (branch.branch_assignments.find(
         (a) => a.user_id === activeEntry.user_id,
-      )?.profiles?.full_name ?? activeEntry.user_id)
+      )?.profiles ? [branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)?.profiles?.first_name, branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)?.profiles?.last_name].filter(Boolean).join(' ') || branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)?.profiles?.full_name || activeEntry.user_id : activeEntry.user_id)
     : null
 
   const barWidth = Math.min(consumed_pct, 100)
@@ -86,7 +86,7 @@ export function BranchCard({ branch }: BranchCardProps) {
         {branch.branch_assignments.length > 0 ? (
           <ul className="space-y-0.5 text-xs text-muted-foreground">
             {branch.branch_assignments.map((a) => (
-              <li key={a.user_id}>{a.profiles?.full_name ?? a.user_id}</li>
+              <li key={a.user_id}>{[a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id}</li>
             ))}
           </ul>
         ) : (
