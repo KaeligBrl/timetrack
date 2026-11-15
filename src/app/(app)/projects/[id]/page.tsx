@@ -48,7 +48,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       <div>
         <h1 className="text-2xl font-semibold">{project.name}</h1>
         <p className="text-sm text-muted-foreground">
-          {branches.length} {branches.length === 1 ? 'branche' : 'branches'}
+          {branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}
         </p>
       </div>
 
@@ -69,12 +69,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
       {branches.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Aucune branche. Créez-en une ci-dessous.
+          Aucune tâche pour le moment. Créez-en une ci-dessous.
         </p>
       ) : (
         <section>
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Branches
+            Tâches
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {branches.map((branch) => (
@@ -87,7 +87,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       {branches.length > 0 && (
         <section>
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Assigner un utilisateur à une branche
+            Assigner un membre à une tâche
           </h2>
           <Card className="max-w-md">
             <CardHeader className="pb-2">
@@ -99,7 +99,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               ) : (
                 <form action={assignUserFormAction} className="flex flex-col gap-3">
                   <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                    <option value="">Sélectionner une branche…</option>
+                    <option value="">Sélectionner une tâche…</option>
                     {branches.map((b) => (
                       <option key={b.id} value={b.id}>{b.name}</option>
                     ))}
@@ -123,18 +123,18 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          Nouvelle branche
+          Nouvelle tâche
         </h2>
         <Card className="max-w-md">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Créer une branche</CardTitle>
+            <CardTitle className="text-sm">Créer une tâche</CardTitle>
           </CardHeader>
           <CardContent>
             <form action={createBranchFormAction} className="flex flex-col gap-3">
               <input type="hidden" name="project_id" value={projectWithStats.id} />
-              <Input name="name" placeholder="Nom de la branche" required />
+              <Input name="name" placeholder="Nom de la tâche" required />
               <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Heures allouées" required />
-              <Button type="submit">Créer la branche</Button>
+              <Button type="submit">Créer la tâche</Button>
             </form>
           </CardContent>
         </Card>
