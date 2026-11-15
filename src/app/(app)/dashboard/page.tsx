@@ -4,7 +4,8 @@ import { getProjects, type ProjectWithMemberCount } from '@/lib/queries'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { createProjectAction, addMemberAction } from './actions'
+import { addMemberAction } from './actions'
+import { CreateProjectDialog } from '@/components/create-project-dialog'
 
 /**
  * Dashboard page — server component.
@@ -30,26 +31,14 @@ export default async function DashboardPage() {
         <h1 className="text-2xl font-semibold">Projets</h1>
       </div>
 
-      {/* New project form */}
-      <section>
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">
-          Nouveau projet
-        </h2>
-        <form action={createProjectAction} className="flex gap-3 max-w-md">
-          <Input
-            name="name"
-            placeholder="Nom du projet"
-            required
-            className="flex-1"
-          />
-          <Button type="submit">Créer</Button>
-        </form>
-      </section>
+      <div className="flex justify-end">
+        <CreateProjectDialog />
+      </div>
 
       {/* Project list */}
       {projects.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          Aucun projet actif. Créez-en un ci-dessus.
+          Aucun projet actif. Créez votre premier projet.
         </p>
       ) : (
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
