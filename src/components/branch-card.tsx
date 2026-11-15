@@ -62,13 +62,32 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
   const barWidth = Math.min(consumed_pct, 100)
   const [isStopping, startStopTransition] = useTransition()
   const [isStarting, startStartTransition] = useTransition()
+  const [isPausing, startPauseTransition] = useTransition()
   const [startError, setStartError] = useState<string | null>(null)
   const router = useRouter()
 
   function handleStop() {
     startStopTransition(async () => {
       await stopTimerAction()
+      try { localStorage.removeItem('tt_paused_timer') } catch {}
       router.refresh()
+    })
+  }
+
+  function handlePause() {
+    startPauseTransition(async () => {
+      const result = await stopTimerAction()
+      if (!('error' in result)) {
+        try {
+          localStorage.setItem('tt_paused_timer', JSON.stringify({
+            branchId: branch.id,
+            branchName: branch.name,
+            projectName: '',
+            accumulated: elapsed,
+          }))
+        } catch {}
+        router.refresh()
+      }
     })
   }
 
@@ -77,7 +96,7 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
     startStartTransition(async () => {
       const result = await startTimerAction(branch.id)
       if ('error' in result) {
-        setStartError(result.error === 'not_assigned' ? 'Vous n\'êtes pas assigné à cette tâche.' : 'Impossible de démarrer.')
+        setStartError(result.error === 'not_assigned' ? "Vous n'êtes pas assigné à cette tâche." : 'Impossible de démarrer.')
       } else {
         router.refresh()
       }
@@ -122,19 +141,30 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
 
         {/* Active timer — ticks client-side */}
         {activeEntry ? (
-          <div className="flex items-center justify-between gap-2">
+          <div className="space-y-2">
             <p className="text-xs font-mono text-primary font-medium">
               ● En cours · {activeUserName} · {formatSeconds(elapsed)}
             </p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-6 px-2 text-xs"
-              onClick={handleStop}
-              disabled={isStopping}
-            >
-              {isStopping ? '…' : '■ Arrêter'}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 flex-1 px-2 text-xs border-primary/30 text-primary hover:bg-primary/5"
+                onClick={handlePause}
+                disabled={isPausing || isStopping}
+              >
+                {isPausing ? '…' : '⏸ Pause'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 flex-1 px-2 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                onClick={handleStop}
+                disabled={isStopping || isPausing}
+              >
+                {isStopping ? '…' : '■ Arrêter'}
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="space-y-1">
