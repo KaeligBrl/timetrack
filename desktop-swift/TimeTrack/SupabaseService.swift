@@ -206,6 +206,47 @@ class SupabaseService: ObservableObject {
         _ = token
     }
 
+    func getEntriesForBranch(branchId: String) async throws -> [BranchTimeEntry] {
+        let encoded = branchId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? branchId
+        let raw: [[String: Any]] = try await getRaw(
+            "/rest/v1/time_entries?select=id,started_at,ended_at,duration_seconds,user_id,profiles(full_name,email)&branch_id=eq.\(encoded)&ended_at=not.is.null&order=started_at.desc"
+        )
+        let iso = ISO8601DateFormatter()
+        return raw.compactMap { r -> BranchTimeEntry? in
+            guard let id = r["id"] as? String,
+                  let startStr = r["started_at"] as? String,
+                  let startedAt = iso.date(from: startStr) else { return nil }
+            let endedAt = (r["ended_at"] as? String).flatMap { iso.date(from: $0) }
+            let durationSeconds = r["duration_seconds"] as? Int ?? 0
+            let userId = r["user_id"] as? String ?? ""
+            let profile = r["profiles"] as? [String: Any]
+            let userName = (profile?["full_name"] as? String) ?? (profile?["email"] as? String) ?? userId
+            return BranchTimeEntry(id: id, startedAt: startedAt, endedAt: endedAt,
+                                   durationSeconds: durationSeconds, userId: userId, userName: userName)
+        }
+    }
+
+    func deleteTimeEntry(entryId: String) async throws {
+        guard let token = accessToken else { return }
+        // Récupère l'userId depuis le JWT pour respecter la RLS user_id = auth.uid()
+        let parts = token.split(separator: ".")
+        guard parts.count >= 2,
+              let data = Data(base64Encoded: String(parts[1]).paddedBase64),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let userId = json["sub"] as? String else { return }
+        let encoded = entryId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? entryId
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/time_entries?id=eq.\(encoded)&user_id=eq.\(userId)")!)
+        req.httpMethod = "DELETE"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let (respData, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            throw NSError(domain: "Supabase", code: status,
+                          userInfo: [NSLocalizedDescriptionKey: String(data: respData, encoding: .utf8) ?? "error"])
+        }
+    }
+
     func getCompletedSecondsPerBranch(branchIds: [String]) async throws -> [String: Int] {
         guard !branchIds.isEmpty else { return [:] }
         let inClause = branchIds.map { "\"\($0)\"" }.joined(separator: ",")

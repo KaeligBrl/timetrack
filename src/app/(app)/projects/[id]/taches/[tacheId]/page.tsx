@@ -8,7 +8,7 @@ import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { updateBranchAction, deleteBranchAction } from './actions'
+import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction } from './actions'
 
 interface Props {
   params: Promise<{ id: string; tacheId: string }>
@@ -115,29 +115,53 @@ export default async function TacheDetailPage({ params }: Props) {
         </Card>
       )}
 
-      {/* Historique */}
+      {/* Entrées individuelles */}
       {branchHistory.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">Historique</h2>
+          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Activités ({branchHistory.flatMap((s) => s.entries).length})
+          </h2>
           <div className="rounded-lg border">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/30">
                 <tr>
                   <th className="px-4 py-2 text-left font-medium text-muted-foreground">Date</th>
+                  <th className="px-4 py-2 text-left font-medium text-muted-foreground">Début</th>
+                  <th className="px-4 py-2 text-left font-medium text-muted-foreground">Fin</th>
                   <th className="px-4 py-2 text-left font-medium text-muted-foreground">Membre</th>
                   <th className="px-4 py-2 text-right font-medium text-muted-foreground">Durée</th>
+                  <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody>
-                {branchHistory.map((session) => (
-                  <tr key={session.started_at + session.user.id} className="border-b last:border-0">
-                    <td className="px-4 py-2 text-muted-foreground">
-                      {new Date(session.started_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
-                    </td>
-                    <td className="px-4 py-2">{session.user.full_name ?? session.user.email ?? '—'}</td>
-                    <td className="px-4 py-2 text-right font-mono">{formatSeconds(session.total_seconds)}</td>
-                  </tr>
-                ))}
+                {branchHistory.flatMap((session) =>
+                  session.entries.map((entry) => {
+                    const start = new Date(entry.started_at)
+                    const end = entry.ended_at ? new Date(entry.ended_at) : null
+                    const fmt = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+                    return (
+                      <tr key={entry.id} className="border-b last:border-0 hover:bg-muted/20">
+                        <td className="px-4 py-2 text-muted-foreground">
+                          {start.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
+                        </td>
+                        <td className="px-4 py-2 font-mono">{fmt(start)}</td>
+                        <td className="px-4 py-2 font-mono">{end ? fmt(end) : '—'}</td>
+                        <td className="px-4 py-2">{session.user.full_name ?? session.user.email ?? '—'}</td>
+                        <td className="px-4 py-2 text-right font-mono">{formatSeconds(entry.duration_seconds ?? 0)}</td>
+                        <td className="px-4 py-2 text-right">
+                          <form action={deleteTimeEntryAction}>
+                            <input type="hidden" name="entry_id" value={entry.id} />
+                            <input type="hidden" name="project_slug" value={projectSlug} />
+                            <input type="hidden" name="tache_id" value={tacheId} />
+                            <Button type="submit" variant="ghost" size="sm" className="h-6 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive">
+                              Suppr.
+                            </Button>
+                          </form>
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
               </tbody>
             </table>
           </div>

@@ -132,6 +132,15 @@ struct UserPreferences {
     var dateFormat: String = "fr"
 }
 
+struct BranchTimeEntry: Identifiable {
+    let id: String
+    let startedAt: Date
+    let endedAt: Date?
+    let durationSeconds: Int
+    let userId: String
+    let userName: String
+}
+
 struct CalendarEntry: Identifiable {
     let id: String
     let branchId: String

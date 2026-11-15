@@ -10,6 +10,9 @@ class BranchDetailViewModel: ObservableObject {
     @Published var isDeleting = false
     @Published var errorMessage: String?
     @Published var saveSuccess = false
+    @Published var entries: [BranchTimeEntry] = []
+    @Published var isLoadingEntries = false
+    @Published var deletingEntryId: String?
 
     let branch: BranchWithStats
     let projectId: String
@@ -53,6 +56,23 @@ class BranchDetailViewModel: ObservableObject {
             onDelete?()
         } catch {
             errorMessage = "Impossible de supprimer : \(error.localizedDescription)"
+        }
+    }
+
+    func loadEntries() async {
+        isLoadingEntries = true
+        defer { isLoadingEntries = false }
+        entries = (try? await SupabaseService.shared.getEntriesForBranch(branchId: branch.id)) ?? []
+    }
+
+    func deleteEntry(id: String) async {
+        deletingEntryId = id
+        defer { deletingEntryId = nil }
+        do {
+            try await SupabaseService.shared.deleteTimeEntry(entryId: id)
+            entries.removeAll { $0.id == id }
+        } catch {
+            errorMessage = "Impossible de supprimer l'entrée."
         }
     }
 
@@ -168,6 +188,53 @@ struct BranchDetailView: View {
                     .padding(4)
                 }
 
+                // ── Activités ─────────────────────────────────────────────────
+                GroupBox("Activités (\(vm.entries.count))") {
+                    if vm.isLoadingEntries {
+                        HStack { Spacer(); ProgressView(); Spacer() }.padding(8)
+                    } else if vm.entries.isEmpty {
+                        Text("Aucune entrée de temps.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary).padding(4)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(vm.entries) { entry in
+                                HStack(spacing: 8) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(entry.startedAt, style: .date)
+                                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                                        Text("\(timeString(entry.startedAt)) → \(entry.endedAt.map { timeString($0) } ?? "—")")
+                                            .font(.system(size: 12, design: .monospaced))
+                                    }
+                                    Spacer()
+                                    Text(entry.userName)
+                                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                    Text(vm.formatDuration(entry.durationSeconds))
+                                        .font(.system(size: 12, design: .monospaced))
+                                    Button(role: .destructive) {
+                                        Task { await vm.deleteEntry(id: entry.id) }
+                                    } label: {
+                                        if vm.deletingEntryId == entry.id {
+                                            ProgressView().controlSize(.mini)
+                                        } else {
+                                            Image(systemName: "trash")
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(.red.opacity(0.7))
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(vm.deletingEntryId != nil)
+                                }
+                                .padding(.vertical, 6)
+                                .padding(.horizontal, 4)
+                                if entry.id != vm.entries.last?.id {
+                                    Divider()
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // ── Supprimer ─────────────────────────────────────────────────
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
@@ -184,6 +251,7 @@ struct BranchDetailView: View {
             }
             .padding(24)
         }
+        .task { await vm.loadEntries() }
         .confirmationDialog(
             "Supprimer « \(vm.branch.name) » ?",
             isPresented: $showDeleteConfirm,
@@ -196,6 +264,12 @@ struct BranchDetailView: View {
         } message: {
             Text("Cette action est irréversible.")
         }
+    }
+
+    private func timeString(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: date)
     }
 
     @ViewBuilder

@@ -5,6 +5,29 @@ import { revalidatePath } from 'next/cache'
 import { createServerClient } from '@/lib/supabase/server'
 import { updateBranch, deleteBranch } from '@/lib/queries'
 
+export async function deleteTimeEntryAction(formData: FormData): Promise<{ error?: string }> {
+  const entry_id = formData.get('entry_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  if (!entry_id) return { error: 'Entrée introuvable.' }
+
+  const supabase = await createServerClient()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return { error: 'Non connecté.' }
+
+  const { error } = await supabase
+    .from('time_entries')
+    .delete()
+    .eq('id', entry_id)
+    .eq('user_id', user.id)
+
+  if (error) return { error: error.message }
+
+  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+  revalidatePath(`/projects/${project_slug}`)
+  return {}
+}
+
 export async function updateBranchAction(formData: FormData): Promise<{ error?: string }> {
   const branch_id = formData.get('branch_id') as string
   const project_slug = formData.get('project_slug') as string

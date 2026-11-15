@@ -7,7 +7,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var dashboardWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        // Application Mac classique : présence dans le Dock + icône de menu bar.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.applicationIconImage = NSImage(systemSymbolName: "clock", accessibilityDescription: "TimeTrack")
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
@@ -15,6 +17,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             button.image?.isTemplate = true
             button.action = #selector(togglePopover)
             button.target = self
+            button.toolTip = "TimeTrack — raccourci Timer"
         }
 
         popover = NSPopover()
@@ -26,6 +29,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openDashboard()
             }).environmentObject(SupabaseService.shared)
         )
+
+        // Ouvre le dashboard automatiquement au lancement.
+        Task { @MainActor [weak self] in
+            self?.openDashboard()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openDashboard()
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        // L'application reste disponible dans la barre des menus même
+        // lorsque l'utilisateur ferme la fenêtre du dashboard.
+        return false
     }
 
     @objc func togglePopover() {
@@ -39,16 +58,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor func openDashboard() {
-        popover.performClose(nil)
+        popover?.performClose(nil)
 
-        if let win = dashboardWindow, win.isVisible {
-            win.makeKeyAndOrderFront(nil)
+        if let window = dashboardWindow {
+            window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700),
+            contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -59,10 +78,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.setFrameAutosaveName("DashboardWindow")
         window.minSize = NSSize(width: 800, height: 500)
         window.contentViewController = NSHostingController(
-            rootView: DashboardView().environmentObject(SupabaseService.shared)
+            rootView: AppRootView().environmentObject(SupabaseService.shared)
         )
+        window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
         dashboardWindow = window
     }
