@@ -9,7 +9,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Application Mac classique : présence dans le Dock + icône de menu bar.
         NSApp.setActivationPolicy(.regular)
-        NSApp.applicationIconImage = NSImage(systemSymbolName: "clock", accessibilityDescription: "TimeTrack")
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
