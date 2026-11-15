@@ -81,8 +81,8 @@ struct MainPopoverView: View {
             // ── Footer ──
             HStack {
                 Button(action: {
-                    if let delegate = NSApp.delegate as? AppDelegate {
-                        delegate.openDashboard()
+                    Task { @MainActor in
+                        (NSApp.delegate as? AppDelegate)?.openDashboard()
                     }
                 }) {
                     Label("Ouvrir TimeTrack", systemImage: "arrow.up.forward.app")

@@ -60,6 +60,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             rootView: DashboardView().environmentObject(SupabaseService.shared)
         )
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
         dashboardWindow = window
     }
