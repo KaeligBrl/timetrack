@@ -95,24 +95,21 @@ export function PreferencesForm() {
     syncToLocalStorage(theme, dateFormat, weekStart, weekEnd, dayStart, dayEnd)
 
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/user_preferences`,
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/save_preferences`,
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
           'Authorization': `Bearer ${session.access_token}`,
-          'Prefer': 'resolution=merge-duplicates',
         },
         body: JSON.stringify({
-          user_id: session.user.id,
-          theme,
-          date_format: dateFormat,
-          week_start: weekStart,
-          week_end: weekEnd,
-          day_start: dayStart,
-          day_end: dayEnd,
-          updated_at: new Date().toISOString(),
+          p_theme: theme,
+          p_date_format: dateFormat,
+          p_week_start: weekStart,
+          p_week_end: weekEnd,
+          p_day_start: dayStart,
+          p_day_end: dayEnd,
         }),
       }
     )
@@ -120,7 +117,7 @@ export function PreferencesForm() {
     setSaving(false)
     if (!res.ok) {
       const body = await res.text()
-      console.error('user_preferences upsert error:', res.status, body)
+      console.error('save_preferences rpc error:', res.status, body)
       setSaveError(`Erreur ${res.status} : ${body}`)
       return
     }
