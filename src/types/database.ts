@@ -70,7 +70,7 @@ export type Database = {
       };
       projects: {
         Row: Project;
-        Insert: Omit<Project, 'id' | 'created_at'> & { id?: string; created_at?: string };
+        Insert: Omit<Project, 'id' | 'created_at' | 'slug'> & { id?: string; created_at?: string; slug?: string };
         Update: Partial<Omit<Project, 'id' | 'created_by' | 'created_at'>>;
         Relationships: [];
       };
