@@ -4,7 +4,7 @@
  * so Vitest doesn't need to handle the Next.js server-action transform.
  */
 import { vi, it, expect, describe } from 'vitest'
-import { getProjects, createProject, addProjectMember } from './queries'
+import { getProjects, createProject, addProjectMember, getBranches, getUserBranchesForProject, createBranch, assignUserToBranch } from './queries'
 
 describe('getProjects', () => {
   it('returns only projects where user is a member', async () => {
@@ -91,6 +91,100 @@ describe('addProjectMember', () => {
     expect(supabase.from).toHaveBeenCalledWith('project_members')
     expect(memberInsertChain.insert).toHaveBeenCalledWith(
       expect.objectContaining({ project_id: 'proj-1', user_id: 'user-2' }),
+    )
+  })
+})
+
+describe('getBranches', () => {
+  it('returns all branches for a project', async () => {
+    const mockBranches = [
+      { id: 'branch-1', project_id: 'proj-1', name: 'Branche A', allocated_hours: 10, created_at: '2024-01-01T00:00:00Z' },
+      { id: 'branch-2', project_id: 'proj-1', name: 'Branche B', allocated_hours: 20, created_at: '2024-01-02T00:00:00Z' },
+    ]
+
+    const selectChain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockResolvedValue({ data: mockBranches, error: null }),
+    }
+
+    const supabase = {
+      from: vi.fn().mockReturnValue(selectChain),
+    }
+
+    const result = await getBranches(supabase as any, 'proj-1') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
+
+    expect(supabase.from).toHaveBeenCalledWith('branches')
+    expect(selectChain.eq).toHaveBeenCalledWith('project_id', 'proj-1')
+    expect(result).toEqual(mockBranches)
+  })
+})
+
+describe('getUserBranchesForProject', () => {
+  it('filters by assignment — returns only branches the user is assigned to', async () => {
+    const mockBranches = [
+      { id: 'branch-1', project_id: 'proj-1', name: 'Branche A', allocated_hours: 10, created_at: '2024-01-01T00:00:00Z' },
+    ]
+
+    const selectChain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+    }
+    // The chain ends with the second .eq resolving
+    Object.assign(selectChain, {
+      then: (resolve: (val: unknown) => void) =>
+        Promise.resolve(resolve({ data: [{ branches: mockBranches[0] }], error: null })),
+    })
+
+    const supabase = {
+      from: vi.fn().mockReturnValue(selectChain),
+    }
+
+    const result = await getUserBranchesForProject(supabase as any, 'proj-1', 'user-1') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
+
+    expect(supabase.from).toHaveBeenCalledWith('branch_assignments')
+    expect(result).toEqual(mockBranches)
+  })
+})
+
+describe('createBranch', () => {
+  it('inserts a branch row and returns the created branch', async () => {
+    const newBranch = { id: 'branch-1', project_id: 'proj-1', name: 'Branche A', allocated_hours: 10, created_at: '2024-01-01T00:00:00Z' }
+
+    const insertChain = {
+      insert: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: newBranch, error: null }),
+    }
+
+    const supabase = {
+      from: vi.fn().mockReturnValue(insertChain),
+    }
+
+    const result = await createBranch(supabase as any, 'proj-1', 'Branche A', 10) // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
+
+    expect(supabase.from).toHaveBeenCalledWith('branches')
+    expect(insertChain.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ project_id: 'proj-1', name: 'Branche A', allocated_hours: 10 }),
+    )
+    expect(result).toEqual(newBranch)
+  })
+})
+
+describe('assignUserToBranch', () => {
+  it('inserts a branch_assignment row for the given user and branch', async () => {
+    const insertChain = {
+      insert: vi.fn().mockResolvedValue({ data: null, error: null }),
+    }
+
+    const supabase = {
+      from: vi.fn().mockReturnValue(insertChain),
+    }
+
+    await assignUserToBranch(supabase as any, 'branch-1', 'user-1') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
+
+    expect(supabase.from).toHaveBeenCalledWith('branch_assignments')
+    expect(insertChain.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ branch_id: 'branch-1', user_id: 'user-1' }),
     )
   })
 })
