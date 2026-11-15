@@ -6,6 +6,11 @@ import { getActiveTimer } from '@/lib/timer'
 import { formatSeconds } from '@/lib/utils'
 import type { TimeEntry } from '@/types/database'
 
+const PAUSE_KEY = 'tt_paused_timer'
+function hasPaused(): boolean {
+  try { return !!localStorage.getItem(PAUSE_KEY) } catch { return false }
+}
+
 interface ActiveTimerBadgeProps {
   /** Pre-fetched on the server to avoid a first-render flash. */
   initialEntry: TimeEntry | null
@@ -22,6 +27,7 @@ interface ActiveTimerBadgeProps {
  */
 export function ActiveTimerBadge({ initialEntry, userId }: ActiveTimerBadgeProps) {
   const [entry, setEntry] = useState<TimeEntry | null>(initialEntry)
+  const [paused, setPaused] = useState(false)
   const [elapsed, setElapsed] = useState<number>(() => {
     if (!initialEntry) return 0
     return Math.floor(
@@ -32,9 +38,16 @@ export function ActiveTimerBadge({ initialEntry, userId }: ActiveTimerBadgeProps
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  // Detect pause state from localStorage on mount
+  useEffect(() => {
+    setPaused(!initialEntry && hasPaused())
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Sync state when the initialEntry prop changes (I4B)
   useEffect(() => {
     setEntry(initialEntry ?? null)
+    if (initialEntry) setPaused(false)
+    else setPaused(hasPaused())
   }, [initialEntry])
 
   // Tick the elapsed counter every second while a timer is active
@@ -108,7 +121,15 @@ export function ActiveTimerBadge({ initialEntry, userId }: ActiveTimerBadgeProps
     }
   }, [userId])
 
-  if (!entry) return null
+  if (!entry && !paused) return null
+
+  if (paused) {
+    return (
+      <span className="flex items-center gap-1 px-3 py-1 font-mono text-xs text-amber-500">
+        ⏸ EN PAUSE
+      </span>
+    )
+  }
 
   return (
     <span className="flex items-center gap-1 px-3 py-1 font-mono text-xs text-primary">
