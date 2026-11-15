@@ -2,12 +2,11 @@
 
 import { revalidatePath } from 'next/cache'
 import { createServerClient } from '@/lib/supabase/server'
-import { createProject, addProjectMember } from '@/lib/queries'
+import { createProject } from '@/lib/queries'
 
 /**
  * Server action: create a new project from a form submission.
  * Expects formData to contain "name".
- * Throws on validation/DB errors (Next.js error boundary handles display).
  */
 export async function createProjectAction(formData: FormData): Promise<void> {
   const name = (formData.get('name') as string | null)?.trim()
@@ -17,21 +16,3 @@ export async function createProjectAction(formData: FormData): Promise<void> {
   await createProject(supabase, name)
   revalidatePath('/dashboard')
 }
-
-/**
- * Server action: add a member (by UUID) to a project.
- * Expects formData to contain "project_id" and "user_id".
- * Per Ruling C4: takes user_id directly (no email lookup).
- * Throws on validation/DB errors (Next.js error boundary handles display).
- */
-export async function addMemberAction(formData: FormData): Promise<void> {
-  const project_id = (formData.get('project_id') as string | null)?.trim()
-  const user_id = (formData.get('user_id') as string | null)?.trim()
-
-  if (!project_id || !user_id) throw new Error('Données manquantes.')
-
-  const supabase = await createServerClient()
-  await addProjectMember(supabase, project_id, user_id)
-  revalidatePath('/dashboard')
-}
-
