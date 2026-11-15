@@ -115,7 +115,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           </CardHeader>
           <CardContent>
             <form action={createBranchFormAction} className="flex flex-col gap-3">
-              <input type="hidden" name="project_id" value={id} />
+              <input type="hidden" name="project_id" value={projectWithStats.id} />
               <Input name="name" placeholder="Nom de la branche" required />
               <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Heures allouées" required />
               <Button type="submit">Créer la branche</Button>
