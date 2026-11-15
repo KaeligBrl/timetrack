@@ -16,16 +16,17 @@ interface ProjectDetailPageProps {
 }
 
 export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {
-  const { id } = await params
+  const { id: slug } = await params
   const supabase = await createServerClient()
 
-  const [projectWithStats, historySessions, projectMembers] = await Promise.all([
-    getProjectWithStats(supabase, id),
-    getHistory(supabase, id),
-    getProjectMembers(supabase, id),
-  ])
+  const projectWithStats = await getProjectWithStats(supabase, slug)
 
   if (!projectWithStats) notFound()
+
+  const [historySessions, projectMembers] = await Promise.all([
+    getHistory(supabase, projectWithStats.id),
+    getProjectMembers(supabase, projectWithStats.id),
+  ])
 
   const { branches, ...project } = projectWithStats
   const projectStats = computeProjectStats(
