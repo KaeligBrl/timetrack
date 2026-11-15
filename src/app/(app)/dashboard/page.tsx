@@ -1,18 +1,28 @@
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
-import { getProjects, type ProjectWithMemberCount } from '@/lib/queries'
+import {
+  getProjects,
+  getRecentTimeEntries,
+  type ProjectWithMemberCount,
+  type RecentTimeEntry,
+} from '@/lib/queries'
 import { getRegisteredProjectMembers, type ProjectMemberOption } from '@/lib/project-members'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
+import { DashboardTimer } from '@/components/dashboard-timer'
+import { formatSeconds } from '@/lib/utils'
 
 /**
- * Dashboard page — server component.
- * Loads the authenticated user's active projects and displays them as cards.
+ * Time-tracking dashboard.
+ * Shows the active timer, recent activity and the user's active projects.
  */
 export default async function DashboardPage() {
   const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
   let projects: ProjectWithMemberCount[] = []
   let availableUsers: ProjectMemberOption[] = []
+  let recentEntries: RecentTimeEntry[] = []
 
   try {
     projects = await getProjects(supabase)
@@ -26,27 +36,121 @@ export default async function DashboardPage() {
     console.error('[DashboardPage] Failed to load registered users:', err)
   }
 
-  return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Projets</h1>
-      </div>
+  try {
+    recentEntries = await getRecentTimeEntries(supabase, 8)
+  } catch (err) {
+    console.error('[DashboardPage] Failed to load recent time entries:', err)
+  }
 
-      <div className="flex justify-end">
+  const activeEntry = recentEntries.find((entry) => entry.ended_at === null) ?? null
+  const completedEntries = recentEntries.filter((entry) => entry.ended_at !== null)
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Suivi du temps</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Retrouvez vos heures et gérez votre activité.
+          </p>
+        </div>
         <CreateProjectDialog availableUsers={availableUsers} />
       </div>
 
-      {projects.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          Aucun projet actif. Créez votre premier projet.
-        </p>
-      ) : (
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
-        </section>
-      )}
+      <DashboardTimer
+        projects={projects}
+        initialEntry={activeEntry}
+        projectName={activeEntry?.branches.projects.name ?? null}
+        branchName={activeEntry?.branches.name ?? null}
+        userId={user?.id ?? ''}
+      />
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Activité récente</h2>
+            <p className="text-sm text-muted-foreground">
+              Vos dernières sessions de travail.
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {completedEntries.length} {completedEntries.length === 1 ? 'session' : 'sessions'}
+          </span>
+        </div>
+
+        <Card>
+          {completedEntries.length === 0 ? (
+            <CardContent className="py-10 text-center">
+              <p className="text-sm font-medium">Aucune activité pour le moment</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Démarrez un chronomètre pour enregistrer votre première session.
+              </p>
+            </CardContent>
+          ) : (
+            <div className="divide-y">
+              {completedEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {entry.branches.name}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      <Link
+                        href={`/projects/${entry.branches.projects.slug}`}
+                        className="hover:text-foreground hover:underline"
+                      >
+                        {entry.branches.projects.name}
+                      </Link>
+                      <span className="mx-2">·</span>
+                      {new Intl.DateTimeFormat('fr-FR', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      }).format(new Date(entry.started_at))}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">
+                    {formatSeconds(entry.duration_seconds ?? 0)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Mes projets</h2>
+            <p className="text-sm text-muted-foreground">
+              Accédez rapidement à vos projets actifs.
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {projects.length} {projects.length === 1 ? 'projet' : 'projets'}
+          </span>
+        </div>
+
+        {projects.length === 0 ? (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Aucun projet actif. Créez votre premier projet.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((project) => (
+              <ProjectCard key={project.id} project={project} />
+            ))}
+          </section>
+        )}
+      </section>
     </div>
   )
 }
@@ -54,7 +158,7 @@ export default async function DashboardPage() {
 function ProjectCard({ project }: { project: ProjectWithMemberCount }) {
   return (
     <Link href={`/projects/${project.slug}`} className="block">
-      <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
+      <Card className="h-full cursor-pointer transition-shadow hover:shadow-md">
         <CardHeader className="pb-2">
           <CardTitle className="text-base">{project.name}</CardTitle>
         </CardHeader>
