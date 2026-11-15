@@ -1,10 +1,12 @@
 /**
- * Hand-written row types matching supabase/migrations/001_initial_schema.sql.
+ * Hand-written row types matching the Supabase migrations.
  * Update these whenever the schema changes.
  */
 
 export type Profile = {
   id: string;
+  first_name: string | null;
+  last_name: string | null;
   full_name: string | null;
   avatar_url: string | null;
   email: string | null;
@@ -29,7 +31,6 @@ export type Branch = {
   id: string;
   project_id: string;
   name: string;
-  /** Allocated budget in hours (stored as NUMERIC in DB, comes back as number via JS driver) */
   allocated_hours: number;
   created_at: string;
 };
@@ -40,31 +41,23 @@ export type BranchAssignment = {
   assigned_at: string;
 };
 
-/** Branch row extended with its assignments and the assigned profiles, as returned by getBranches. */
 export type BranchWithAssignments = Branch & {
-  branch_assignments: Array<{ user_id: string; profiles: { full_name: string | null } | null }>
+  branch_assignments: Array<{
+    user_id: string;
+    profiles: { first_name: string | null; last_name: string | null; full_name: string | null } | null
+  }>
 };
 
 export type TimeEntry = {
   id: string;
   branch_id: string;
   user_id: string;
-  /** ISO-8601 UTC timestamp */
   started_at: string;
-  /** ISO-8601 UTC timestamp, or null when the timer is still running */
   ended_at: string | null;
-  /** Total elapsed seconds, or null when the timer is still running */
   duration_seconds: number | null;
   created_at: string;
 };
 
-/**
- * Supabase Database type map — used as the generic parameter for
- * createBrowserClient<Database>() / createServerClient<Database>().
- *
- * Each table entry includes `Relationships: []` to satisfy the GenericTable
- * constraint required by @supabase/supabase-js v2.119+.
- */
 export type Database = {
   public: {
     Tables: {
@@ -107,17 +100,9 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
-      start_timer: {
-        Args: { p_branch_id: string };
-        Returns: TimeEntry[];
-      };
-      stop_timer: {
-        Args: Record<string, never>;
-        Returns: TimeEntry[];
-      };
+      start_timer: { Args: { p_branch_id: string }; Returns: TimeEntry[] };
+      stop_timer: { Args: Record<string, never>; Returns: TimeEntry[] };
     };
-    Enums: {
-      project_status: 'active' | 'archived';
-    };
+    Enums: { project_status: 'active' | 'archived' };
   };
 };
