@@ -214,7 +214,7 @@ export function ActivityCalendar({
           <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -7))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setWeekStart(mondayOf(new Date()))}>Aujourd'hui</Button>
+          <Button variant="outline" size="sm" onClick={() => setWeekStart(mondayOf(new Date()))}>Aujourd&apos;hui</Button>
           <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart((date) => addDays(date, 7))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
