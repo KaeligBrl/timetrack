@@ -235,11 +235,11 @@ export function ActivityCalendar({
               Afficher les autres membres du projet
             </label>
           )}
-          <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -daysCount))}>
+          <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -7))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <Button variant="outline" size="sm" onClick={() => setWeekStart(startOfWeek(new Date(), weekStartDay))}>{"Aujourd'hui"}</Button>
-          <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart((date) => addDays(date, daysCount))}>
+          <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart((date) => addDays(date, 7))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
