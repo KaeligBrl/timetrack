@@ -10,9 +10,10 @@ import { createProject } from '@/lib/queries'
  */
 export async function createProjectAction(formData: FormData): Promise<void> {
   const name = (formData.get('name') as string | null)?.trim()
+  const memberId = (formData.get('member_id') as string | null)?.trim() || null
   if (!name) throw new Error('Le nom du projet est obligatoire.')
 
   const supabase = await createServerClient()
-  await createProject(supabase, name)
+  await createProject(supabase, name, memberId)
   revalidatePath('/dashboard')
 }
