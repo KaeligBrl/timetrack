@@ -2,16 +2,19 @@ import Link from 'next/link'
 import { signOut } from '@/app/(auth)/login/actions'
 import { Button } from '@/components/ui/button'
 import { createServerClient } from '@/lib/supabase/server'
+import { getProjects } from '@/lib/queries'
+import { SidebarTimerButton } from '@/components/sidebar-timer-button'
 
 /**
  * Application sidebar — async Server Component.
  * Renders a logo, navigation links, active-timer badge placeholder,
- * "Lancer le timer" button (disabled until StartTimerModal is built),
- * the authenticated user's email, and a sign-out button.
+ * "Lancer le timer" modal trigger, the authenticated user's email,
+ * and a sign-out button.
  */
 export async function Sidebar() {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
+  const projects = await getProjects(supabase)
 
   return (
     <aside className="flex w-56 flex-col border-r bg-card px-4 py-6">
@@ -34,10 +37,8 @@ export async function Sidebar() {
           Aucun timer actif
         </div>
 
-        {/* "Lancer le timer" — disabled until StartTimerModal is implemented */}
-        <Button disabled className="w-full justify-start" variant="outline" size="sm">
-          Lancer le timer
-        </Button>
+        {/* "Lancer le timer" — opens StartTimerModal */}
+        <SidebarTimerButton projects={projects} />
       </nav>
 
       {/* User identity + sign-out */}

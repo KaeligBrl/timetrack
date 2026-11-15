@@ -101,7 +101,9 @@ export async function getBranches(supabase: SupabaseDb, project_id: string): Pro
     .eq('project_id', project_id)
 
   if (error) throw new Error(error.message)
-  return (data ?? []) as BranchWithAssignments[]
+  // Supabase cannot statically resolve the branch_assignments join without a
+  // foreign key Relationship entry in the Database type map; cast via unknown.
+  return (data ?? []) as unknown as BranchWithAssignments[]
 }
 
 /**

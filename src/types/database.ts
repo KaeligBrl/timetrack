@@ -105,7 +105,12 @@ export type Database = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      start_timer: {
+        Args: { p_branch_id: string };
+        Returns: TimeEntry[];
+      };
+    };
     Enums: {
       project_status: 'active' | 'archived';
     };
