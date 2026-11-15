@@ -223,50 +223,71 @@ struct CalendarToolbar: View {
 struct WeekCalendarView: View {
     @ObservedObject var vm: ActivityCalendarViewModel
     let dayStartHour: Double
-    private let hourHeight: CGFloat = 48
+    private let hourHeight: CGFloat = 52
     private let leftWidth: CGFloat = 44
-    private let hours = Array(0..<24)
 
     private static let dayFmt: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR")
         f.dateFormat = "EEE d"; return f
     }()
 
+    // Heures entières visibles entre dayStart et dayEnd
+    var visibleHours: [Int] {
+        let start = Int(floor(vm.dayStartHour))
+        let end   = Int(ceil(vm.dayEndHour))
+        return Array(start...end)
+    }
+
+    var totalHeight: CGFloat {
+        CGFloat(vm.dayEndHour - vm.dayStartHour) * hourHeight
+    }
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Section(header: WeekDayHeader(days: vm.weekDays, leftWidth: leftWidth)) {
-                        HStack(alignment: .top, spacing: 0) {
-                            // ── axe des heures ─────────────────────────────
-                            VStack(spacing: 0) {
-                                ForEach(hours, id: \.self) { h in
-                                    Text(String(format: "%02dh", h))
-                                        .font(.system(size: 9)).foregroundStyle(.secondary)
-                                        .frame(width: leftWidth, height: hourHeight, alignment: .topTrailing)
-                                        .padding(.trailing, 4)
-                                }
-                            }
-                            // ── 7 colonnes jours ───────────────────────────
-                            ForEach(vm.weekDays, id: \.self) { day in
-                                WeekDayColumn(day: day, entries: vm.entriesFor(day: day),
-                                             hourHeight: hourHeight, vm: vm)
+        LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+            Section(header: WeekDayHeader(days: vm.weekDays, leftWidth: leftWidth)) {
+                HStack(alignment: .top, spacing: 0) {
+                    // ── axe des heures ─────────────────────────────────────
+                    ZStack(alignment: .topTrailing) {
+                        Color.clear.frame(width: leftWidth, height: totalHeight)
+                        // Heure de début exacte
+                        Text(formatHour(vm.dayStartHour))
+                            .font(.system(size: 9, weight: .medium)).foregroundStyle(.teal)
+                            .padding(.trailing, 4)
+                            .frame(width: leftWidth, alignment: .trailing)
+                            .offset(y: 0)
+                        // Heures entières intermédiaires
+                        ForEach(visibleHours, id: \.self) { h in
+                            let top = (Double(h) - vm.dayStartHour) * Double(hourHeight)
+                            if top > 6 && top < Double(totalHeight) - 6 {
+                                Text(String(format: "%02dh", h))
+                                    .font(.system(size: 9)).foregroundStyle(.secondary)
+                                    .padding(.trailing, 4)
+                                    .frame(width: leftWidth, alignment: .trailing)
+                                    .offset(y: top)
                             }
                         }
-                        .id("grid")
+                        // Heure de fin exacte
+                        Text(formatHour(vm.dayEndHour))
+                            .font(.system(size: 9, weight: .medium)).foregroundStyle(.teal)
+                            .padding(.trailing, 4)
+                            .frame(width: leftWidth, alignment: .trailing)
+                            .offset(y: Double(totalHeight))
+                    }
+                    // ── colonnes jours ─────────────────────────────────────
+                    ForEach(vm.weekDays, id: \.self) { day in
+                        WeekDayColumn(day: day, entries: vm.entriesFor(day: day),
+                                     hourHeight: hourHeight,
+                                     dayStartHour: vm.dayStartHour,
+                                     dayEndHour: vm.dayEndHour,
+                                     vm: vm)
                     }
                 }
             }
-            .onAppear {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    proxy.scrollTo("grid", anchor: UnitPoint(x: 0, y: dayStartHour / 24.0))
-                }
-            }
-            .onChange(of: dayStartHour) { newVal in
-                proxy.scrollTo("grid", anchor: UnitPoint(x: 0, y: newVal / 24.0))
-            }
         }
-        .frame(minHeight: 400)
+        .frame(minHeight: 200)
+    func formatHour(_ h: Double) -> String {
+        let hours = Int(h); let mins = Int((h.truncatingRemainder(dividingBy: 1)) * 60)
+        return String(format: "%02d:%02d", hours, mins)
     }
 }
 
@@ -299,50 +320,63 @@ struct WeekDayColumn: View {
     let day: Date
     let entries: [CalendarEntry]
     let hourHeight: CGFloat
+    let dayStartHour: Double
+    let dayEndHour: Double
     @ObservedObject var vm: ActivityCalendarViewModel
 
-    var total: Int { entries.reduce(0) { $0 + $1.durationSeconds } }
+    var totalHeight: CGFloat { CGFloat(dayEndHour - dayStartHour) * hourHeight }
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                // Lignes d'heure
-                VStack(spacing: 0) {
-                    ForEach(0..<24, id: \.self) { _ in
-                        Divider().frame(height: hourHeight)
+                // Lignes d'heure entières visibles
+                let startH = Int(floor(dayStartHour))
+                let endH   = Int(ceil(dayEndHour))
+                ForEach(startH...endH, id: \.self) { h in
+                    let top = (Double(h) - dayStartHour) * Double(hourHeight)
+                    if top >= 0 && top <= Double(totalHeight) {
+                        Divider().offset(y: top)
                     }
                 }
 
-                // Entrées
+                // Entrées clippées à la plage visible
                 ForEach(entries) { entry in
                     let cal = Calendar.current
-                    let startH = cal.component(.hour, from: entry.startedAt)
-                    let startM = cal.component(.minute, from: entry.startedAt)
-                    let offsetY = CGFloat(startH) * hourHeight + CGFloat(startM) / 60.0 * hourHeight
-                    let blockH = max(16, CGFloat(entry.durationSeconds) / 3600.0 * hourHeight)
+                    let startH2 = Double(cal.component(.hour, from: entry.startedAt))
+                              + Double(cal.component(.minute, from: entry.startedAt)) / 60.0
+                    let endH2   = startH2 + Double(entry.durationSeconds) / 3600.0
 
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(entry.branchName)
-                            .font(.system(size: 10, weight: .semibold))
-                            .lineLimit(1)
-                        if blockH > 28 {
-                            Text(vm.formatDuration(entry.durationSeconds))
-                                .font(.system(size: 9))
+                    let clippedStart = max(startH2, dayStartHour)
+                    let clippedEnd   = min(endH2,   dayEndHour)
+                    guard clippedEnd > clippedStart else { return AnyView(EmptyView()) }
+
+                    let offsetY = CGFloat(clippedStart - dayStartHour) * hourHeight
+                    let blockH  = max(16, CGFloat(clippedEnd - clippedStart) * hourHeight)
+
+                    return AnyView(
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.branchName)
+                                .font(.system(size: 10, weight: .semibold))
+                                .lineLimit(1)
+                            if blockH > 28 {
+                                Text(vm.formatDuration(entry.durationSeconds))
+                                    .font(.system(size: 9))
+                            }
                         }
-                    }
-                    .padding(.horizontal, 3)
-                    .padding(.vertical, 2)
-                    .frame(width: geo.size.width - 2, height: blockH, alignment: .topLeading)
-                    .background(Color.teal.opacity(0.75))
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                    .offset(x: 1, y: offsetY)
-                    .help("\(entry.branchName) · \(entry.projectName)\n\(vm.formatDuration(entry.durationSeconds))")
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 2)
+                        .frame(width: geo.size.width - 2, height: blockH, alignment: .topLeading)
+                        .background(Color.teal.opacity(0.75))
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                        .offset(x: 1, y: offsetY)
+                        .help("\(entry.branchName) · \(entry.projectName)\n\(vm.formatDuration(entry.durationSeconds))")
+                    )
                 }
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: hourHeight * 24)
+        .frame(height: totalHeight)
         .overlay(alignment: .topLeading) {
             if Calendar.current.isDateInToday(day) {
                 Rectangle().fill(Color.teal.opacity(0.06)).allowsHitTesting(false)
