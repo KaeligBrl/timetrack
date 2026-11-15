@@ -3,6 +3,74 @@
  * Safe to import in both Server and Client Components.
  */
 
+import type { TimeEntry } from '@/types/database'
+
+/** A grouped work session: consecutive entries from the same branch+user within a time window. */
+export type HistorySession = {
+  branch: { id: string; name: string }
+  user: { id: string; full_name: string | null }
+  started_at: string
+  ended_at: string
+  total_seconds: number
+  entries: TimeEntry[]
+}
+
+/** Minimal entry shape required by groupIntoSessions — ended_at must not be null. */
+type CompletedEntryShape = {
+  started_at: string
+  ended_at: string
+  duration_seconds: number | null
+}
+
+/**
+ * Groups a flat, pre-filtered list of completed time entries into sessions.
+ * Two entries belong to the same session if the gap between
+ * ended_at[i] and started_at[i+1] is ≤ windowMinutes * 60 seconds.
+ *
+ * Entries are sorted by started_at before grouping.
+ */
+export function groupIntoSessions<T extends CompletedEntryShape>(
+  entries: T[],
+  windowMinutes: number,
+): Array<{ started_at: string; ended_at: string; total_seconds: number; entries: T[] }> {
+  if (entries.length === 0) return []
+
+  const windowSeconds = windowMinutes * 60
+  const sorted = [...entries].sort(
+    (a, b) => new Date(a.started_at).getTime() - new Date(b.started_at).getTime(),
+  )
+
+  const sessions: Array<{ started_at: string; ended_at: string; total_seconds: number; entries: T[] }> = []
+  let current: { started_at: string; ended_at: string; total_seconds: number; entries: T[] } = {
+    started_at: sorted[0].started_at,
+    ended_at: sorted[0].ended_at,
+    total_seconds: sorted[0].duration_seconds ?? 0,
+    entries: [sorted[0]],
+  }
+
+  for (let i = 1; i < sorted.length; i++) {
+    const entry = sorted[i]
+    const gap =
+      (new Date(entry.started_at).getTime() - new Date(current.ended_at).getTime()) / 1000
+    if (gap <= windowSeconds) {
+      // Merge into current session
+      current.ended_at = entry.ended_at
+      current.total_seconds += entry.duration_seconds ?? 0
+      current.entries.push(entry)
+    } else {
+      sessions.push(current)
+      current = {
+        started_at: entry.started_at,
+        ended_at: entry.ended_at,
+        total_seconds: entry.duration_seconds ?? 0,
+        entries: [entry],
+      }
+    }
+  }
+  sessions.push(current)
+  return sessions
+}
+
 export type BranchStats = {
   allocated_hours: number
   logged_seconds: number

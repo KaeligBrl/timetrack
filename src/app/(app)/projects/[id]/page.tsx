@@ -1,12 +1,13 @@
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
-import { getProjectWithStats } from '@/lib/queries'
+import { getProjectWithStats, getHistory } from '@/lib/queries'
 import { computeProjectStats } from '@/lib/budget'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
+import { HistoryTable } from '@/components/history-table'
 import { createBranchFormAction } from './actions'
 
 interface ProjectDetailPageProps {
@@ -27,7 +28,10 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   const { id } = await params
   const supabase = await createServerClient()
 
-  const projectWithStats = await getProjectWithStats(supabase, id)
+  const [projectWithStats, historySessions] = await Promise.all([
+    getProjectWithStats(supabase, id),
+    getHistory(supabase, id),
+  ])
 
   if (!projectWithStats) notFound()
 
@@ -106,14 +110,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         </Card>
       </section>
 
-      {/* History — placeholder until Task 7 */}
+      {/* History */}
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Historique
         </h2>
-        <div className="text-sm text-muted-foreground">
-          Historique — disponible prochainement
-        </div>
+        <HistoryTable sessions={historySessions} />
       </section>
     </div>
   )

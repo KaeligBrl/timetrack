@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import type { Project, Branch, BranchWithAssignments, TimeEntry } from '@/types/database'
+import { groupIntoSessions, type HistorySession } from './budget'
+
+export type { HistorySession }
 
 type SupabaseDb = SupabaseClient<Database>
 
@@ -252,4 +255,70 @@ export async function assignUserToBranch(
     .insert({ branch_id, user_id })
 
   if (error) throw new Error(error.message)
+}
+
+/**
+ * Returns the last 100 completed time entries for a project, grouped into
+ * sessions (default window: 30 minutes). Each session groups consecutive
+ * entries from the same branch+user where the gap ≤ windowMinutes * 60 s.
+ *
+ * Raw query: time_entries JOIN branches (project_id filter) + profiles,
+ * WHERE ended_at IS NOT NULL, ORDER BY started_at DESC LIMIT 100.
+ */
+export async function getHistory(
+  supabase: SupabaseDb,
+  project_id: string,
+  windowMinutes = 30,
+): Promise<HistorySession[]> {
+  // 1. Fetch completed entries for the project (via branches)
+  const { data, error } = await supabase
+    .from('time_entries')
+    .select('*, branches!inner(id, name, project_id), profiles(id, full_name)')
+    .eq('branches.project_id', project_id)
+    .not('ended_at', 'is', null)
+    .order('started_at', { ascending: false })
+    .limit(100)
+
+  if (error) throw new Error(error.message)
+
+  // 2. Cast rows — Supabase TS cannot resolve join aliases statically
+  type RawRow = TimeEntry & {
+    branches: { id: string; name: string; project_id: string }
+    profiles: { id: string; full_name: string | null } | null
+  }
+  const rows = (data ?? []) as unknown as RawRow[]
+
+  // 3. Group rows by branch_id + user_id
+  const groupMap = new Map<string, { branch: { id: string; name: string }; user: { id: string; full_name: string | null }; entries: TimeEntry[] }>()
+  for (const row of rows) {
+    const key = `${row.branch_id}::${row.user_id}`
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        branch: { id: row.branches.id, name: row.branches.name },
+        user: { id: row.user_id, full_name: row.profiles?.full_name ?? null },
+        entries: [],
+      })
+    }
+    // Strip join aliases so entries conform to TimeEntry
+    const { branches: _b, profiles: _p, ...entry } = row as RawRow & Record<string, unknown>
+    groupMap.get(key)!.entries.push(entry as TimeEntry)
+  }
+
+  // 4. For each group, call groupIntoSessions and attach branch+user metadata
+  const sessions: HistorySession[] = []
+  for (const { branch, user, entries } of groupMap.values()) {
+    // entries came back DESC; groupIntoSessions will re-sort ASC internally
+    const completedEntries = entries.filter(
+      (e): e is TimeEntry & { ended_at: string } => e.ended_at !== null,
+    )
+    const grouped = groupIntoSessions(completedEntries, windowMinutes)
+    for (const g of grouped) {
+      sessions.push({ branch, user, ...g })
+    }
+  }
+
+  // 5. Return sessions sorted most-recent first
+  return sessions.sort(
+    (a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime(),
+  )
 }
