@@ -2,12 +2,11 @@
 
 import { revalidatePath } from 'next/cache'
 import { createServerClient } from '@/lib/supabase/server'
-import { createBranch, assignUserToBranch } from '@/lib/queries'
+import { createBranch, assignUserToBranch, addProjectMember, removeProjectMember } from '@/lib/queries'
 
 /**
  * Server action: creates a new branch for the project.
  * Expects FormData with: project_id, name, allocated_hours.
- * Returns { error } on failure so callers (e.g. useActionState) can surface the message in-page.
  */
 export async function createBranchAction(formData: FormData): Promise<{ error?: string }> {
   const project_id = formData.get('project_id') as string
@@ -28,18 +27,50 @@ export async function createBranchAction(formData: FormData): Promise<{ error?: 
   }
 }
 
-/**
- * Void-returning wrapper for use as a form `action` prop.
- * React's JSX form action type requires Promise<void>; the error is discarded at
- * the form level (wire up createBranchAction via useActionState for inline errors).
- */
 export async function createBranchFormAction(formData: FormData): Promise<void> {
   await createBranchAction(formData)
 }
 
 /**
- * Server action — assigns a user to a branch.
- * Expects FormData with: branch_id, user_id.
+ * Adds an existing TimeTrack user to the current project.
+ * Supabase RLS ensures that only the project creator can perform this action.
+ */
+export async function addProjectMemberAction(formData: FormData): Promise<void> {
+  const project_id = (formData.get('project_id') as string | null)?.trim()
+  const user_id = (formData.get('user_id') as string | null)?.trim()
+  const project_slug = (formData.get('project_slug') as string | null)?.trim()
+
+  if (!project_id || !user_id || !project_slug) throw new Error('Données manquantes.')
+
+  const supabase = await createServerClient()
+  await addProjectMember(supabase, project_id, user_id)
+  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath('/dashboard')
+}
+
+/**
+ * Removes a member from the current project.
+ * The project creator cannot be removed from their own project.
+ */
+export async function removeProjectMemberAction(formData: FormData): Promise<void> {
+  const project_id = (formData.get('project_id') as string | null)?.trim()
+  const user_id = (formData.get('user_id') as string | null)?.trim()
+  const project_slug = (formData.get('project_slug') as string | null)?.trim()
+
+  if (!project_id || !user_id || !project_slug) throw new Error('Données manquantes.')
+
+  const supabase = await createServerClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) throw new Error('Vous devez être connecté.')
+  if (user.id === user_id) throw new Error('Le créateur du projet ne peut pas être retiré.')
+
+  await removeProjectMember(supabase, project_id, user_id)
+  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath('/dashboard')
+}
+
+/**
+ * Assigns a project member to a branch.
  */
 export async function assignUserFormAction(formData: FormData): Promise<void> {
   const branch_id = formData.get('branch_id') as string
