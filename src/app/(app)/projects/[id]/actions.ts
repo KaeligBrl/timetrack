@@ -60,9 +60,13 @@ export async function removeProjectMemberAction(formData: FormData): Promise<voi
   if (!project_id || !user_id || !project_slug) throw new Error('Données manquantes.')
 
   const supabase = await createServerClient()
-  const { data: { user }, error: userError } = await supabase.auth.getUser()
-  if (userError || !user) throw new Error('Vous devez être connecté.')
-  if (user.id === user_id) throw new Error('Le créateur du projet ne peut pas être retiré.')
+  const { data: project, error: projectError } = await supabase
+    .from('projects')
+    .select('created_by')
+    .eq('id', project_id)
+    .single()
+  if (projectError || !project) throw new Error('Projet introuvable.')
+  if (project.created_by === user_id) throw new Error('Le créateur du projet ne peut pas être retiré.')
 
   await removeProjectMember(supabase, project_id, user_id)
   revalidatePath(`/projects/${project_slug}`)
