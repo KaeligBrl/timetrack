@@ -5,11 +5,12 @@ type SupabaseDb = SupabaseClient<Database>
 
 export type ProjectMemberOption = {
   id: string
+  first_name: string | null
+  last_name: string | null
   full_name: string | null
   email: string | null
 }
 
-/** Returns project members with the information needed by the assignment selector. */
 export async function getProjectMembers(
   supabase: SupabaseDb,
   project_id: string,
@@ -25,13 +26,15 @@ export async function getProjectMembers(
 
   const { data: profiles, error: profilesError } = await supabase
     .from('profiles')
-    .select('id, full_name, email')
+    .select('id, first_name, last_name, full_name, email')
     .in('id', userIds)
-    .order('full_name', { ascending: true })
+    .order('last_name', { ascending: true })
 
   if (profilesError) throw new Error(profilesError.message)
   return (profiles ?? []).map((profile) => ({
     id: profile.id,
+    first_name: profile.first_name,
+    last_name: profile.last_name,
     full_name: profile.full_name,
     email: profile.email,
   }))
