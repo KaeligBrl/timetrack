@@ -35,6 +35,9 @@ export function PreferencesSyncer() {
       const dark = data.theme === 'dark' ||
         (data.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.classList.toggle('dark', dark)
+
+      // Notifier les composants qui lisent localStorage (activity-calendar, etc.)
+      window.dispatchEvent(new CustomEvent('timetrack-preferences-synced'))
     }
 
     sync()

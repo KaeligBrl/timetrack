@@ -89,23 +89,31 @@ export function ActivityCalendar({
   const router = useRouter()
 
   useEffect(() => {
-    const dayIndexes: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
-    const savedStart = localStorage.getItem('timetrack-week-start')
-    const savedEnd = localStorage.getItem('timetrack-week-end')
-    const savedDayStart = localStorage.getItem('timetrack-day-start')
-    const savedDayEnd = localStorage.getItem('timetrack-day-end')
-    const startDay = savedStart && dayIndexes[savedStart] !== undefined ? dayIndexes[savedStart] : 1
-    const endDay = savedEnd && dayIndexes[savedEnd] !== undefined ? dayIndexes[savedEnd] : 5
-    const parseHour = (value: string | null, fallback: number) => {
-      if (!value || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return fallback
-      const [hour, minute] = value.split(':').map(Number)
-      return hour + minute / 60
+    function applyPreferences() {
+      const dayIndexes: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
+      const savedStart = localStorage.getItem('timetrack-week-start')
+      const savedEnd = localStorage.getItem('timetrack-week-end')
+      const savedDayStart = localStorage.getItem('timetrack-day-start')
+      const savedDayEnd = localStorage.getItem('timetrack-day-end')
+      const startDay = savedStart && dayIndexes[savedStart] !== undefined ? dayIndexes[savedStart] : 1
+      const endDay = savedEnd && dayIndexes[savedEnd] !== undefined ? dayIndexes[savedEnd] : 5
+      const parseHour = (value: string | null, fallback: number) => {
+        if (!value || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return fallback
+        const [hour, minute] = value.split(':').map(Number)
+        return hour + minute / 60
+      }
+      setWeekStartDay(startDay)
+      setWeekEndDay(endDay)
+      setDayStartHour(parseHour(savedDayStart, DEFAULT_START_HOUR))
+      setDayEndHour(parseHour(savedDayEnd, DEFAULT_END_HOUR))
     }
-    setWeekStartDay(startDay)
-    setWeekEndDay(endDay)
-    setDayStartHour(parseHour(savedDayStart, DEFAULT_START_HOUR))
-    setDayEndHour(parseHour(savedDayEnd, DEFAULT_END_HOUR))
+
+    applyPreferences()
     setWeekStart(new Date())
+
+    // Re-applique dès que PreferencesSyncer a fini de charger depuis Supabase
+    window.addEventListener('timetrack-preferences-synced', applyPreferences)
+    return () => window.removeEventListener('timetrack-preferences-synced', applyPreferences)
   }, [])
 
   const visibleEntries = useMemo(
