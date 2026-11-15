@@ -59,14 +59,44 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Suivi du temps</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Retrouvez vos heures et gérez votre activité.
-          </p>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Mes projets</h2>
+            <p className="text-sm text-muted-foreground">
+              Accédez rapidement à vos projets actifs.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-muted-foreground">
+              {projects.length} {projects.length === 1 ? 'projet' : 'projets'}
+            </span>
+            <CreateProjectDialog availableUsers={availableUsers} />
+          </div>
         </div>
-        <CreateProjectDialog availableUsers={availableUsers} />
+
+        {projects.length === 0 ? (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Aucun projet actif. Créez votre premier projet.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((project) => (
+              <ProjectCard key={project.id} project={project} />
+            ))}
+          </section>
+        )}
+      </section>
+
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Suivi du temps</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Retrouvez vos heures et gérez votre activité.
+        </p>
       </div>
 
       <DashboardTimer
@@ -140,35 +170,7 @@ export default async function DashboardPage() {
         </Card>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Mes projets</h2>
-            <p className="text-sm text-muted-foreground">
-              Accédez rapidement à vos projets actifs.
-            </p>
-          </div>
-          <span className="text-xs text-muted-foreground">
-            {projects.length} {projects.length === 1 ? 'projet' : 'projets'}
-          </span>
-        </div>
 
-        {projects.length === 0 ? (
-          <Card>
-            <CardContent className="py-8 text-center">
-              <p className="text-sm text-muted-foreground">
-                Aucun projet actif. Créez votre premier projet.
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </section>
-        )}
-      </section>
     </div>
   )
 }
