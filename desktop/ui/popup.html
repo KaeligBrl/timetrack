@@ -191,8 +191,8 @@ const { invoke } = window.__TAURI__.core;
 const { load: loadStore } = window.__TAURI_PLUGIN_STORE__;
 
 // ── Config Supabase (injectée via store au démarrage) ──
-const SUPABASE_URL = '__SUPABASE_URL__';
-const SUPABASE_ANON_KEY = '__SUPABASE_ANON_KEY__';
+const SUPABASE_URL = 'https://frfafhaxyfmlokvanudm.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_xsRv-yqRkRGJVnW0QK-5-Q_VLf3mYuS';
 
 let timerInterval = null;
 let activeEntry = null;
@@ -335,19 +335,73 @@ function startTickFrom(startedAt) {
 }
 
 // ── Stop ──
-document.getElementById('btn-stop').addEventListener('click', async () => {
-  try {
-    await invoke('stop_timer');
-    clearInterval(timerInterval);
-    timerInterval = null;
-    activeEntry = null;
-    showTimerSection(false);
-  } catch (e) {
-    console.error('stop_timer:', e);
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('#btn-stop')) {
+    try {
+      await invoke('stop_timer');
+      clearInterval(timerInterval);
+      timerInterval = null;
+      activeEntry = null;
+      showTimerSection(false);
+    } catch (e) {
+      console.error('stop_timer:', e);
+    }
+  }
+  if (e.target.closest('#btn-pause')) {
+    // TODO : pause (arrêt temporaire sans enregistrement)
+    console.log('pause non implémentée');
   }
 });
 
-// ── Nouveau timer (ouvre la fenêtre principale sur la bonne page) ──
+// ── Sélecteur de branche inline ──
+async function openTimerModal(project) {
+  const list = document.getElementById('project-list');
+  list.innerHTML = '<div class="spinner">Chargement des branches…</div>';
+  try {
+    const branches = await invoke('get_branches', { projectId: project.id });
+    list.innerHTML = '';
+    // Bouton retour
+    const back = document.createElement('div');
+    back.className = 'project-item';
+    back.innerHTML = `<span style="font-size:11px;color:var(--accent);font-weight:600;">← ${project.name}</span>`;
+    back.addEventListener('click', renderProjects);
+    list.appendChild(back);
+
+    if (branches.length === 0) {
+      list.innerHTML += '<div class="spinner">Aucune branche</div>';
+      return;
+    }
+    branches.forEach(branch => {
+      const el = document.createElement('div');
+      el.className = 'project-item';
+      el.innerHTML = `
+        <div class="project-dot" style="background:var(--accent)"></div>
+        <span class="project-item-name">${branch.name}</span>
+        <span class="project-budget" style="color:var(--accent);font-size:10px;">▶ Start</span>
+      `;
+      el.addEventListener('click', () => startTimerForBranch(branch));
+      list.appendChild(el);
+    });
+  } catch (e) {
+    list.innerHTML = '<div class="spinner">Erreur branches</div>';
+  }
+}
+
+async function startTimerForBranch(branch) {
+  try {
+    const entry = await invoke('start_timer', { branchId: branch.id });
+    activeEntry = entry;
+    document.getElementById('active-project').textContent = branch.name;
+    document.getElementById('active-branch').textContent = branch.name;
+    startTickFrom(entry.started_at);
+    showTimerSection(true);
+    renderProjects();
+  } catch (e) {
+    alert('Impossible de démarrer : ' + e);
+  }
+}
+
+// ── Nouveau timer ──
 document.getElementById('btn-new-timer').addEventListener('click', async () => {
   await invoke('open_main_window');
 });
@@ -356,8 +410,14 @@ document.getElementById('btn-new-timer').addEventListener('click', async () => {
 document.getElementById('btn-open-app').addEventListener('click', () => invoke('open_main_window'));
 document.getElementById('link-open').addEventListener('click', (e) => { e.preventDefault(); invoke('open_main_window'); });
 
-// ── Fermer au blur (macOS) ──
-window.addEventListener('blur', () => invoke('toggle_popup'));
+// ── Fermer au blur (avec délai pour éviter fermeture immédiate) ──
+let blurTimeout = null;
+window.addEventListener('blur', () => {
+  blurTimeout = setTimeout(() => invoke('toggle_popup'), 150);
+});
+window.addEventListener('focus', () => {
+  clearTimeout(blurTimeout);
+});
 
 // ── Démarrage ──
 init();

@@ -4,10 +4,10 @@ use supabase::{AuthResponse, Branch, Project, SupabaseConfig, TimeEntry};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, Runtime, State,
+    AppHandle, Manager, State,
 };
 use std::sync::Mutex;
-use tauri_plugin_http::reqwest;
+use reqwest;
 
 // ── État global ──────────────────────────────────────────────────────────────
 
@@ -249,12 +249,14 @@ fn get_auth_headers(state: &State<'_, AppState>) -> Result<(String, String, Stri
 
 // ── Setup ────────────────────────────────────────────────────────────────────
 
-fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
-    let open_i = MenuItem::with_id(app, "open", "Ouvrir TimeTrack", true, None::<&str>)?;
-    let sep = tauri::menu::PredefinedMenuItem::separator(app)?;
-    let quit_i = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    let handle = app.handle();
 
-    let menu = Menu::with_items(app, &[&open_i, &sep, &quit_i])?;
+    let open_i = MenuItem::with_id(handle, "open", "Ouvrir TimeTrack", true, None::<&str>)?;
+    let sep = tauri::menu::PredefinedMenuItem::separator(handle)?;
+    let quit_i = MenuItem::with_id(handle, "quit", "Quitter", true, None::<&str>)?;
+
+    let menu = Menu::with_items(handle, &[&open_i, &sep, &quit_i])?;
 
     let _tray = TrayIconBuilder::new()
         .menu(&menu)
@@ -287,7 +289,7 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
             "quit" => app.exit(0),
             _ => {}
         })
-        .build(app)?;
+        .build(handle)?;
 
     Ok(())
 }
@@ -302,12 +304,9 @@ pub fn run() {
         .setup(|app| {
             setup_tray(app)?;
 
-            #[cfg(target_os = "macos")]
-            {
-                if let Some(popup) = app.get_webview_window("popup") {
-                    let _ = popup.hide();
-                }
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            if let Some(popup) = app.get_webview_window("popup") {
+                let _ = popup.show();
+                let _ = popup.set_focus();
             }
 
             Ok(())
