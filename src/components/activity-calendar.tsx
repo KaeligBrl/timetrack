@@ -484,15 +484,22 @@ export function ActivityCalendar({
                   const top = ((clippedStart - startMinuteOfDay) / 60) * HOUR_HEIGHT
                   const height = Math.max(22, ((clippedEnd - clippedStart) / 60) * HOUR_HEIGHT)
                   const isMerged = block.count > 1
+                  const originalEntry = entries.find((e) => e.id === block.id) ?? null
                   return (
                     <div
                       key={block.id}
-                      className={`group absolute z-10 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] shadow-sm ${own ? 'border-primary/40 bg-primary/15 text-foreground' : 'border-slate-300 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
+                      data-editing={selectedEntryId === block.id ? block.id : undefined}
+                      className={`group absolute z-10 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] shadow-sm ${own ? 'cursor-pointer border-primary/40 bg-primary/15 text-foreground hover:brightness-95' : 'border-slate-300 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
                       style={{ top, height, left: '3px', right: '3px' }}
                       title={isMerged ? `${block.count} sessions · ${block.branch_name}` : block.branch_name}
+                      onClick={own && originalEntry ? () => openEditor(originalEntry) : undefined}
+                      onPointerDown={own && !isMerged && originalEntry
+                        ? (event) => beginEdit(event, originalEntry, day, 'move')
+                        : undefined}
                     >
                       <div className="flex items-center gap-1 truncate font-semibold">
                         {isMerged && <span className="rounded bg-primary/20 px-0.5 text-[9px]">{block.count}×</span>}
+                        {!isMerged && own && <GripVertical className="h-2.5 w-2.5 shrink-0 opacity-40 group-hover:opacity-80" />}
                         {block.branch_name}
                       </div>
                       <div className="truncate opacity-80">{block.project_name}</div>
@@ -501,6 +508,14 @@ export function ActivityCalendar({
                         {formatTime(start)} – {block.ended_at ? formatTime(end) : 'En cours'}
                       </div>
                       <div className="truncate font-medium opacity-80">{formatSeconds(block.total_duration)}</div>
+                      {own && !isMerged && (
+                        <div
+                          className="absolute inset-x-0 bottom-0 flex h-3 cursor-ns-resize items-center justify-center opacity-0 group-hover:opacity-100"
+                          onPointerDown={originalEntry ? (event) => { event.stopPropagation(); beginEdit(event, originalEntry, day, 'resize') } : undefined}
+                        >
+                          <Pencil className="h-2 w-2" />
+                        </div>
+                      )}
                     </div>
                   )
                 })}
