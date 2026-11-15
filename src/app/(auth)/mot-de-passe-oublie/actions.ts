@@ -15,7 +15,7 @@ export async function requestPasswordReset(emailInput: string): Promise<{ error?
 
   const supabase = await createServerClient()
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: new URL('/reinitialiser-mot-de-passe', siteUrl).toString(),
+    redirectTo: new URL('/auth/callback?next=%2Freinitialiser-mot-de-passe', siteUrl).toString(),
   })
 
   if (error) return { error: error.message }
