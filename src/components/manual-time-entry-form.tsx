@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { createManualTimeEntryAction, getUserBranchesAction } from '@/app/(app)/timer/actions'
@@ -53,7 +53,7 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
     setError(null)
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
 
