@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { getBranches } from '@/lib/queries'
-import type { Branch } from '@/types/database'
+import type { BranchWithAssignments } from '@/types/database'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { createBranchAction } from './actions'
+import { createBranchFormAction } from './actions'
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>
@@ -33,7 +33,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   if (projectError || !project) notFound()
 
   // Load branches with their assignments and assigned member names
-  let branches: Branch[] = []
+  let branches: BranchWithAssignments[] = []
   try {
     branches = await getBranches(supabase, id)
   } catch {
@@ -57,7 +57,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         <h2 className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">
           Nouvelle branche
         </h2>
-        <form action={createBranchAction} className="flex flex-col gap-3 max-w-md">
+        <form action={createBranchFormAction} className="flex flex-col gap-3 max-w-md">
           <input type="hidden" name="project_id" value={id} />
           <Input
             name="name"
@@ -97,13 +97,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   )
 }
 
-function BranchCard({ branch }: { branch: Branch }) {
-  // The branch row may carry an extra `branch_assignments` field from the join;
-  // we access it safely via a cast so the strict-typed Branch interface is not widened.
-  const withAssignments = branch as Branch & {
-    branch_assignments?: Array<{ user_id: string; profiles?: { full_name: string | null } | null }>
-  }
-  const assignments = withAssignments.branch_assignments ?? []
+function BranchCard({ branch }: { branch: BranchWithAssignments }) {
+  const assignments = branch.branch_assignments
 
   return (
     <Card>

@@ -142,6 +142,9 @@ describe('getUserBranchesForProject', () => {
     const result = await getUserBranchesForProject(supabase as any, 'proj-1', 'user-1') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('branch_assignments')
+    expect(selectChain.select).toHaveBeenCalledWith('branches!inner(*)')
+    expect(selectChain.eq).toHaveBeenCalledWith('user_id', 'user-1')
+    expect(selectChain.eq).toHaveBeenCalledWith('branches.project_id', 'proj-1')
     expect(result).toEqual(mockBranches)
   })
 })

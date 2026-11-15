@@ -39,6 +39,11 @@ export type BranchAssignment = {
   assigned_at: string;
 };
 
+/** Branch row extended with its assignments and the assigned profiles, as returned by getBranches. */
+export type BranchWithAssignments = Branch & {
+  branch_assignments: Array<{ user_id: string; profiles: { full_name: string | null } | null }>
+};
+
 export type TimeEntry = {
   id: string;
   branch_id: string;

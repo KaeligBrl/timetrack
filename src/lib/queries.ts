@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
-import type { Project, Branch } from '@/types/database'
+import type { Project, Branch, BranchWithAssignments } from '@/types/database'
 
 type SupabaseDb = SupabaseClient<Database>
 
@@ -94,14 +94,14 @@ export async function addProjectMember(
  * Returns all branches for a given project, with their assignments and
  * the assigned profiles (name) joined in.
  */
-export async function getBranches(supabase: SupabaseDb, project_id: string): Promise<Branch[]> {
+export async function getBranches(supabase: SupabaseDb, project_id: string): Promise<BranchWithAssignments[]> {
   const { data, error } = await supabase
     .from('branches')
     .select('*, branch_assignments(user_id, profiles(full_name))')
     .eq('project_id', project_id)
 
   if (error) throw new Error(error.message)
-  return (data ?? []) as Branch[]
+  return (data ?? []) as BranchWithAssignments[]
 }
 
 /**
@@ -117,7 +117,7 @@ export async function getUserBranchesForProject(
   const { data, error } = await supabase
     .from('branch_assignments')
     .select('branches!inner(*)')
-    .eq('branch_assignments.user_id', user_id)
+    .eq('user_id', user_id)
     .eq('branches.project_id', project_id)
 
   if (error) throw new Error(error.message)
