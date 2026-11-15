@@ -1,11 +1,12 @@
 'use client'
 
-import { useMemo, useState, useTransition, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useState, useTransition, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Clock3, GripVertical, Pencil, Trash2 } from 'lucide-react'
 import { deleteCalendarEntryAction, updateCalendarEntryAction } from '@/app/(app)/calendar/actions'
 import type { CalendarEntry } from '@/lib/calendar'
 import { Button } from '@/components/ui/button'
+import { formatSeconds } from '@/lib/utils'
 
 interface ActivityCalendarProps {
   entries: CalendarEntry[]
@@ -15,13 +16,14 @@ interface ActivityCalendarProps {
 }
 
 const HOUR_HEIGHT = 52
-const DAY_HEIGHT = HOUR_HEIGHT * 24
+const DEFAULT_START_HOUR = 8.5
+const DEFAULT_END_HOUR = 17
 const SNAP_MINUTES = 15
 
-function mondayOf(date: Date) {
+function startOfWeek(date: Date, startDay: number) {
   const result = new Date(date)
   result.setHours(0, 0, 0, 0)
-  result.setDate(result.getDate() - ((result.getDay() + 6) % 7))
+  result.setDate(result.getDate() - ((result.getDay() - startDay + 7) % 7))
   return result
 }
 
@@ -29,6 +31,17 @@ function addDays(date: Date, days: number) {
   const result = new Date(date)
   result.setDate(result.getDate() + days)
   return result
+}
+
+function addMonths(date: Date, months: number) {
+  return new Date(date.getFullYear(), date.getMonth() + months, 1)
+}
+
+function monthStart(date: Date, view: 'month' | 'quarter' | 'half-year' | 'year') {
+  if (view === 'quarter') return new Date(date.getFullYear(), Math.floor(date.getMonth() / 3) * 3, 1)
+  if (view === 'half-year') return new Date(date.getFullYear(), Math.floor(date.getMonth() / 6) * 6, 1)
+  if (view === 'year') return new Date(date.getFullYear(), 0, 1)
+  return new Date(date.getFullYear(), date.getMonth(), 1)
 }
 
 function dayKey(date: Date) {
@@ -54,19 +67,18 @@ function localDateValue(date: Date) {
   return year + '-' + month + '-' + day
 }
 
-function formatDuration(seconds: number) {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  return hours > 0 ? hours + ' h ' + String(minutes).padStart(2, '0') : minutes + ' min'
-}
-
 export function ActivityCalendar({
   entries,
   currentUserId,
   allowTeamToggle = false,
   initialShowTeam = false,
 }: ActivityCalendarProps) {
-  const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()))
+  const [weekStart, setWeekStart] = useState(() => new Date())
+  const [calendarView, setCalendarView] = useState<'day' | 'week' | 'month' | 'quarter' | 'half-year' | 'year'>('week')
+  const [weekStartDay, setWeekStartDay] = useState(1)
+  const [weekEndDay, setWeekEndDay] = useState(5)
+  const [dayStartHour, setDayStartHour] = useState(DEFAULT_START_HOUR)
+  const [dayEndHour, setDayEndHour] = useState(DEFAULT_END_HOUR)
   const [showTeam, setShowTeam] = useState(initialShowTeam)
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
   const [editDate, setEditDate] = useState('')
@@ -76,11 +88,59 @@ export function ActivityCalendar({
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
-  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)), [weekStart])
+  useEffect(() => {
+    const dayIndexes: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
+    const savedStart = localStorage.getItem('timetrack-week-start')
+    const savedEnd = localStorage.getItem('timetrack-week-end')
+    const savedDayStart = localStorage.getItem('timetrack-day-start')
+    const savedDayEnd = localStorage.getItem('timetrack-day-end')
+    const startDay = savedStart && dayIndexes[savedStart] !== undefined ? dayIndexes[savedStart] : 1
+    const endDay = savedEnd && dayIndexes[savedEnd] !== undefined ? dayIndexes[savedEnd] : 5
+    const parseHour = (value: string | null, fallback: number) => {
+      if (!value || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return fallback
+      const [hour, minute] = value.split(':').map(Number)
+      return hour + minute / 60
+    }
+    setWeekStartDay(startDay)
+    setWeekEndDay(endDay)
+    setDayStartHour(parseHour(savedDayStart, DEFAULT_START_HOUR))
+    setDayEndHour(parseHour(savedDayEnd, DEFAULT_END_HOUR))
+    setWeekStart(new Date())
+  }, [])
+
   const visibleEntries = useMemo(
     () => entries.filter((entry) => showTeam || entry.user_id === currentUserId),
     [entries, showTeam, currentUserId],
   )
+
+  const daysCount = ((weekEndDay - weekStartDay + 7) % 7) + 1
+  const days = useMemo(() => {
+    const firstDay = calendarView === 'day'
+      ? new Date(weekStart)
+      : startOfWeek(weekStart, weekStartDay)
+    if (calendarView === 'day') return [firstDay]
+
+    const configuredDays = Array.from({ length: daysCount }, (_, index) => addDays(firstDay, index))
+    const weekendDays = Array.from({ length: 7 }, (_, index) => addDays(firstDay, index))
+      .filter((day) => day.getDay() === 0 || day.getDay() === 6)
+      .filter((day) => {
+        const dayStart = new Date(day)
+        dayStart.setHours(0, 0, 0, 0)
+        const dayEnd = addDays(dayStart, 1)
+        return visibleEntries.some((entry) => {
+          const entryStart = new Date(entry.started_at)
+          const entryEnd = entry.ended_at ? new Date(entry.ended_at) : new Date()
+          return entryStart < dayEnd && entryEnd > dayStart
+        })
+      })
+
+    return [...configuredDays, ...weekendDays]
+      .filter((day, index, allDays) => allDays.findIndex((candidate) => dayKey(candidate) === dayKey(day)) === index)
+      .sort((a, b) => a.getTime() - b.getTime())
+  }, [weekStart, weekStartDay, daysCount, visibleEntries, calendarView])
+  const startMinuteOfDay = Math.round(dayStartHour * 60)
+  const endMinuteOfDay = Math.round(dayEndHour * 60)
+  const visibleDayHeight = ((endMinuteOfDay - startMinuteOfDay) / 60) * HOUR_HEIGHT
   const grouped = useMemo(() => {
     const result = new Map<string, CalendarEntry[]>()
     for (const day of days) result.set(dayKey(day), [])
@@ -178,7 +238,7 @@ export function ActivityCalendar({
         : Math.max(startMinute + SNAP_MINUTES, Math.min(1440, endMinute + delta))
       const block = document.querySelector('[data-editing="' + entry.id + '"]') as HTMLElement | null
       if (block) {
-        block.style.top = (nextStart / 60 * HOUR_HEIGHT) + 'px'
+        block.style.top = ((nextStart - startMinuteOfDay) / 60 * HOUR_HEIGHT) + 'px'
         block.style.height = ((nextEnd - nextStart) / 60 * HOUR_HEIGHT) + 'px'
       }
     }
@@ -204,18 +264,32 @@ export function ActivityCalendar({
           <h2 className="text-lg font-semibold">Calendrier</h2>
           <p className="text-xs text-muted-foreground">Déplacez une activité pour changer ses horaires, tirez son bord inférieur pour ajuster sa durée.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {allowTeamToggle && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showTeam} onChange={(event) => setShowTeam(event.target.checked)} />
               Afficher les autres membres du projet
             </label>
           )}
-          <Button variant="outline" size="icon" aria-label="Semaine précédente" onClick={() => setWeekStart((date) => addDays(date, -7))}>
+          <div className="flex flex-wrap rounded-md border p-1">
+            {([
+              ['day', 'Jour'],
+              ['week', 'Semaine'],
+              ['month', 'Mois'],
+              ['quarter', '3 mois'],
+              ['half-year', '6 mois'],
+              ['year', 'Année'],
+            ] as const).map(([value, label]) => (
+              <Button key={value} type="button" size="sm" variant={calendarView === value ? 'secondary' : 'ghost'} onClick={() => setCalendarView(value)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Button variant="outline" size="icon" aria-label="Période précédente" onClick={() => setWeekStart((date) => calendarView === 'day' ? addDays(date, -1) : calendarView === 'week' ? addDays(date, -7) : addMonths(date, calendarView === 'month' ? -1 : calendarView === 'quarter' ? -3 : calendarView === 'half-year' ? -6 : -12))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setWeekStart(mondayOf(new Date()))}>{"Aujourd'hui"}</Button>
-          <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart((date) => addDays(date, 7))}>
+          <Button variant="outline" size="sm" onClick={() => setWeekStart(new Date())}>{"Aujourd'hui"}</Button>
+          <Button variant="outline" size="icon" aria-label="Période suivante" onClick={() => setWeekStart((date) => calendarView === 'day' ? addDays(date, 1) : calendarView === 'week' ? addDays(date, 7) : addMonths(date, calendarView === 'month' ? 1 : calendarView === 'quarter' ? 3 : calendarView === 'half-year' ? 6 : 12))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -249,9 +323,53 @@ export function ActivityCalendar({
 
       {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
+      {(calendarView === 'month' || calendarView === 'quarter' || calendarView === 'half-year' || calendarView === 'year') && (() => {
+        const monthCount = calendarView === 'month' ? 1 : calendarView === 'quarter' ? 3 : calendarView === 'half-year' ? 6 : 12
+        const firstMonth = monthStart(weekStart, calendarView)
+        const monthDates = Array.from({ length: monthCount }, (_, index) => addMonths(firstMonth, index))
+        return (
+          <div className={`grid gap-4 ${monthCount === 1 ? 'grid-cols-1' : monthCount <= 3 ? 'md:grid-cols-3' : monthCount <= 6 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}`}>
+            {monthDates.map((month) => {
+              const offset = (month.getDay() + 6) % 7
+              const totalDays = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+              const cells = Array.from({ length: offset + totalDays }, (_, index) => index < offset ? null : index - offset + 1)
+              return (
+                <div key={month.toISOString()} className="min-w-0 rounded-lg border bg-card p-3">
+                  <h3 className="mb-3 text-sm font-semibold capitalize">{month.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</h3>
+                  <div className="grid grid-cols-7 gap-1 text-center">
+                    {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((label, index) => <span key={label + index} className="pb-1 text-[10px] font-medium text-muted-foreground">{label}</span>)}
+                    {cells.map((dayNumber, index) => {
+                      if (dayNumber === null) return <span key={'empty-' + index} />
+                      const date = new Date(month.getFullYear(), month.getMonth(), dayNumber)
+                      const dayEntries = visibleEntries.filter((entry) => dayKey(new Date(entry.started_at)) === dayKey(date))
+                      const seconds = dayEntries.reduce((sum, entry) => {
+                        const started = new Date(entry.started_at).getTime()
+                        const ended = entry.ended_at ? new Date(entry.ended_at).getTime() : Date.now()
+                        return sum + Math.max(0, Math.floor((ended - started) / 1000))
+                      }, 0)
+                      const isToday = dayKey(date) === dayKey(new Date())
+                      return (
+                        <button key={dayNumber} type="button" onClick={() => { setWeekStart(date); setCalendarView('day') }} className={`flex min-h-10 flex-col items-center justify-center rounded-md text-xs transition-colors hover:bg-accent ${isToday ? 'bg-primary/10 font-bold text-primary' : ''} ${dayEntries.length ? 'bg-muted/60' : ''}`} title={dayEntries.length ? dayEntries.length + ' activité(s) · ' + formatSeconds(seconds) : 'Aucune activité'}>
+                          <span>{dayNumber}</span>
+                          {dayEntries.length > 0 && <span className="mt-0.5 text-[9px] font-medium text-muted-foreground">{formatSeconds(seconds)}</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })()}
+
+      {(calendarView === 'day' || calendarView === 'week') && (
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <div className="min-w-[900px]">
-          <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b bg-muted/30">
+        <div style={{ minWidth: 58 + days.length * 120 }}>
+          <div
+            className="grid border-b bg-muted/30"
+            style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0, 1fr))` }}
+          >
             <div />
             {days.map((day) => (
               <div key={dayKey(day)} className="border-l px-2 py-3 text-center">
@@ -261,19 +379,22 @@ export function ActivityCalendar({
             ))}
           </div>
 
-          <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))]">
-            <div className="relative" style={{ height: DAY_HEIGHT }}>
-              {Array.from({ length: 24 }, (_, hour) => (
-                <div key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: hour * HOUR_HEIGHT }}>
-                  {String(hour).padStart(2, '0')}:00
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0, 1fr))` }}
+          >
+            <div className="relative" style={{ height: visibleDayHeight }}>
+              {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
+                <div key={index} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }}>
+                  {String(Math.floor(dayStartHour) + index).padStart(2, '0')}:00
                 </div>
               ))}
             </div>
 
             {days.map((day) => (
-              <div key={dayKey(day)} className="relative border-l" style={{ height: DAY_HEIGHT }}>
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <div key={hour} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top: hour * HOUR_HEIGHT }} />
+              <div key={dayKey(day)} className="relative border-l" style={{ height: visibleDayHeight }}>
+                {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
+                  <div key={index} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }} />
                 ))}
                 {(grouped.get(dayKey(day)) ?? []).map((entry) => {
                   const start = new Date(entry.started_at)
@@ -281,8 +402,11 @@ export function ActivityCalendar({
                   const startMinute = minutesOf(start)
                   const endMinute = Math.max(startMinute + 15, Math.min(1440, minutesOf(end)))
                   const own = entry.user_id === currentUserId
-                  const top = startMinute / 60 * HOUR_HEIGHT
-                  const height = Math.max(22, (endMinute - startMinute) / 60 * HOUR_HEIGHT)
+                  const clippedStart = Math.max(startMinute, startMinuteOfDay)
+                  const clippedEnd = Math.min(endMinute, endMinuteOfDay)
+                  if (clippedEnd <= clippedStart) return null
+                  const top = ((clippedStart - startMinuteOfDay) / 60) * HOUR_HEIGHT
+                  const height = Math.max(22, ((clippedEnd - clippedStart) / 60) * HOUR_HEIGHT)
                   const duration = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000))
                   return (
                     <div
@@ -302,7 +426,7 @@ export function ActivityCalendar({
                       <div className="truncate font-mono opacity-80">
                         {formatTime(start)} – {entry.ended_at ? formatTime(end) : 'En cours'}
                       </div>
-                      <div className="truncate font-medium opacity-80">{formatDuration(duration)}</div>
+                      <div className="truncate font-medium opacity-80">{formatSeconds(duration)}</div>
                       {own && (
                         <>
                           <button
@@ -330,9 +454,10 @@ export function ActivityCalendar({
           </div>
         </div>
       </div>
+      )}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Clock3 className="h-3.5 w-3.5" />
-        Les blocs gris sont les activités des autres membres. Seules tes propres activités sont modifiables.
+        Affichage : {String(Math.floor(dayStartHour)).padStart(2, '0')}:{String(Math.round((dayStartHour % 1) * 60)).padStart(2, '0')} – {String(Math.floor(dayEndHour)).padStart(2, '0')}:{String(Math.round((dayEndHour % 1) * 60)).padStart(2, '0')}. Les blocs gris sont les activités des autres membres.
         {pending && <span className="font-medium text-foreground">Enregistrement…</span>}
       </div>
     </section>

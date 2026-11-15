@@ -49,24 +49,85 @@ export default async function DashboardPage() {
   }
 
   try {
-    recentEntries = await getRecentTimeEntries(supabase, 8)
+    recentEntries = await getRecentTimeEntries(supabase, 100)
   } catch (err) {
     console.error('[DashboardPage] Failed to load recent time entries:', err)
   }
 
   const activeEntry = recentEntries.find((entry) => entry.ended_at === null) ?? null
-  const completedEntries = recentEntries.filter((entry) => entry.ended_at !== null)
+  const completedEntries = Array.from(
+    recentEntries
+      .filter((entry) => entry.ended_at !== null)
+      .reduce((groups, entry) => {
+        // Regrouper les sessions d'une même tâche sur une même journée
+        // (date française), tout en conservant chaque entrée en base.
+        const day = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Paris',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date(entry.started_at))
+        const key = `${entry.branch_id}::${day}`
+        const existing = groups.get(key)
+
+        if (existing) {
+          existing.duration_seconds += entry.duration_seconds ?? 0
+          if (new Date(entry.started_at) > new Date(existing.started_at)) {
+            existing.started_at = entry.started_at
+          }
+        } else {
+          groups.set(key, {
+            ...entry,
+            id: key,
+            duration_seconds: entry.duration_seconds ?? 0,
+          })
+        }
+
+        return groups
+      }, new Map<string, RecentTimeEntry & { duration_seconds: number }>())
+      .values(),
+  ).sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime())
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Suivi du temps</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Retrouvez vos heures et gérez votre activité.
-          </p>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Mes projets</h2>
+            <p className="text-sm text-muted-foreground">
+              Accédez rapidement à vos projets actifs.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-muted-foreground">
+              {projects.length} {projects.length === 1 ? 'projet' : 'projets'}
+            </span>
+            <CreateProjectDialog availableUsers={availableUsers} />
+          </div>
         </div>
-        <CreateProjectDialog availableUsers={availableUsers} />
+
+        {projects.length === 0 ? (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Aucun projet actif. Créez votre premier projet.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((project) => (
+              <ProjectCard key={project.id} project={project} />
+            ))}
+          </section>
+        )}
+      </section>
+
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Suivi du temps</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Retrouvez vos heures et gérez votre activité.
+        </p>
       </div>
 
       <DashboardTimer
@@ -140,35 +201,7 @@ export default async function DashboardPage() {
         </Card>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Mes projets</h2>
-            <p className="text-sm text-muted-foreground">
-              Accédez rapidement à vos projets actifs.
-            </p>
-          </div>
-          <span className="text-xs text-muted-foreground">
-            {projects.length} {projects.length === 1 ? 'projet' : 'projets'}
-          </span>
-        </div>
 
-        {projects.length === 0 ? (
-          <Card>
-            <CardContent className="py-8 text-center">
-              <p className="text-sm text-muted-foreground">
-                Aucun projet actif. Créez votre premier projet.
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </section>
-        )}
-      </section>
     </div>
   )
 }

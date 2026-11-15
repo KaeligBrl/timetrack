@@ -2,18 +2,10 @@
 
 import React, { useState } from 'react'
 import type { HistorySession } from '@/lib/queries'
+import { formatSeconds } from '@/lib/utils'
 
 interface HistoryTableProps {
   sessions: HistorySession[]
-}
-
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-  if (h > 0) return `${h}h ${m.toString().padStart(2, '0')}min`
-  if (m > 0) return `${m}min ${s.toString().padStart(2, '0')}s`
-  return `${s}s`
 }
 
 function formatDate(isoString: string): string {
@@ -59,7 +51,7 @@ export function HistoryTable({ sessions }: HistoryTableProps) {
                   {session.user.full_name || session.user.email || 'Nom non renseigné'}
                 </td>
                 <td className="px-4 py-2 text-muted-foreground">{formatDate(session.started_at)}</td>
-                <td className="px-4 py-2">{formatDuration(session.total_seconds)}</td>
+                <td className="px-4 py-2">{formatSeconds(session.total_seconds)}</td>
                 <td className="px-4 py-2">
                   {session.entries.length > 1 ? (
                     <button onClick={() => toggle(idx)} className="text-xs text-primary underline-offset-2 hover:underline">
@@ -76,7 +68,7 @@ export function HistoryTable({ sessions }: HistoryTableProps) {
                     {formatDate(entry.started_at)} → {entry.ended_at ? formatDate(entry.ended_at) : '…'}
                   </td>
                   <td className="px-4 py-1.5" colSpan={3}>
-                    {entry.duration_seconds !== null ? formatDuration(entry.duration_seconds) : '—'}
+                    {entry.duration_seconds !== null ? formatSeconds(entry.duration_seconds) : '—'}
                   </td>
                 </tr>
               ))}

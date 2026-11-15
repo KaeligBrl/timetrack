@@ -298,19 +298,15 @@ export async function assignUserToBranch(
 }
 
 /**
- * Returns the last 100 completed time entries for a project, grouped into
- * sessions (default window: 30 minutes). Each session groups consecutive
- * entries from the same branch+user where the gap ≤ windowMinutes * 60 s.
- *
- * Raw query: time_entries JOIN branches (project_id filter) + profiles,
- * WHERE ended_at IS NOT NULL, ORDER BY started_at DESC LIMIT 100.
+ * Returns the last 100 completed time entries for a project, grouped by
+ * branch, user and calendar day (Europe/Paris). All entries for the same
+ * task and member on a given day are combined into one history row.
+ * Individual entries remain available in the expandable detail.
  */
 export async function getHistory(
   supabase: SupabaseDb,
   project_id: string,
-  windowMinutes = 30,
 ): Promise<HistorySession[]> {
-  // 1. Fetch completed entries for the project (via branches)
   const { data, error } = await supabase
     .from('time_entries')
     .select('*, branches!inner(id, name, project_id), profiles(id, full_name, email)')
@@ -321,45 +317,54 @@ export async function getHistory(
 
   if (error) throw new Error(error.message)
 
-  // 2. Cast rows — Supabase TS cannot resolve join aliases statically
   type RawRow = TimeEntry & {
     branches: { id: string; name: string; project_id: string }
     profiles: { id: string; full_name: string | null; email: string | null } | null
   }
   const rows = (data ?? []) as unknown as RawRow[]
+  const groups = new Map<string, HistorySession>()
 
-  // 3. Group rows by branch_id + user_id
-  const groupMap = new Map<string, { branch: { id: string; name: string }; user: { id: string; full_name: string | null; email: string | null }; entries: TimeEntry[] }>()
   for (const row of rows) {
-    const key = `${row.branch_id}::${row.user_id}`
-    if (!groupMap.has(key)) {
-      groupMap.set(key, {
-        branch: { id: row.branches.id, name: row.branches.name },
-        user: { id: row.user_id, full_name: row.profiles?.full_name ?? null, email: row.profiles?.email ?? null },
-        entries: [],
-      })
-    }
-    // Strip join aliases so entries conform to TimeEntry
+    const day = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Paris',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(row.started_at))
+    const key = `${row.branch_id}::${row.user_id}::${day}`
+
+    // Strip join aliases so the entry conforms to TimeEntry.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { branches: _b, profiles: _p, ...entry } = row as RawRow & Record<string, unknown>
-    groupMap.get(key)!.entries.push(entry as TimeEntry)
-  }
+    const timeEntry = entry as TimeEntry
+    const existing = groups.get(key)
 
-  // 4. For each group, call groupIntoSessions and attach branch+user metadata
-  const sessions: HistorySession[] = []
-  for (const { branch, user, entries } of groupMap.values()) {
-    // entries came back DESC; groupIntoSessions will re-sort ASC internally
-    const completedEntries = entries.filter(
-      (e): e is TimeEntry & { ended_at: string } => e.ended_at !== null,
-    )
-    const grouped = groupIntoSessions(completedEntries, windowMinutes)
-    for (const g of grouped) {
-      sessions.push({ branch, user, ...g })
+    if (existing) {
+      existing.total_seconds += row.duration_seconds ?? 0
+      existing.entries.push(timeEntry)
+      if (new Date(row.started_at) < new Date(existing.started_at)) {
+        existing.started_at = row.started_at
+      }
+      if (new Date(row.ended_at!) > new Date(existing.ended_at)) {
+        existing.ended_at = row.ended_at!
+      }
+    } else {
+      groups.set(key, {
+        branch: { id: row.branches.id, name: row.branches.name },
+        user: {
+          id: row.user_id,
+          full_name: row.profiles?.full_name ?? null,
+          email: row.profiles?.email ?? null,
+        },
+        started_at: row.started_at,
+        ended_at: row.ended_at!,
+        total_seconds: row.duration_seconds ?? 0,
+        entries: [timeEntry],
+      })
     }
   }
 
-  // 5. Return sessions sorted most-recent first
-  return sessions.sort(
+  return Array.from(groups.values()).sort(
     (a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime(),
   )
 }

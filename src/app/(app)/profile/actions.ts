@@ -1,28 +1,35 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 
 export async function updateProfileAction(formData: FormData): Promise<void> {
   const firstName = (formData.get('first_name') as string | null)?.trim() ?? ''
   const lastName = (formData.get('last_name') as string | null)?.trim() ?? ''
-
-  if (!firstName || !lastName) {
-    throw new Error('Le prénom et le nom sont obligatoires.')
-  }
+  if (!firstName || !lastName) throw new Error('Le prénom et le nom sont obligatoires.')
 
   const supabase = await createServerClient()
   const { error } = await supabase.auth.updateUser({
-    data: {
-      first_name: firstName,
-      last_name: lastName,
-      full_name: firstName + ' ' + lastName,
-    },
+    data: { first_name: firstName, last_name: lastName, full_name: firstName + ' ' + lastName },
   })
-
   if (error) throw new Error(error.message)
-
   revalidatePath('/profile')
   revalidatePath('/dashboard')
   revalidatePath('/projects/[id]', 'page')
+}
+
+export async function changePasswordAction(formData: FormData) {
+  const password = String(formData.get('new_password') ?? '')
+  const confirmation = String(formData.get('confirm_password') ?? '')
+  if (password.length < 8) redirect('/profile?password=too-short')
+  if (password !== confirmation) redirect('/profile?password=mismatch')
+
+  const supabase = await createServerClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) redirect('/login')
+
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) redirect('/profile?password=error')
+  redirect('/profile?password=updated')
 }
