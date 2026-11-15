@@ -54,8 +54,8 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
 }
 
 /**
- * Creates a new project and adds the current user as its first member.
- * Returns the newly created project row.
+ * Creates a new project and adds the current user plus an optional initial
+ * member in one database transaction. Returns the newly created project row.
  */
 export async function createProject(
   supabase: SupabaseDb,
