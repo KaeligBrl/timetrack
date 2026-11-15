@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { getProjectWithStats, getHistory } from '@/lib/queries'
+import { getProjectMembers } from '@/lib/project-members'
 import { computeProjectStats } from '@/lib/budget'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -14,29 +15,19 @@ interface ProjectDetailPageProps {
   params: Promise<{ id: string }>
 }
 
-/**
- * Project detail page — server component.
- * Loads the project with full budget stats via `getProjectWithStats`.
- * Renders:
- *   - Project name heading
- *   - Budget overview card (aggregate stats)
- *   - Branch cards (each with live timer when active)
- *   - "Nouvelle branche" form
- *   - History placeholder (implemented in Task 7)
- */
 export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {
   const { id } = await params
   const supabase = await createServerClient()
 
-  const [projectWithStats, historySessions] = await Promise.all([
+  const [projectWithStats, historySessions, projectMembers] = await Promise.all([
     getProjectWithStats(supabase, id),
     getHistory(supabase, id),
+    getProjectMembers(supabase, id),
   ])
 
   if (!projectWithStats) notFound()
 
   const { branches, ...project } = projectWithStats
-
   const projectStats = computeProjectStats(
     branches.map((b) => ({
       allocated_hours: b.allocated_hours,
@@ -46,7 +37,6 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   return (
     <div className="space-y-8">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold">{project.name}</h1>
         <p className="text-sm text-muted-foreground">
@@ -54,14 +44,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         </p>
       </div>
 
-      {/* Budget overview */}
       <BudgetOverviewCard
         total_allocated_seconds={projectStats.total_allocated_seconds}
         logged_seconds={projectStats.logged_seconds}
         consumed_pct={projectStats.consumed_pct}
       />
 
-      {/* Branch cards */}
       {branches.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Aucune branche. Créez-en une ci-dessous.
@@ -79,7 +67,6 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         </section>
       )}
 
-      {/* Assign user to branch */}
       {branches.length > 0 && (
         <section>
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
@@ -90,26 +77,33 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               <CardTitle className="text-sm">Assigner</CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={assignUserFormAction} className="flex flex-col gap-3">
-                <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                  <option value="">Sélectionner une branche…</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </select>
-                <Input
-                  name="user_id"
-                  placeholder="UUID de l'utilisateur"
-                  required
-                />
-                <Button type="submit">Assigner</Button>
-              </form>
+              {projectMembers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Aucun membre dans ce projet.</p>
+              ) : (
+                <form action={assignUserFormAction} className="flex flex-col gap-3">
+                  <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                    <option value="">Sélectionner une branche…</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+                  <select name="user_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                    <option value="">Sélectionner un utilisateur…</option>
+                    {projectMembers.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.full_name || member.email || 'Utilisateur sans nom'}
+                        {member.full_name && member.email ? ` · ${member.email}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <Button type="submit">Assigner</Button>
+                </form>
+              )}
             </CardContent>
           </Card>
         </section>
       )}
 
-      {/* New branch form */}
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Nouvelle branche
@@ -121,26 +115,14 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           <CardContent>
             <form action={createBranchFormAction} className="flex flex-col gap-3">
               <input type="hidden" name="project_id" value={id} />
-              <Input
-                name="name"
-                placeholder="Nom de la branche"
-                required
-              />
-              <Input
-                name="allocated_hours"
-                type="number"
-                min="0"
-                step="0.5"
-                placeholder="Heures allouées"
-                required
-              />
+              <Input name="name" placeholder="Nom de la branche" required />
+              <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Heures allouées" required />
               <Button type="submit">Créer la branche</Button>
             </form>
           </CardContent>
         </Card>
       </section>
 
-      {/* History */}
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Historique
