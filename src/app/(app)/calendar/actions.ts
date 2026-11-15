@@ -31,3 +31,26 @@ export async function updateCalendarEntryAction(
   revalidatePath('/projects/[id]', 'page')
   return { success: true }
 }
+
+export async function deleteCalendarEntryAction(entryId: string): Promise<{ success: true } | { error: string }> {
+  if (!entryId) return { error: 'Activité introuvable.' }
+
+  const supabase = await createServerClient()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return { error: 'Vous devez être connecté.' }
+
+  const { data, error } = await supabase
+    .from('time_entries')
+    .delete()
+    .eq('id', entryId)
+    .eq('user_id', user.id)
+    .select('id')
+    .maybeSingle()
+
+  if (error) return { error: error.message }
+  if (!data) return { error: 'Activité introuvable ou non supprimable.' }
+
+  revalidatePath('/dashboard')
+  revalidatePath('/projects/[id]', 'page')
+  return { success: true }
+}
