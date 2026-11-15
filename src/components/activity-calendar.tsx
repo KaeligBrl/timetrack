@@ -274,8 +274,11 @@ export function ActivityCalendar({
       {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <div className="min-w-[900px]">
-          <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b bg-muted/30">
+        <div style={{ minWidth: 58 + daysCount * 120 }}>
+          <div
+            className="grid border-b bg-muted/30"
+            style={{ gridTemplateColumns: `58px repeat(${daysCount}, minmax(0, 1fr))` }}
+          >
             <div />
             {days.map((day) => (
               <div key={dayKey(day)} className="border-l px-2 py-3 text-center">
@@ -285,7 +288,10 @@ export function ActivityCalendar({
             ))}
           </div>
 
-          <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))]">
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: `58px repeat(${daysCount}, minmax(0, 1fr))` }}
+          >
             <div className="relative" style={{ height: visibleDayHeight }}>
               {Array.from({ length: Math.ceil(dayEndHour) - Math.floor(dayStartHour) + 1 }, (_, index) => (
                 <div key={index} className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: (Math.floor(dayStartHour) + index - dayStartHour) * HOUR_HEIGHT }}>
