@@ -24,10 +24,15 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   if (!projectWithStats) notFound()
 
+  const { data: { user } } = await supabase.auth.getUser()
+  const canManageMembers = user?.id === projectWithStats.created_by
+
   const [historySessions, projectMembers, availableMembers] = await Promise.all([
     getHistory(supabase, projectWithStats.id),
     getProjectMembers(supabase, projectWithStats.id),
-    getAvailableProjectMembers(supabase, projectWithStats.id),
+    canManageMembers
+      ? getAvailableProjectMembers(supabase, projectWithStats.id)
+      : Promise.resolve([]),
   ])
 
   const { branches, ...project } = projectWithStats
@@ -57,6 +62,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         projectId={project.id}
         projectSlug={project.slug}
         creatorId={project.created_by}
+        canManage={canManageMembers}
         members={projectMembers}
         availableMembers={availableMembers}
       />
