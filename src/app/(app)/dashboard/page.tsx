@@ -2,16 +2,11 @@ import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import { getProjects, type ProjectWithMemberCount } from '@/lib/queries'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { addMemberAction } from './actions'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
 
 /**
  * Dashboard page — server component.
- * Loads the authenticated user's active projects and displays them as cards
- * with name, status and member count.
- * Also provides inline forms for creating a project and adding a member.
+ * Loads the authenticated user's active projects and displays them as cards.
  */
 export default async function DashboardPage() {
   const supabase = await createServerClient()
@@ -20,8 +15,6 @@ export default async function DashboardPage() {
   try {
     projects = await getProjects(supabase)
   } catch (err) {
-    // If the user is not authenticated, middleware will have redirected already.
-    // Log unexpected errors; show empty state so the page still renders.
     console.error('[DashboardPage] Failed to load projects:', err)
   }
 
@@ -35,7 +28,6 @@ export default async function DashboardPage() {
         <CreateProjectDialog />
       </div>
 
-      {/* Project list */}
       {projects.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           Aucun projet actif. Créez votre premier projet.
@@ -47,28 +39,6 @@ export default async function DashboardPage() {
           ))}
         </section>
       )}
-
-      {/* Add member form */}
-      <section>
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">
-          Ajouter un membre
-        </h2>
-        <form action={addMemberAction} className="flex flex-col gap-3 max-w-md">
-          <Input
-            name="project_id"
-            placeholder="UUID du projet"
-            required
-          />
-          <Input
-            name="user_id"
-            placeholder="UUID de l'utilisateur"
-            required
-          />
-          <Button type="submit" variant="secondary">
-            Ajouter un membre
-          </Button>
-        </form>
-      </section>
     </div>
   )
 }
