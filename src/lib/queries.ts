@@ -275,7 +275,7 @@ export async function getHistory(
   // 1. Fetch completed entries for the project (via branches)
   const { data, error } = await supabase
     .from('time_entries')
-    .select('*, branches!inner(id, name, project_id), profiles(id, full_name)')
+    .select('*, branches!inner(id, name, project_id), profiles(id, full_name, email)')
     .eq('branches.project_id', project_id)
     .not('ended_at', 'is', null)
     .order('started_at', { ascending: false })
@@ -286,18 +286,18 @@ export async function getHistory(
   // 2. Cast rows — Supabase TS cannot resolve join aliases statically
   type RawRow = TimeEntry & {
     branches: { id: string; name: string; project_id: string }
-    profiles: { id: string; full_name: string | null } | null
+    profiles: { id: string; full_name: string | null; email: string | null } | null
   }
   const rows = (data ?? []) as unknown as RawRow[]
 
   // 3. Group rows by branch_id + user_id
-  const groupMap = new Map<string, { branch: { id: string; name: string }; user: { id: string; full_name: string | null }; entries: TimeEntry[] }>()
+  const groupMap = new Map<string, { branch: { id: string; name: string }; user: { id: string; full_name: string | null; email: string | null }; entries: TimeEntry[] }>()
   for (const row of rows) {
     const key = `${row.branch_id}::${row.user_id}`
     if (!groupMap.has(key)) {
       groupMap.set(key, {
         branch: { id: row.branches.id, name: row.branches.name },
-        user: { id: row.user_id, full_name: row.profiles?.full_name ?? null },
+        user: { id: row.user_id, full_name: row.profiles?.full_name ?? null, email: row.profiles?.email ?? null },
         entries: [],
       })
     }
