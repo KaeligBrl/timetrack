@@ -41,7 +41,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   const isPublicAuthRoute =
-    pathname === '/login' || pathname === '/signup'
+    pathname === '/login' || pathname === '/inscription' || pathname === '/signup'
 
   const isProtectedRoute =
     pathname === '/' || pathname.startsWith('/dashboard') || pathname.startsWith('/projects') || pathname.startsWith('/timer') || pathname.startsWith('/profile')
