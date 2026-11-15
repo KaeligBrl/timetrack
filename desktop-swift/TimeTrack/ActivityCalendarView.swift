@@ -322,6 +322,8 @@ struct WeekCalendarView: View {
             }
         }
         .frame(minHeight: 200)
+    }
+
     func formatHour(_ h: Double) -> String {
         let hours = Int(h); let mins = Int((h.truncatingRemainder(dividingBy: 1)) * 60)
         return String(format: "%02d:%02d", hours, mins)
