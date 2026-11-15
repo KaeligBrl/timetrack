@@ -91,8 +91,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                     <option value="">Sélectionner un utilisateur…</option>
                     {projectMembers.map((member) => (
                       <option key={member.id} value={member.id}>
-                        {member.full_name || member.email || 'Utilisateur sans nom'}
-                        {member.full_name && member.email ? ` · ${member.email}` : ''}
+                        {[member.first_name, member.last_name].filter(Boolean).join(' ') || member.full_name || member.email || 'Utilisateur sans nom'}
+                        {member.email ? ` · ${member.email}` : ''}
                       </option>
                     ))}
                   </select>
