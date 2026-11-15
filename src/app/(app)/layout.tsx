@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Sidebar } from '@/components/sidebar'
+import { PreferencesSyncer } from '@/components/preferences-syncer'
 import { createServerClient } from '@/lib/supabase/server'
 import { getActiveTimer } from '@/lib/timer'
 
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
+      <PreferencesSyncer />
       <Sidebar initialActiveTimer={initialActiveTimer} />
 
       {/* Main content */}
