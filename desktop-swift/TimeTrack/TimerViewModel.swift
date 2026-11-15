@@ -11,9 +11,12 @@ class TimerViewModel: ObservableObject {
     @Published var loadingBranches: String? = nil
     @Published var isLoading = false
     @Published var errorMessage: String? = nil
+    @Published var isPaused = false
 
     private var timer: AnyCancellable?
     private var startDate: Date?
+    private var pausedAccumulated: Int = 0
+    private var pausedBranchId: String? = nil
 
     private static func parseDate(_ str: String) -> Date? {
         let f = ISO8601DateFormatter()
@@ -63,22 +66,52 @@ class TimerViewModel: ObservableObject {
 
     func stop() async {
         do {
-            try await SupabaseService.shared.stopTimer()
+            if !isPaused { try await SupabaseService.shared.stopTimer() }
             activeEntry = nil
             timer?.cancel()
             elapsed = 0
+            isPaused = false
+            pausedAccumulated = 0
+            pausedBranchId = nil
         } catch {
             errorMessage = "Impossible d'arrêter le timer"
         }
     }
 
+    func pause() async {
+        guard !isPaused, let entry = activeEntry else { return }
+        do {
+            try await SupabaseService.shared.stopTimer()
+            pausedAccumulated = elapsed
+            pausedBranchId = entry.branch_id
+            timer?.cancel()
+            isPaused = true
+        } catch {
+            errorMessage = "Impossible de mettre en pause"
+        }
+    }
+
+    func resume() async {
+        guard isPaused, let branchId = pausedBranchId else { return }
+        do {
+            try await SupabaseService.shared.startTimer(branchId: branchId)
+            activeEntry = try await SupabaseService.shared.getActiveTimer()
+            startDate = Date()
+            isPaused = false
+            startTick()
+        } catch {
+            errorMessage = "Impossible de reprendre le timer"
+        }
+    }
+
     private func startTick() {
         timer?.cancel()
+        let accumulated = pausedAccumulated
         timer = Timer.publish(every: 1, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
                 guard let self, let start = self.startDate else { return }
-                self.elapsed = Int(Date().timeIntervalSince(start))
+                self.elapsed = accumulated + Int(Date().timeIntervalSince(start))
             }
     }
 }

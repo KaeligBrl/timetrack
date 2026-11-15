@@ -489,7 +489,7 @@ class SupabaseService: ObservableObject {
 
     func getActiveTimer() async throws -> TimeEntry? {
         let entries: [TimeEntry] = try await get(
-            "/rest/v1/time_entries?select=id,started_at,ended_at,duration_seconds,branches(name,projects(name))&ended_at=is.null&limit=1"
+            "/rest/v1/time_entries?select=id,branch_id,started_at,ended_at,duration_seconds,branches(name,projects(name))&ended_at=is.null&limit=1"
         )
         return entries.first
     }

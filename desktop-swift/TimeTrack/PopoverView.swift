@@ -54,9 +54,21 @@ struct MainPopoverView: View {
 
             // ── Timer actif ──────────────────────────────────────────────────
             if let entry = vm.activeEntry {
-                ActiveTimerView(entry: entry, elapsed: vm.elapsed) {
-                    Task { await vm.stop() }
-                }
+                ActiveTimerView(
+                    entry: entry,
+                    elapsed: vm.elapsed,
+                    isPaused: vm.isPaused,
+                    onPause:  { Task { await vm.pause()  } },
+                    onResume: { Task { await vm.resume() } },
+                    onStop:   { Task { await vm.stop()   } }
+                )
+                Divider().background(Color.ttBorder)
+            } else if vm.isPaused {
+                PausedTimerBanner(
+                    elapsed: vm.elapsed,
+                    onResume: { Task { await vm.resume() } },
+                    onStop:   { Task { await vm.stop()   } }
+                )
                 Divider().background(Color.ttBorder)
             }
 
@@ -132,6 +144,9 @@ struct MainPopoverView: View {
 struct ActiveTimerView: View {
     let entry: TimeEntry
     let elapsed: Int
+    var isPaused: Bool = false
+    let onPause: () -> Void
+    let onResume: () -> Void
     let onStop: () -> Void
 
     var body: some View {
@@ -165,23 +180,105 @@ struct ActiveTimerView: View {
                     .monospacedDigit()
             }
 
-            Button(action: onStop) {
-                HStack(spacing: 5) {
-                    Image(systemName: "stop.fill").font(.system(size: 9))
-                    Text("Arrêter").font(.system(size: 11, weight: .semibold))
+            HStack(spacing: 6) {
+                // Bouton Pause
+                Button(action: onPause) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "pause.fill").font(.system(size: 9))
+                        Text("Pause").font(.system(size: 11, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(Color.ttAccent)
+                    .padding(.vertical, 5)
+                    .background(Color.ttAccentBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.ttAccent.opacity(0.3), lineWidth: 1))
                 }
-                .frame(maxWidth: .infinity)
-                .foregroundStyle(.red)
-                .padding(.vertical, 5)
-                .background(Color.red.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.red.opacity(0.2), lineWidth: 1))
+                .buttonStyle(.plain)
+
+                // Bouton Stop
+                Button(action: onStop) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "stop.fill").font(.system(size: 9))
+                        Text("Arrêter").font(.system(size: 11, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(.red)
+                    .padding(.vertical, 5)
+                    .background(Color.red.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.red.opacity(0.2), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(Color.ttAccentBg)
+    }
+
+    func formatElapsed(_ s: Int) -> String {
+        String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    }
+}
+
+// ── Timer en pause ────────────────────────────────────────────────────────────
+
+struct PausedTimerBanner: View {
+    let elapsed: Int
+    let onResume: () -> Void
+    let onStop: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "pause.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(Color.ttMuted)
+                Text("EN PAUSE")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.ttMuted)
+                    .tracking(0.8)
+                Spacer()
+                Text(formatElapsed(elapsed))
+                    .font(.system(size: 16, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.ttMuted)
+                    .monospacedDigit()
+            }
+
+            HStack(spacing: 6) {
+                Button(action: onResume) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "play.fill").font(.system(size: 9))
+                        Text("Reprendre").font(.system(size: 11, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(Color.ttAccent)
+                    .padding(.vertical, 5)
+                    .background(Color.ttAccentBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.ttAccent.opacity(0.3), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onStop) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "stop.fill").font(.system(size: 9))
+                        Text("Arrêter").font(.system(size: 11, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(.red)
+                    .padding(.vertical, 5)
+                    .background(Color.red.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.red.opacity(0.2), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color(red: 0.96, green: 0.96, blue: 0.97))
     }
 
     func formatElapsed(_ s: Int) -> String {
