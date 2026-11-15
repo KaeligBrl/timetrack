@@ -8,7 +8,7 @@ import type { Branch, Profile, TimeEntry } from '@/types/database'
 /** A grouped work session: consecutive entries from the same branch+user within a time window. */
 export type HistorySession = {
   branch: Pick<Branch, 'id' | 'name'> // only the columns returned by the query
-  user: Pick<Profile, 'id' | 'full_name'> // only the columns returned by the query
+  user: Pick<Profile, 'id' | 'full_name' | 'email'> // only the columns returned by the query
   started_at: string
   ended_at: string
   total_seconds: number
