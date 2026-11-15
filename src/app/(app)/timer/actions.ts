@@ -48,3 +48,44 @@ export async function getUserBranchesAction(project_id: string) {
 
   return getUserBranchesForProject(supabase, project_id, user.id)
 }
+
+
+/**
+ * Creates a completed time entry for a past or current time range.
+ * The database RPC validates assignment and prevents overlapping entries.
+ */
+export async function createManualTimeEntryAction(
+  branch_id: string,
+  started_at: string,
+  ended_at: string,
+): Promise<TimeEntry | { error: string }> {
+  const supabase = await createServerClient()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return { error: 'not_authenticated' }
+
+  const start = new Date(started_at)
+  const end = new Date(ended_at)
+  if (
+    !branch_id ||
+    !Number.isFinite(start.getTime()) ||
+    !Number.isFinite(end.getTime()) ||
+    end.getTime() <= start.getTime()
+  ) {
+    return { error: 'invalid_time_range' }
+  }
+
+  const { data, error } = await supabase.rpc('create_manual_time_entry', {
+    p_branch_id: branch_id,
+    p_started_at: start.toISOString(),
+    p_ended_at: end.toISOString(),
+  })
+
+  if (error) return { error: error.message }
+
+  const rows = data as TimeEntry[] | null
+  if (!rows?.length) return { error: 'no_data_returned' }
+
+  revalidatePath('/dashboard')
+  revalidatePath('/projects/[id]', 'page')
+  return rows[0]
+}
