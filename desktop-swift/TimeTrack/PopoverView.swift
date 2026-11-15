@@ -80,9 +80,16 @@ struct MainPopoverView: View {
 
             // ── Footer ──
             HStack {
-                Text("TimeTrack")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                Button(action: {
+                    if let delegate = NSApp.delegate as? AppDelegate {
+                        delegate.openDashboard()
+                    }
+                }) {
+                    Label("Ouvrir TimeTrack", systemImage: "arrow.up.forward.app")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.teal)
+                }
+                .buttonStyle(.plain)
                 Spacer()
                 if let err = vm.errorMessage {
                     Text(err)

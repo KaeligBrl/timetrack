@@ -33,6 +33,7 @@ struct TimeEntry: Codable, Identifiable {
     let id: String
     let started_at: String
     let ended_at: String?
+    let duration_seconds: Int?
     let branches: EntryBranch?
 
     struct EntryBranch: Codable {

@@ -4,12 +4,11 @@ import SwiftUI
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
     var popover: NSPopover!
+    var dashboardWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // App sans icône dans le Dock
         NSApp.setActivationPolicy(.accessory)
 
-        // Icône dans la barre des menus
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: "clock", accessibilityDescription: "TimeTrack")
@@ -18,10 +17,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
         }
 
-        // Popover natif SwiftUI
         popover = NSPopover()
         popover.contentSize = NSSize(width: 280, height: 440)
-        popover.behavior = .transient  // se ferme au clic extérieur automatiquement
+        popover.behavior = .transient
         popover.animates = true
         popover.contentViewController = NSHostingController(
             rootView: PopoverView().environmentObject(SupabaseService.shared)
@@ -36,5 +34,33 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
+    }
+
+    func openDashboard() {
+        popover.performClose(nil)
+
+        if let win = dashboardWindow {
+            win.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "TimeTrack"
+        window.titlebarAppearsTransparent = false
+        window.center()
+        window.setFrameAutosaveName("DashboardWindow")
+        window.minSize = NSSize(width: 800, height: 500)
+        window.contentViewController = NSHostingController(
+            rootView: DashboardView().environmentObject(SupabaseService.shared)
+        )
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        dashboardWindow = window
     }
 }
