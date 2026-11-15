@@ -14,6 +14,8 @@
 		AA0001000000000000000005 /* PopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000005 /* PopoverView.swift */; };
 		AA0001000000000000000006 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000006 /* LoginView.swift */; };
 		AA0001000000000000000007 /* TimerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000007 /* TimerViewModel.swift */; };
+		AA0001000000000000000009 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000009 /* DashboardView.swift */; };
+		AA0001000000000000000010 /* DashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000010 /* DashboardViewModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -25,6 +27,8 @@
 		AA0002000000000000000006 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000007 /* TimerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerViewModel.swift; sourceTree = "<group>"; };
 		AA0002000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA0002000000000000000009 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		AA0002000000000000000010 /* DashboardViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewModel.swift; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* TimeTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -49,6 +53,8 @@
 				AA0002000000000000000005 /* PopoverView.swift */,
 				AA0002000000000000000006 /* LoginView.swift */,
 				AA0002000000000000000007 /* TimerViewModel.swift */,
+				AA0002000000000000000009 /* DashboardView.swift */,
+				AA0002000000000000000010 /* DashboardViewModel.swift */,
 				AA0002000000000000000008 /* Info.plist */,
 			);
 			path = TimeTrack;
@@ -130,6 +136,8 @@
 				AA0001000000000000000005 /* PopoverView.swift in Sources */,
 				AA0001000000000000000006 /* LoginView.swift in Sources */,
 				AA0001000000000000000007 /* TimerViewModel.swift in Sources */,
+				AA0001000000000000000009 /* DashboardView.swift in Sources */,
+				AA0001000000000000000010 /* DashboardViewModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
