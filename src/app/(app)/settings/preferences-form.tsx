@@ -53,24 +53,31 @@ export function PreferencesForm() {
   // Charger depuis Supabase au montage
   useEffect(() => {
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) { setReady(true); return }
 
-      const { data } = await supabase
-        .from('user_preferences')
-        .select('*')
-        .eq('user_id', user.id)
-        .single()
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/user_preferences?user_id=eq.${session.user.id}&select=*`,
+        {
+          headers: {
+            'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            'Authorization': `Bearer ${session.access_token}`,
+          },
+        }
+      )
 
-      if (data) {
-        if (data.theme === 'light' || data.theme === 'dark' || data.theme === 'system') setTheme(data.theme)
-        if (data.date_format === 'fr' || data.date_format === 'iso') setDateFormat(data.date_format)
-        if (weekdays.some(d => d.value === data.week_start)) setWeekStart(data.week_start)
-        if (weekdays.some(d => d.value === data.week_end)) setWeekEnd(data.week_end)
-        if (data.day_start) setDayStart(data.day_start)
-        if (data.day_end) setDayEnd(data.day_end)
-        // Sync localStorage pour activity-calendar.tsx
-        syncToLocalStorage(data.theme, data.date_format, data.week_start, data.week_end, data.day_start, data.day_end)
+      if (res.ok) {
+        const rows = await res.json()
+        const data = rows[0]
+        if (data) {
+          if (data.theme === 'light' || data.theme === 'dark' || data.theme === 'system') setTheme(data.theme)
+          if (data.date_format === 'fr' || data.date_format === 'iso') setDateFormat(data.date_format)
+          if (weekdays.some(d => d.value === data.week_start)) setWeekStart(data.week_start)
+          if (weekdays.some(d => d.value === data.week_end)) setWeekEnd(data.week_end)
+          if (data.day_start) setDayStart(data.day_start)
+          if (data.day_end) setDayEnd(data.day_end)
+          syncToLocalStorage(data.theme, data.date_format, data.week_start, data.week_end, data.day_start, data.day_end)
+        }
       }
       setReady(true)
     }

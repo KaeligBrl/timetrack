@@ -13,14 +13,21 @@ export function PreferencesSyncer() {
     const supabase = createBrowserClient()
 
     async function sync() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return
 
-      const { data } = await supabase
-        .from('user_preferences')
-        .select('*')
-        .eq('user_id', user.id)
-        .single()
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/user_preferences?user_id=eq.${session.user.id}&select=*`,
+        {
+          headers: {
+            'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            'Authorization': `Bearer ${session.access_token}`,
+          },
+        }
+      )
+      if (!res.ok) return
+      const rows = await res.json()
+      const data = rows[0]
 
       if (!data) return
 
