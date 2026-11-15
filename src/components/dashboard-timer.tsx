@@ -157,7 +157,7 @@ export function DashboardTimer({
       if (entry) {
         const result = await stopTimerAction()
         if ('error' in result && result.error !== 'no_active_timer') {
-          setError('Impossible d'arrêter le chronomètre. Réessayez.')
+          setError("Impossible d'arrêter le chronomètre. Réessayez.")
           return
         }
       }
