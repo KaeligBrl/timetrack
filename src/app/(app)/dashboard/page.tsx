@@ -9,7 +9,8 @@ import {
 import { getRegisteredProjectMembers, type ProjectMemberOption } from '@/lib/project-members'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
-import { DashboardTimer } from '@/components/dashboard-timer'\nimport { ManualTimeEntryForm } from '@/components/manual-time-entry-form'
+import { DashboardTimer } from '@/components/dashboard-timer'
+import { ManualTimeEntryForm } from '@/components/manual-time-entry-form'
 import { formatSeconds } from '@/lib/utils'
 
 /**
