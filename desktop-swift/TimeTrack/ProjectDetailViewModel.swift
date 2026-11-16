@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 @MainActor
 class ProjectDetailViewModel: ObservableObject {
@@ -33,7 +34,6 @@ class ProjectDetailViewModel: ObservableObject {
             members = try await membersTask
             history = try await historyTask
 
-            // Calculer logged_seconds pour chaque branche
             let ids = rawBranches.map { $0.id }
             let secsMap = try await SupabaseService.shared.getCompletedSecondsPerBranch(branchIds: ids)
             for i in rawBranches.indices {
@@ -41,12 +41,19 @@ class ProjectDetailViewModel: ObservableObject {
             }
             branches = rawBranches
 
-            // Detect if a timer is already running for one of these branches
+            // Detect active timer or restore pause state
             if let active = try? await SupabaseService.shared.getActiveTimer(),
                rawBranches.contains(where: { $0.id == active.branch_id }) {
                 activeTimerBranchId = active.branch_id
-            } else if activeTimerBranchId != nil && rawBranches.contains(where: { $0.id == activeTimerBranchId }) {
-                // Keep existing state if still valid
+                activeStartedAt = parseDate(active.started_at)
+                startTick()
+            } else if let saved = restorePauseState(),
+                      rawBranches.contains(where: { $0.id == saved.branchId }) {
+                isPaused = true
+                pausedBranchId = saved.branchId
+                pausedAccumulated = saved.accumulated
+                elapsed = saved.accumulated
+                activeTimerBranchId = nil
             } else {
                 activeTimerBranchId = nil
             }
@@ -78,6 +85,55 @@ class ProjectDetailViewModel: ObservableObject {
     @Published var startingBranchId: String? = nil
     @Published var timerError: String? = nil
     @Published var activeTimerBranchId: String? = nil
+    @Published var isPaused = false
+    @Published var elapsed: Int = 0
+
+    private var tickTimer: AnyCancellable?
+    private var activeStartedAt: Date?
+    private var pausedAccumulated: Int = 0
+    @Published var pausedBranchId: String? = nil
+
+    private static let pauseKey = "tt_paused_timer"
+
+    private struct PausedState: Codable {
+        let branchId: String
+        let accumulated: Int
+    }
+
+    private func savePauseState(branchId: String, accumulated: Int) {
+        if let data = try? JSONEncoder().encode(PausedState(branchId: branchId, accumulated: accumulated)) {
+            UserDefaults.standard.set(data, forKey: Self.pauseKey)
+        }
+    }
+
+    private func restorePauseState() -> PausedState? {
+        guard let data = UserDefaults.standard.data(forKey: Self.pauseKey),
+              let state = try? JSONDecoder().decode(PausedState.self, from: data) else { return nil }
+        return state
+    }
+
+    private func clearPauseState() {
+        UserDefaults.standard.removeObject(forKey: Self.pauseKey)
+    }
+
+    private func parseDate(_ str: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: str) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: str)
+    }
+
+    private func startTick() {
+        tickTimer?.cancel()
+        let acc = pausedAccumulated
+        tickTimer = Timer.publish(every: 1, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                guard let self, let start = self.activeStartedAt else { return }
+                self.elapsed = acc + Int(Date().timeIntervalSince(start))
+            }
+    }
 
     func startTimer(branchId: String) async {
         startingBranchId = branchId
@@ -85,17 +141,66 @@ class ProjectDetailViewModel: ObservableObject {
         defer { startingBranchId = nil }
         do {
             try await SupabaseService.shared.startTimer(branchId: branchId)
+            if let active = try? await SupabaseService.shared.getActiveTimer() {
+                activeStartedAt = parseDate(active.started_at)
+            } else {
+                activeStartedAt = Date()
+            }
+            pausedAccumulated = 0
             activeTimerBranchId = branchId
+            isPaused = false
+            startTick()
         } catch {
             timerError = "Impossible de démarrer le timer"
+        }
+    }
+
+    func pauseTimer() async {
+        guard let branchId = activeTimerBranchId else { return }
+        timerError = nil
+        do {
+            try await SupabaseService.shared.stopTimer()
+            pausedAccumulated = elapsed
+            pausedBranchId = branchId
+            savePauseState(branchId: branchId, accumulated: elapsed)
+            tickTimer?.cancel()
+            activeTimerBranchId = nil
+            isPaused = true
+        } catch {
+            timerError = "Impossible de mettre en pause"
+        }
+    }
+
+    func resumeTimer() async {
+        guard isPaused, let branchId = pausedBranchId else { return }
+        timerError = nil
+        do {
+            try await SupabaseService.shared.startTimer(branchId: branchId)
+            if let active = try? await SupabaseService.shared.getActiveTimer() {
+                activeStartedAt = parseDate(active.started_at)
+            } else {
+                activeStartedAt = Date()
+            }
+            activeTimerBranchId = branchId
+            isPaused = false
+            clearPauseState()
+            startTick()
+        } catch {
+            timerError = "Impossible de reprendre le timer"
         }
     }
 
     func stopTimer() async {
         timerError = nil
         do {
-            try await SupabaseService.shared.stopTimer()
+            if !isPaused { try await SupabaseService.shared.stopTimer() }
+            tickTimer?.cancel()
             activeTimerBranchId = nil
+            isPaused = false
+            elapsed = 0
+            pausedAccumulated = 0
+            pausedBranchId = nil
+            clearPauseState()
         } catch {
             timerError = "Impossible d'arrêter le timer"
         }
