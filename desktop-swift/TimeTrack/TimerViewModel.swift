@@ -18,6 +18,30 @@ class TimerViewModel: ObservableObject {
     private var pausedAccumulated: Int = 0
     private var pausedBranchId: String? = nil
 
+    private static let pauseKey = "tt_paused_timer"
+
+    private struct PausedState: Codable {
+        let branchId: String
+        let accumulated: Int
+    }
+
+    private func savePauseState(branchId: String, accumulated: Int) {
+        let state = PausedState(branchId: branchId, accumulated: accumulated)
+        if let data = try? JSONEncoder().encode(state) {
+            UserDefaults.standard.set(data, forKey: Self.pauseKey)
+        }
+    }
+
+    private func restorePauseState() -> PausedState? {
+        guard let data = UserDefaults.standard.data(forKey: Self.pauseKey),
+              let state = try? JSONDecoder().decode(PausedState.self, from: data) else { return nil }
+        return state
+    }
+
+    private func clearPauseState() {
+        UserDefaults.standard.removeObject(forKey: Self.pauseKey)
+    }
+
     private static func parseDate(_ str: String) -> Date? {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -37,6 +61,12 @@ class TimerViewModel: ObservableObject {
             if let entry = activeEntry {
                 startDate = Self.parseDate(entry.started_at)
                 startTick()
+            } else if let saved = restorePauseState() {
+                // Restore paused state from previous session
+                pausedBranchId = saved.branchId
+                pausedAccumulated = saved.accumulated
+                elapsed = saved.accumulated
+                isPaused = true
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -73,6 +103,7 @@ class TimerViewModel: ObservableObject {
             isPaused = false
             pausedAccumulated = 0
             pausedBranchId = nil
+            clearPauseState()
         } catch {
             errorMessage = "Impossible d'arrêter le timer"
         }
@@ -84,6 +115,7 @@ class TimerViewModel: ObservableObject {
             try await SupabaseService.shared.stopTimer()
             pausedAccumulated = elapsed
             pausedBranchId = entry.branch_id
+            savePauseState(branchId: entry.branch_id, accumulated: elapsed)
             timer?.cancel()
             isPaused = true
         } catch {
@@ -98,6 +130,7 @@ class TimerViewModel: ObservableObject {
             activeEntry = try await SupabaseService.shared.getActiveTimer()
             startDate = Date()
             isPaused = false
+            clearPauseState()
             startTick()
         } catch {
             errorMessage = "Impossible de reprendre le timer"
