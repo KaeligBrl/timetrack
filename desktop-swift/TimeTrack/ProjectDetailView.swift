@@ -154,13 +154,14 @@ struct BranchCardView: View {
 
     var body: some View {
         TTCard {
-            VStack(spacing: 14) {
+            VStack(spacing: 12) {
+
+                // ── Ligne 1 : Avatar / nom / stats / Détails ─────────────────
                 HStack(spacing: 12) {
-                    // Avatar + nom + assigné
                     HStack(spacing: 11) {
                         AvatarView(
                             name: branch.branch_assignments.first?.displayName ?? branch.name,
-                            size: 36,
+                            size: 34,
                             colorIndex: colorIndex
                         )
                         VStack(alignment: .leading, spacing: 2) {
@@ -176,7 +177,6 @@ struct BranchCardView: View {
 
                     Spacer()
 
-                    // Stats + bouton
                     HStack(spacing: 16) {
                         VStack(alignment: .trailing, spacing: 2) {
                             HStack(alignment: .lastTextBaseline, spacing: 4) {
@@ -192,99 +192,11 @@ struct BranchCardView: View {
                                 .foregroundStyle(Color.ttMuted)
                         }
 
-                        let isActive = vm.activeTimerBranchId == branch.id
-                        let isPausedHere = vm.isPaused && vm.pausedBranchId == branch.id
-                        let isStarting = vm.startingBranchId == branch.id
-                        let anyBusy = isStarting || vm.startingBranchId != nil
-
-                        if isActive {
-                            // ── Timer actif : elapsed + Pause + Arrêter ──────
-                            HStack(spacing: 6) {
-                                Text(formatElapsed(vm.elapsed))
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(Color.ttAccent)
-                                Button { Task { await vm.pauseTimer() } } label: {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "pause.fill").font(.system(size: 8))
-                                        Text("Pause").font(.system(size: 11, weight: .semibold))
-                                    }
-                                    .foregroundStyle(Color.ttAccent)
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Color.ttAccentBg)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                                }
-                                .buttonStyle(.plain)
-                                Button { Task { await vm.stopTimer() } } label: {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "stop.fill").font(.system(size: 8))
-                                        Text("Arrêter").font(.system(size: 11, weight: .semibold))
-                                    }
-                                    .foregroundStyle(.red)
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Color.red.opacity(0.08))
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        } else if isPausedHere {
-                            // ── En pause : elapsed + Reprendre + Arrêter ────
-                            HStack(spacing: 6) {
-                                Text(formatElapsed(vm.elapsed))
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(Color.ttMuted)
-                                Button { Task { await vm.resumeTimer() } } label: {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "play.fill").font(.system(size: 8))
-                                        Text("Reprendre").font(.system(size: 11, weight: .semibold))
-                                    }
-                                    .foregroundStyle(Color.ttAccent)
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Color.ttAccentBg)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                                }
-                                .buttonStyle(.plain)
-                                Button { Task { await vm.stopTimer() } } label: {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "stop.fill").font(.system(size: 8))
-                                        Text("Arrêter").font(.system(size: 11, weight: .semibold))
-                                    }
-                                    .foregroundStyle(.red)
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Color.red.opacity(0.08))
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        } else {
-                            // ── Inactif : Lancer ─────────────────────────────
-                            Button {
-                                Task { await vm.startTimer(branchId: branch.id) }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    if isStarting {
-                                        ProgressView().controlSize(.mini)
-                                    } else {
-                                        Image(systemName: "play.fill").font(.system(size: 9))
-                                    }
-                                    Text("Lancer").font(.system(size: 11, weight: .semibold))
-                                }
-                                .foregroundStyle(Color.ttAccent)
-                                .padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(Color.ttAccentBg)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(anyBusy)
-                        }
-
-                        Button {
-                            showDetail = true
-                        } label: {
+                        Button { showDetail = true } label: {
                             Text("Détails")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Color.ttMuted)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
+                                .padding(.horizontal, 10).padding(.vertical, 5)
                                 .background(Color(nsColor: .controlBackgroundColor))
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
@@ -292,7 +204,70 @@ struct BranchCardView: View {
                     }
                 }
 
+                // ── Budget bar ────────────────────────────────────────────────
                 BudgetBar(pct: branch.consumedPct, height: 6)
+
+                // ── Ligne 2 : zone timer ──────────────────────────────────────
+                let isActive     = vm.activeTimerBranchId == branch.id
+                let isPausedHere = vm.isPaused && vm.pausedBranchId == branch.id
+                let isStarting   = vm.startingBranchId == branch.id
+                let anyBusy      = vm.startingBranchId != nil
+
+                Divider().background(Color.ttBorder)
+
+                HStack(spacing: 8) {
+                    if isActive {
+                        Circle().fill(Color.ttAccent).frame(width: 7, height: 7)
+                            .modifier(PulseModifier2())
+                        Text(formatElapsed(vm.elapsed))
+                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.ttAccent)
+                        Spacer()
+                        timerBtn(label: "Pause", icon: "pause.fill", accent: Color.ttAccent, bg: Color.ttAccentBg) {
+                            Task { await vm.pauseTimer() }
+                        }
+                        timerBtn(label: "Arrêter", icon: "stop.fill", accent: .red, bg: Color.red.opacity(0.08)) {
+                            Task { await vm.stopTimer() }
+                        }
+                    } else if isPausedHere {
+                        Image(systemName: "pause.fill").font(.system(size: 9)).foregroundStyle(Color.ttMuted)
+                        Text("En pause · \(formatElapsed(vm.elapsed))")
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Color.ttMuted)
+                        Spacer()
+                        timerBtn(label: "Reprendre", icon: "play.fill", accent: Color.ttAccent, bg: Color.ttAccentBg) {
+                            Task { await vm.resumeTimer() }
+                        }
+                        timerBtn(label: "Arrêter", icon: "stop.fill", accent: .red, bg: Color.red.opacity(0.08)) {
+                            Task { await vm.stopTimer() }
+                        }
+                    } else {
+                        Text("Timer")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.ttMuted)
+                        Spacer()
+                        Button {
+                            Task { await vm.startTimer(branchId: branch.id) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if isStarting {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "play.fill").font(.system(size: 9))
+                                }
+                                Text("Lancer").font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(Color.ttAccent)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(Color.ttAccentBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.ttAccent.opacity(0.25), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(anyBusy)
+                    }
+                }
+                .frame(minHeight: 28)
             }
         }
         .sheet(isPresented: $showDetail) {
@@ -514,6 +489,33 @@ struct HistorySection: View {
 
 private func formatElapsed(_ s: Int) -> String {
     String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+}
+
+@ViewBuilder
+private func timerBtn(label: String, icon: String, accent: Color, bg: Color, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 8))
+            Text(label).font(.system(size: 11, weight: .semibold))
+        }
+        .foregroundStyle(accent)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(bg)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(accent.opacity(0.2), lineWidth: 1))
+    }
+    .buttonStyle(.plain)
+}
+
+struct PulseModifier2: ViewModifier {
+    @State private var on = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 0.3 : 1)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { on = true }
+            }
+    }
 }
 
 // Rétrocompatibilité
