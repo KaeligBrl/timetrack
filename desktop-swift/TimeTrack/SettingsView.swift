@@ -94,7 +94,7 @@ struct SettingsView: View {
 
                 TabView {
                     PreferencesTab(vm: vm).tabItem { Label("Préférences", systemImage: "slider.horizontal.3") }
-                    TeamTab(vm: vm).tabItem { Label("Équipe", systemImage: "person.2") }
+                    TeamManagementView().tabItem { Label("Équipe", systemImage: "person.2") }
                     ProjectsTab(vm: vm).tabItem { Label("Projets", systemImage: "folder") }
                 }
                 .frame(minHeight: 400)

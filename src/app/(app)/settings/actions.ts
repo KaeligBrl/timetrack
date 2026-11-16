@@ -16,3 +16,17 @@ export async function setProjectStatusAction(formData: FormData) {
   if (error) redirect('/settings?projects=error')
   redirect('/settings?projects=updated')
 }
+
+export async function deleteUserAction(formData: FormData) {
+  const targetId = String(formData.get('user_id') ?? '')
+  if (!targetId) redirect('/settings?team=error')
+
+  const supabase = await createServerClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) redirect('/login')
+  if (targetId === user.id) redirect('/settings?team=error')
+
+  const { error } = await supabase.rpc('admin_delete_user', { p_user_id: targetId })
+  if (error) { console.error('[deleteUserAction]', error.message); redirect('/settings?team=error') }
+  redirect('/settings?team=deleted')
+}

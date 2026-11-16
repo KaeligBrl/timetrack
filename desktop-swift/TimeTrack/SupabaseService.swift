@@ -6,6 +6,7 @@ class SupabaseService: ObservableObject {
 
     let baseURL = "https://frfafhaxyfmlokvanudm.supabase.co"
     let anonKey = "sb_publishable_xsRv-yqRkRGJVnW0QK-5-Q_VLf3mYuS"
+    let webAppURL = "http://localhost:3000"
 
     @Published var accessToken: String? = nil
     @Published var isLoggedIn: Bool = false
@@ -476,6 +477,25 @@ class SupabaseService: ObservableObject {
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         _ = try await URLSession.shared.data(for: req)
+    }
+
+    // ── Gestion equipe ────────────────────────────────────────────────────────
+
+    func getAllUsers() async throws -> [ProjectMember] {
+        try await get("/rest/v1/profiles?select=id,first_name,last_name,full_name,email&order=full_name")
+    }
+
+    func deleteUser(userId: String) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/admin_delete_user")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["p_user_id": userId])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
     }
 
     // ── Settings projets ──────────────────────────────────────────────────────
