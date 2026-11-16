@@ -40,6 +40,16 @@ class ProjectDetailViewModel: ObservableObject {
                 rawBranches[i].logged_seconds = secsMap[rawBranches[i].id] ?? 0
             }
             branches = rawBranches
+
+            // Detect if a timer is already running for one of these branches
+            if let active = try? await SupabaseService.shared.getActiveTimer(),
+               rawBranches.contains(where: { $0.id == active.branch_id }) {
+                activeTimerBranchId = active.branch_id
+            } else if activeTimerBranchId != nil && rawBranches.contains(where: { $0.id == activeTimerBranchId }) {
+                // Keep existing state if still valid
+            } else {
+                activeTimerBranchId = nil
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -60,6 +70,34 @@ class ProjectDetailViewModel: ObservableObject {
             await load()
         } catch {
             errorMessage = "Impossible de créer la tâche"
+        }
+    }
+
+    // ── Timer ─────────────────────────────────────────────────────────────────
+
+    @Published var startingBranchId: String? = nil
+    @Published var timerError: String? = nil
+    @Published var activeTimerBranchId: String? = nil
+
+    func startTimer(branchId: String) async {
+        startingBranchId = branchId
+        timerError = nil
+        defer { startingBranchId = nil }
+        do {
+            try await SupabaseService.shared.startTimer(branchId: branchId)
+            activeTimerBranchId = branchId
+        } catch {
+            timerError = "Impossible de démarrer le timer"
+        }
+    }
+
+    func stopTimer() async {
+        timerError = nil
+        do {
+            try await SupabaseService.shared.stopTimer()
+            activeTimerBranchId = nil
+        } catch {
+            timerError = "Impossible d'arrêter le timer"
         }
     }
 

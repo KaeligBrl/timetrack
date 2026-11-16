@@ -26,19 +26,9 @@ struct ProjectDetailView: View {
                         }
                     }
                     Spacer()
-                    Button(action: { }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "clock.fill").font(.system(size: 12))
-                            Text("Lancer le timer")
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Color.ttAccent)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    if let err = vm.timerError {
+                        Text(err).font(.system(size: 11)).foregroundStyle(.red)
                     }
-                    .buttonStyle(.plain)
                 }
 
                 // ── Budget global ─────────────────────────────────────────────
@@ -202,15 +192,46 @@ struct BranchCardView: View {
                                 .foregroundStyle(Color.ttMuted)
                         }
 
+                        let isActive = vm.activeTimerBranchId == branch.id
+                        let isStarting = vm.startingBranchId == branch.id
+
+                        Button {
+                            Task {
+                                if isActive {
+                                    await vm.stopTimer()
+                                } else {
+                                    await vm.startTimer(branchId: branch.id)
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if isStarting {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: isActive ? "stop.fill" : "play.fill")
+                                        .font(.system(size: 9))
+                                }
+                                Text(isActive ? "Arrêter" : "▶ Lancer")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(isActive ? .red : Color.ttAccent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(isActive ? Color.red.opacity(0.08) : Color.ttAccentBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isStarting || (vm.startingBranchId != nil && !isStarting))
+
                         Button {
                             showDetail = true
                         } label: {
                             Text("Détails")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Color.ttAccent)
+                                .foregroundStyle(Color.ttMuted)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(Color.ttAccentBg)
+                                .background(Color(nsColor: .controlBackgroundColor))
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
                         .buttonStyle(.plain)
