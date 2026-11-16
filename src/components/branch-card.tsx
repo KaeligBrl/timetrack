@@ -29,11 +29,26 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
   const [elapsed, setElapsed] = useState<number>(() =>
     activeEntry ? Math.floor((Date.now() - new Date(activeEntry.started_at).getTime()) / 1000) : 0
   )
-  // Local pause/optimistic state
   const [isPaused, setIsPaused] = useState(false)
   const [optimisticActive, setOptimisticActive] = useState(false)
   const pausedElapsedRef = useRef(0)
   const accumulatedRef = useRef(0)
+
+  // Restore pause state from localStorage after mount (client-only, no SSR)
+  useEffect(() => {
+    if (activeEntry) return
+    try {
+      const raw = localStorage.getItem(PAUSE_KEY)
+      if (!raw) return
+      const p = JSON.parse(raw) as { branchId: string; accumulated: number }
+      if (p.branchId === branch.id) {
+        pausedElapsedRef.current = p.accumulated
+        accumulatedRef.current = p.accumulated
+        setElapsed(p.accumulated)
+        setIsPaused(true)
+      }
+    } catch {}
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!activeEntry) {
