@@ -68,19 +68,23 @@ class SupabaseService: ObservableObject {
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: "Réponse invalide"])
+        }
         if status >= 400 {
-            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["msg"] as? String
-                   ?? (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
-                   ?? "Erreur \(status)"
+            let msg = json["msg"] as? String ?? json["message"] as? String ?? "Erreur \(status)"
             throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
         }
-        let auth = try JSONDecoder().decode(AuthResponse.self, from: data)
-        accessToken = auth.access_token
-        isLoggedIn = true
-        UserDefaults.standard.set(auth.access_token, forKey: "tt_access_token")
-        if let refresh = auth.refresh_token {
-            UserDefaults.standard.set(refresh, forKey: "tt_refresh_token")
+        // Supabase renvoie access_token uniquement si email confirmation est désactivée
+        if let token = json["access_token"] as? String {
+            accessToken = token
+            isLoggedIn = true
+            UserDefaults.standard.set(token, forKey: "tt_access_token")
+            if let refresh = json["refresh_token"] as? String {
+                UserDefaults.standard.set(refresh, forKey: "tt_refresh_token")
+            }
         }
+        // Si pas de token → email de confirmation envoyé, l'UI affiche le message
     }
 
     func signOut() {
