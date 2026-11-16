@@ -160,6 +160,7 @@ class TimerViewModel: ObservableObject {
             pausedBranchId = entry.branch_id
             savePauseState(branchId: entry.branch_id, accumulated: elapsed)
             timer?.cancel()
+            activeEntry = nil
             isPaused = true
         } catch {
             errorMessage = "Impossible de mettre en pause"
