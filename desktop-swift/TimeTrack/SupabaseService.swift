@@ -60,10 +60,15 @@ class SupabaseService: ObservableObject {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(anonKey, forHTTPHeaderField: "apikey")
+        let fullName = "\(firstName) \(lastName)".trimmingCharacters(in: .whitespaces)
         let body: [String: Any] = [
             "email": email,
             "password": password,
-            "data": ["first_name": firstName, "last_name": lastName]
+            "data": [
+                "first_name": firstName,
+                "last_name": lastName,
+                "full_name": fullName
+            ]
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
