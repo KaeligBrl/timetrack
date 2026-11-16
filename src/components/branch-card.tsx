@@ -40,14 +40,14 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
       if (!isPaused && !optimisticActive) setElapsed(0)
       return
     }
-    // Real entry arrived — clear optimistic flag
+    // Real entry arrived — clear optimistic flag but KEEP accumulated
     setIsPaused(false)
     setOptimisticActive(false)
-    accumulatedRef.current = 0
+    const acc = accumulatedRef.current  // 0 on fresh start, >0 after a resume
     const startMs = new Date(activeEntry.started_at).getTime()
-    const id = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startMs) / 1000))
-    }, 1000)
+    const update = () => setElapsed(acc + Math.floor((Date.now() - startMs) / 1000))
+    update()
+    const id = setInterval(update, 1000)
     return () => clearInterval(id)
   }, [activeEntry]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -122,7 +122,9 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
     startStopTransition(async () => {
       if (!isPaused) await stopTimerAction()
       try { localStorage.removeItem(PAUSE_KEY) } catch {}
+      accumulatedRef.current = 0
       setIsPaused(false)
+      setOptimisticActive(false)
       router.refresh()
     })
   }
