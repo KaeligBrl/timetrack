@@ -54,6 +54,35 @@ class SupabaseService: ObservableObject {
         }
     }
 
+    func signUp(email: String, password: String, firstName: String, lastName: String) async throws {
+        let url = URL(string: "\(baseURL)/auth/v1/signup")!
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(anonKey, forHTTPHeaderField: "apikey")
+        let body: [String: Any] = [
+            "email": email,
+            "password": password,
+            "data": ["first_name": firstName, "last_name": lastName]
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["msg"] as? String
+                   ?? (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
+                   ?? "Erreur \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+        let auth = try JSONDecoder().decode(AuthResponse.self, from: data)
+        accessToken = auth.access_token
+        isLoggedIn = true
+        UserDefaults.standard.set(auth.access_token, forKey: "tt_access_token")
+        if let refresh = auth.refresh_token {
+            UserDefaults.standard.set(refresh, forKey: "tt_refresh_token")
+        }
+    }
+
     func signOut() {
         accessToken = nil
         isLoggedIn = false
