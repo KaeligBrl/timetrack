@@ -29,22 +29,39 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
   const [elapsed, setElapsed] = useState<number>(() =>
     activeEntry ? Math.floor((Date.now() - new Date(activeEntry.started_at).getTime()) / 1000) : 0
   )
-  // Local pause state — survives router.refresh() calls from other cards
+  // Local pause/optimistic state
   const [isPaused, setIsPaused] = useState(false)
+  const [optimisticActive, setOptimisticActive] = useState(false)
   const pausedElapsedRef = useRef(0)
+  const accumulatedRef = useRef(0)
 
   useEffect(() => {
     if (!activeEntry) {
-      if (!isPaused) setElapsed(0)
+      if (!isPaused && !optimisticActive) setElapsed(0)
       return
     }
-    setIsPaused(false) // new active entry means timer resumed from somewhere
+    // Real entry arrived — clear optimistic flag
+    setIsPaused(false)
+    setOptimisticActive(false)
+    accumulatedRef.current = 0
     const startMs = new Date(activeEntry.started_at).getTime()
     const id = setInterval(() => {
       setElapsed(Math.floor((Date.now() - startMs) / 1000))
     }, 1000)
     return () => clearInterval(id)
   }, [activeEntry]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tick elapsed while optimistically active (accumulated + time since resume)
+  const resumedAtRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!optimisticActive) return
+    resumedAtRef.current = Date.now()
+    const acc = accumulatedRef.current
+    const id = setInterval(() => {
+      setElapsed(acc + Math.floor((Date.now() - resumedAtRef.current!) / 1000))
+    }, 1000)
+    return () => clearInterval(id)
+  }, [optimisticActive])
 
   // Find the name of the user currently running the active timer
   const activeAssignment = activeEntry
@@ -84,12 +101,19 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
   }
 
   function handleResume() {
+    // Show active state immediately — no flash
+    accumulatedRef.current = pausedElapsedRef.current
+    setIsPaused(false)
+    setOptimisticActive(true)
     startResumeTransition(async () => {
       const result = await startTimerAction(branch.id)
       if (!('error' in result)) {
         try { localStorage.removeItem(PAUSE_KEY) } catch {}
-        setIsPaused(false)
-        router.refresh()
+        router.refresh() // real entry will replace optimistic when it arrives
+      } else {
+        // rollback
+        setOptimisticActive(false)
+        setIsPaused(true)
       }
     })
   }
@@ -117,9 +141,9 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
 
   // ── Rendu timer ─────────────────────────────────────────────────────────────
 
-  const showActive = !!activeEntry && !isPaused
+  const showActive = (!!activeEntry || optimisticActive) && !isPaused
   const showPaused = isPaused
-  const showStart = !activeEntry && !isPaused
+  const showStart = !activeEntry && !isPaused && !optimisticActive
 
   return (
     <Card>
@@ -161,7 +185,7 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
         {showActive && (
           <div className="space-y-2">
             <p className="text-xs font-mono text-primary font-medium">
-              ● En cours · {activeUserName} · {formatSeconds(elapsed)}
+              ● En cours{activeUserName ? ` · ${activeUserName}` : ''} · {formatSeconds(elapsed)}
             </p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline"
