@@ -136,6 +136,7 @@ struct MainPopoverView: View {
         }
         .background(Color.ttBg)
         .task { await vm.load() }
+        .onDisappear { vm.stopPolling() }
     }
 }
 

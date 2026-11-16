@@ -14,6 +14,7 @@ class TimerViewModel: ObservableObject {
     @Published var isPaused = false
 
     private var timer: AnyCancellable?
+    private var pollTimer: AnyCancellable?
     private var startDate: Date?
     private var pausedAccumulated: Int = 0
     private var pausedBranchId: String? = nil
@@ -70,6 +71,48 @@ class TimerViewModel: ObservableObject {
             }
         } catch {
             errorMessage = error.localizedDescription
+        }
+        startPolling()
+    }
+
+    // Poll Supabase every 5 s to pick up changes made from the web app
+    private func startPolling() {
+        pollTimer?.cancel()
+        pollTimer = Timer.publish(every: 5, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                Task { await self.refreshTimer() }
+            }
+    }
+
+    func stopPolling() {
+        pollTimer?.cancel()
+        pollTimer = nil
+    }
+
+    private func refreshTimer() async {
+        guard !isPaused else { return }
+        do {
+            let remote = try await SupabaseService.shared.getActiveTimer()
+            let localId = activeEntry?.id
+            let remoteId = remote?.id
+
+            if remoteId != localId {
+                // Remote state changed — update local state
+                timer?.cancel()
+                activeEntry = remote
+                if let entry = remote {
+                    pausedAccumulated = 0
+                    startDate = Self.parseDate(entry.started_at)
+                    startTick()
+                } else {
+                    elapsed = 0
+                    startDate = nil
+                }
+            }
+        } catch {
+            // Ignore poll errors silently
         }
     }
 
