@@ -12,7 +12,6 @@ import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
 import { HistoryTable } from '@/components/history-table'
 import { ProjectMembersManager } from '@/components/project-members-manager'
-import { FirstTaskDialog } from '@/components/first-task-dialog'
 import { DeleteProjectButton } from '@/components/delete-project-button'
 import { ColorPalette } from '@/components/color-palette'
 import { createBranchFormAction, assignUserFormAction } from './actions'
@@ -63,11 +62,9 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   return (
     <div className="space-y-8">
       {branches.length === 0 && (
-        <FirstTaskDialog
-          projectId={project.id}
-          profiles={allProfiles ?? []}
-          action={createBranchFormAction}
-        />
+        <div className="rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-200">
+          Ce projet n&apos;a pas encore de tâche. Créez-en une ci-dessous pour commencer à suivre le temps.
+        </div>
       )}
       <div className="flex items-start justify-between gap-4">
         <div>
