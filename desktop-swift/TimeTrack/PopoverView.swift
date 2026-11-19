@@ -34,7 +34,7 @@ struct MainPopoverView: View {
                         .foregroundStyle(Color.ttAccent)
                         .font(.system(size: 12, weight: .semibold))
                 }
-                Text("BamTime")
+                Text("SheTime")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color.ttText)
                 Spacer()
