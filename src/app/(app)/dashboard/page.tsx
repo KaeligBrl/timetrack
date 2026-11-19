@@ -11,6 +11,7 @@ import { getCalendarEntries } from '@/lib/calendar'
 import { ActivityCalendar } from '@/components/activity-calendar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
+import { FirstProjectDialog } from '@/components/first-project-dialog'
 import { DashboardTimer } from '@/components/dashboard-timer'
 import { ManualTimeEntryForm } from '@/components/manual-time-entry-form'
 import { formatSeconds } from '@/lib/utils'
@@ -90,6 +91,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
+      {projects.length === 0 && (
+        <FirstProjectDialog availableUsers={availableUsers} />
+      )}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
