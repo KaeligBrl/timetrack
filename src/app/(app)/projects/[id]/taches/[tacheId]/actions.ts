@@ -15,27 +15,24 @@ export async function updateBranchColorAction(branchId: string, color: string | 
   revalidatePath('/projects/[id]', 'layout')
 }
 
-export async function deleteTimeEntryAction(formData: FormData): Promise<{ error?: string }> {
+export async function deleteTimeEntryAction(formData: FormData): Promise<void> {
   const entry_id = formData.get('entry_id') as string
   const project_slug = formData.get('project_slug') as string
   const tache_id = formData.get('tache_id') as string
-  if (!entry_id) return { error: 'Entrée introuvable.' }
+  if (!entry_id) return
 
   const supabase = await createServerClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser()
-  if (authError || !user) return { error: 'Non connecté.' }
+  if (authError || !user) return
 
-  const { error } = await supabase
+  await supabase
     .from('time_entries')
     .delete()
     .eq('id', entry_id)
     .eq('user_id', user.id)
 
-  if (error) return { error: error.message }
-
   revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
   revalidatePath(`/projects/${project_slug}`)
-  return {}
 }
 
 export async function updateBranchAction(formData: FormData): Promise<void> {
