@@ -6,10 +6,8 @@ export const metadata: Metadata = { title: 'Dashboard' }
 import {
   getProjects,
   getRecentTimeEntries,
-  getProjectTimeTotals,
   type ProjectWithMemberCount,
   type RecentTimeEntry,
-  type ProjectTimeTotal,
 } from '@/lib/queries'
 import { getRegisteredProjectMembers, type ProjectMemberOption } from '@/lib/project-members'
 import { getCalendarEntries } from '@/lib/calendar'
@@ -17,7 +15,6 @@ import { ActivityCalendar } from '@/components/activity-calendar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
 import { FirstProjectDialog } from '@/components/first-project-dialog'
-import { ProjectTimeChart } from '@/components/project-time-chart'
 import { DashboardTimer } from '@/components/dashboard-timer'
 import { ManualTimeEntryForm } from '@/components/manual-time-entry-form'
 import { formatSeconds } from '@/lib/utils'
@@ -33,7 +30,6 @@ export default async function DashboardPage() {
   let projects: ProjectWithMemberCount[] = []
   let availableUsers: ProjectMemberOption[] = []
   let recentEntries: RecentTimeEntry[] = []
-  let projectTimeTotals: ProjectTimeTotal[] = []
 
   const rangeStart = new Date()
   rangeStart.setDate(rangeStart.getDate() - 90)
@@ -60,12 +56,6 @@ export default async function DashboardPage() {
     recentEntries = await getRecentTimeEntries(supabase, 100)
   } catch (err) {
     console.error('[DashboardPage] Failed to load recent time entries:', err)
-  }
-
-  try {
-    projectTimeTotals = await getProjectTimeTotals(supabase)
-  } catch (err) {
-    console.error('[DashboardPage] Failed to load project time totals:', err)
   }
 
   const activeEntry = recentEntries.find((entry) => entry.ended_at === null) ?? null
@@ -168,20 +158,6 @@ export default async function DashboardPage() {
       )}
 
       <ActivityCalendar entries={calendarEntries} currentUserId={user?.id ?? ''} />
-
-      {projectTimeTotals.length > 0 && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold">Temps par projet</h2>
-            <p className="text-sm text-muted-foreground">Total des heures enregistrées sur chaque projet.</p>
-          </div>
-          <Card>
-            <CardContent className="pt-4">
-              <ProjectTimeChart data={projectTimeTotals} />
-            </CardContent>
-          </Card>
-        </section>
-      )}
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
