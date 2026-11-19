@@ -542,7 +542,7 @@ class SupabaseService: ObservableObject {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches")!)
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
-        req.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["project_id": projectId, "name": name, "allocated_hours": allocatedHours]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -552,8 +552,9 @@ class SupabaseService: ObservableObject {
             let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
             throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
         }
-        guard let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-              let id = rows.first?["id"] as? String else {
+        // Récupérer l'ID de la branche créée via une requête séparée
+        let branches: [[String: Any]] = try await getRaw("/rest/v1/branches?project_id=eq.\(projectId)&name=eq.\(name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name)&order=created_at.desc&limit=1&select=id")
+        guard let id = branches.first?["id"] as? String else {
             throw NSError(domain: "Supabase", code: 0, userInfo: [NSLocalizedDescriptionKey: "ID de tâche introuvable"])
         }
         return id
