@@ -76,8 +76,15 @@ export async function createProject(
     throw new Error(error?.message ?? 'Impossible de créer le projet.')
   }
 
+  const projectId = (project as Project).id
+
+  // Always ensure the creator is a member (the RPC only adds p_member_id)
+  await supabase
+    .from('project_members')
+    .upsert({ project_id: projectId, user_id: user.id }, { onConflict: 'project_id,user_id', ignoreDuplicates: true })
+
   if (color) {
-    await supabase.from('projects').update({ color }).eq('id', (project as Project).id)
+    await supabase.from('projects').update({ color }).eq('id', projectId)
   }
 
   return project as Project
