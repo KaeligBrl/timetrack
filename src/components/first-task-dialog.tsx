@@ -1,0 +1,98 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+
+interface Profile {
+  id: string
+  first_name: string | null
+  last_name: string | null
+  full_name: string | null
+  email: string | null
+}
+
+interface FirstTaskDialogProps {
+  projectId: string
+  projectSlug: string
+  profiles: Profile[]
+  action: (formData: FormData) => Promise<void>
+}
+
+export function FirstTaskDialog({ projectId, projectSlug, profiles, action }: FirstTaskDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+
+  useEffect(() => {
+    dialogRef.current?.showModal()
+  }, [])
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setPending(true)
+    setError(null)
+    const fd = new FormData(e.currentTarget)
+    try {
+      await action(fd)
+    } catch {
+      setError('Impossible de créer la tâche.')
+      setPending(false)
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="rounded-xl shadow-2xl p-0 w-full max-w-md backdrop:bg-black/50"
+      style={{ border: 'none' }}
+    >
+      <div className="p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Configurer le projet</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Ce projet n&apos;a pas encore de tâche. Créez-en une pour continuer.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <input type="hidden" name="project_id" value={projectId} />
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">Nom de la tâche</label>
+            <Input name="name" placeholder="ex. Développement front-end" required />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">Heures allouées</label>
+            <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="ex. 10" required />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">Assigner à</label>
+            <select
+              name="assigned_user_id"
+              required
+              defaultValue=""
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+            >
+              <option value="" disabled>Sélectionner un membre…</option>
+              {profiles.map((p) => {
+                const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Utilisateur'
+                return <option key={p.id} value={p.id}>{name}</option>
+              })}
+            </select>
+          </div>
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={pending} className="flex-1">
+              {pending ? 'Création…' : 'Créer la tâche'}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => router.push('/dashboard')}>
+              Annuler
+            </Button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  )
+}

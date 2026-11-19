@@ -26,7 +26,7 @@ struct DashboardView: View {
             case .dashboard, nil:
                 DashboardHomeView(vm: vm, onSelectProject: { p in selection = .project(p) })
             case .project(let p):
-                ProjectDetailView(projectId: p.id, projectName: p.name)
+                ProjectDetailView(projectId: p.id, projectName: p.name, onCancel: { selection = .dashboard })
                     .id(p.id)
             case .timer:
                 TimerPageView()
@@ -178,23 +178,15 @@ struct DashboardHomeView: View {
                     if showCreateProject {
                         TTCard {
                             VStack(alignment: .leading, spacing: 10) {
-                                HStack(spacing: 10) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("Nom du projet").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                                        TextField("Nom du projet", text: $newProjectName)
-                                            .textFieldStyle(.roundedBorder)
-                                            .onChange(of: newProjectName) {
-                                                newProjectSlug = newProjectName.lowercased()
-                                                    .replacing(/[^a-z0-9]+/, with: "-")
-                                                    .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-                                            }
-                                    }
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("Slug").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                                        TextField("slug", text: $newProjectSlug)
-                                            .textFieldStyle(.roundedBorder)
-                                            .frame(maxWidth: 160)
-                                    }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Nom du projet").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                                    TextField("Nom du projet", text: $newProjectName)
+                                        .textFieldStyle(.roundedBorder)
+                                        .onChange(of: newProjectName) {
+                                            newProjectSlug = newProjectName.lowercased()
+                                                .replacing(/[^a-z0-9]+/, with: "-")
+                                                .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+                                        }
                                 }
                                 if let err = createError {
                                     Text(err).font(.system(size: 11)).foregroundStyle(.red)
@@ -208,7 +200,7 @@ struct DashboardHomeView: View {
                                                 newProjectName = ""; newProjectSlug = ""
                                                 withAnimation { showCreateProject = false }
                                                 await vm.load()
-                                            } catch { createError = "Impossible de créer le projet" }
+                                            } catch { createError = error.localizedDescription }
                                         }
                                     }
                                     .buttonStyle(.borderedProminent).tint(Color.ttAccent)

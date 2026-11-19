@@ -149,7 +149,8 @@ class SupabaseService: ObservableObject {
     // ── Profil ────────────────────────────────────────────────────────────────
 
     func getProfile() async throws -> UserProfile? {
-        let profiles: [UserProfile] = try await get("/rest/v1/profiles?select=id,first_name,last_name,full_name,email&limit=1")
+        guard let userId = getUserId() else { return nil }
+        let profiles: [UserProfile] = try await get("/rest/v1/profiles?select=id,first_name,last_name,full_name,email&id=eq.\(userId)&limit=1")
         return profiles.first
     }
 
@@ -391,9 +392,15 @@ class SupabaseService: ObservableObject {
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
         req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
-        let body: [String: Any] = ["name": name, "slug": slug, "status": "active"]
+        var body: [String: Any] = ["name": name, "slug": slug, "status": "active"]
+        if let userId = getUserId() { body["created_by"] = userId }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        _ = try await URLSession.shared.data(for: req)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
     }
 
     // ── Saisie manuelle ───────────────────────────────────────────────────────
@@ -426,9 +433,15 @@ class SupabaseService: ObservableObject {
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
         req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["branch_id": branchId, "user_id": userId]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        _ = try await URLSession.shared.data(for: req)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
     }
 
     func unassignUserFromBranch(branchId: String, userId: String) async throws {
@@ -513,14 +526,37 @@ class SupabaseService: ObservableObject {
         _ = try await URLSession.shared.data(for: req)
     }
 
-    func createBranch(projectId: String, name: String, allocatedHours: Double) async throws {
+    func deleteProject(projectId: String) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects?id=eq.\(projectId)")!)
+        req.httpMethod = "DELETE"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+
+    func createBranch(projectId: String, name: String, allocatedHours: Double) async throws -> String {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches")!)
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
-        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        req.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["project_id": projectId, "name": name, "allocated_hours": allocatedHours]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        _ = try await URLSession.shared.data(for: req)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+        guard let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+              let id = rows.first?["id"] as? String else {
+            throw NSError(domain: "Supabase", code: 0, userInfo: [NSLocalizedDescriptionKey: "ID de tâche introuvable"])
+        }
+        return id
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

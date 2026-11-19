@@ -2,9 +2,11 @@ import SwiftUI
 
 struct ProjectDetailView: View {
     @StateObject private var vm: ProjectDetailViewModel
+    var onCancel: (() -> Void)?
 
-    init(projectId: String, projectName: String) {
+    init(projectId: String, projectName: String, onCancel: (() -> Void)? = nil) {
         _vm = StateObject(wrappedValue: ProjectDetailViewModel(projectId: projectId, projectName: projectName))
+        self.onCancel = onCancel
     }
 
     var body: some View {
@@ -26,6 +28,19 @@ struct ProjectDetailView: View {
                         }
                     }
                     Spacer()
+                    Button(role: .destructive, action: { vm.showDeleteConfirm = true }) {
+                        Label("Supprimer", systemImage: "trash")
+                            .font(.system(size: 12))
+                    }
+                    .buttonStyle(.bordered)
+                    .confirmationDialog("Supprimer ce projet ?", isPresented: $vm.showDeleteConfirm, titleVisibility: .visible) {
+                        Button("Supprimer", role: .destructive) {
+                            Task { await vm.deleteProject(onDeleted: { onCancel?() }) }
+                        }
+                        Button("Annuler", role: .cancel) {}
+                    } message: {
+                        Text("Toutes les tâches et entrées de temps seront supprimées. Cette action est irréversible.")
+                    }
                     if let err = vm.timerError {
                         Text(err).font(.system(size: 11)).foregroundStyle(.red)
                     }
@@ -74,6 +89,81 @@ struct ProjectDetailView: View {
         .overlay {
             if vm.isLoading { ProgressView() }
         }
+        .sheet(isPresented: Binding(
+            get: { !vm.isLoading && vm.branches.isEmpty },
+            set: { _ in }
+        )) {
+            FirstTaskSheet(vm: vm, onCancel: onCancel)
+        }
+    }
+}
+
+// ── Sheet première tâche obligatoire ─────────────────────────────────────────
+
+struct FirstTaskSheet: View {
+    @ObservedObject var vm: ProjectDetailViewModel
+    @Environment(\.dismiss) private var dismiss
+    var onCancel: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Configurer le projet")
+                    .font(.system(size: 18, weight: .bold))
+                Text("Ce projet n'a pas encore de tâche. Créez-en une pour continuer.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.ttMuted)
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Nom de la tâche").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                    TextField("ex. Développement front-end", text: $vm.newBranchName)
+                        .textFieldStyle(.roundedBorder)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Heures allouées").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                    TextField("ex. 10", text: $vm.newBranchHours)
+                        .textFieldStyle(.roundedBorder)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Assigner à").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                    Picker("Assigner à", selection: $vm.newBranchAssignedUserId) {
+                        Text("Sélectionner un membre…").tag("")
+                        ForEach(vm.allUsers, id: \.id) { u in
+                            Text(u.displayName).tag(u.id)
+                        }
+                    }
+                    .labelsHidden()
+                }
+            }
+
+            if let err = vm.errorMessage {
+                Text(err).font(.system(size: 11)).foregroundStyle(.red)
+            }
+
+            Button(action: { Task { await vm.createBranch() } }) {
+                if vm.isSaving {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text("Créer la tâche")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color.ttAccent)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(vm.isSaving || vm.newBranchName.isEmpty || vm.newBranchHours.isEmpty || vm.newBranchAssignedUserId.isEmpty)
+
+            Button("Annuler") { dismiss(); onCancel?() }
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
+        }
+        .padding(28)
+        .frame(minWidth: 380)
     }
 }
 
@@ -322,6 +412,16 @@ struct CreateBranchSection: View {
                                     .frame(maxWidth: 120)
                             }
                         }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Assigner à").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                            Picker("Assigner à", selection: $vm.newBranchAssignedUserId) {
+                                Text("Sélectionner un membre…").tag("")
+                                ForEach(vm.allUsers, id: \.id) { u in
+                                    Text(u.displayName).tag(u.id)
+                                }
+                            }
+                            .labelsHidden()
+                        }
                         if let err = vm.errorMessage {
                             Text(err).font(.system(size: 11)).foregroundStyle(.red)
                         }
@@ -342,7 +442,7 @@ struct CreateBranchSection: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .disabled(vm.isSaving || vm.newBranchName.isEmpty || vm.newBranchHours.isEmpty)
+                        .disabled(vm.isSaving || vm.newBranchName.isEmpty || vm.newBranchHours.isEmpty || vm.newBranchAssignedUserId.isEmpty)
                     }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))

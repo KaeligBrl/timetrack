@@ -11,8 +11,11 @@ class ProjectDetailViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var newBranchName = ""
     @Published var newBranchHours = ""
+    @Published var newBranchAssignedUserId: String = ""
+    @Published var allUsers: [ProjectMember] = []
     @Published var isSaving = false
     @Published var saveSuccess = false
+    @Published var showDeleteConfirm = false
 
     let projectId: String
     let projectName: String
@@ -29,10 +32,12 @@ class ProjectDetailViewModel: ObservableObject {
             async let branchesTask = SupabaseService.shared.getBranchesWithAssignments(projectId: projectId)
             async let membersTask = SupabaseService.shared.getProjectMembers(projectId: projectId)
             async let historyTask = SupabaseService.shared.getProjectHistory(projectId: projectId)
+            async let usersTask = SupabaseService.shared.getAllUsers()
 
             var rawBranches = try await branchesTask
             members = try await membersTask
             history = try await historyTask
+            allUsers = (try? await usersTask) ?? []
 
             let ids = rawBranches.map { $0.id }
             let secsMap = try await SupabaseService.shared.getCompletedSecondsPerBranch(branchIds: ids)
@@ -70,13 +75,26 @@ class ProjectDetailViewModel: ObservableObject {
         isSaving = true
         defer { isSaving = false }
         do {
-            try await SupabaseService.shared.createBranch(projectId: projectId, name: newBranchName, allocatedHours: hours)
+            let branchId = try await SupabaseService.shared.createBranch(projectId: projectId, name: newBranchName, allocatedHours: hours)
+            if !newBranchAssignedUserId.isEmpty {
+                try? await SupabaseService.shared.assignUserToBranch(branchId: branchId, userId: newBranchAssignedUserId)
+            }
             newBranchName = ""
             newBranchHours = ""
+            newBranchAssignedUserId = ""
             saveSuccess = true
             await load()
         } catch {
-            errorMessage = "Impossible de créer la tâche"
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func deleteProject(onDeleted: @escaping () -> Void) async {
+        do {
+            try await SupabaseService.shared.deleteProject(projectId: projectId)
+            onDeleted()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 

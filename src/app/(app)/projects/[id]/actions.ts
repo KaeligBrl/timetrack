@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { createBranch, assignUserToBranch, addProjectMember, removeProjectMember } from '@/lib/queries'
 
@@ -28,7 +29,21 @@ export async function createBranchAction(formData: FormData): Promise<{ error?: 
 }
 
 export async function createBranchFormAction(formData: FormData): Promise<void> {
-  await createBranchAction(formData)
+  const project_id = formData.get('project_id') as string
+  const name = formData.get('name') as string
+  const allocated_hours = parseFloat(formData.get('allocated_hours') as string)
+  const assigned_user_id = (formData.get('assigned_user_id') as string | null)?.trim() || null
+
+  if (!project_id || !name || isNaN(allocated_hours)) return
+
+  const supabase = await createServerClient()
+  const branch = await createBranch(supabase, project_id, name, allocated_hours)
+
+  if (assigned_user_id && branch?.id) {
+    await assignUserToBranch(supabase, branch.id, assigned_user_id)
+  }
+
+  revalidatePath('/projects/[id]', 'page')
 }
 
 /**
@@ -85,4 +100,17 @@ export async function assignUserFormAction(formData: FormData): Promise<void> {
   const supabase = await createServerClient()
   await assignUserToBranch(supabase, branch_id, user_id)
   revalidatePath('/projects/[id]', 'page')
+}
+
+export async function deleteProjectAction(formData: FormData): Promise<void> {
+  const project_id = (formData.get('project_id') as string | null)?.trim()
+  if (!project_id) return
+
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
+  await supabase.from('projects').delete().eq('id', project_id).eq('created_by', user.id)
+  revalidatePath('/dashboard')
+  redirect('/dashboard')
 }

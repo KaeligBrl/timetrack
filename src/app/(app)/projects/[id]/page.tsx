@@ -12,6 +12,8 @@ import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
 import { HistoryTable } from '@/components/history-table'
 import { ProjectMembersManager } from '@/components/project-members-manager'
+import { FirstTaskDialog } from '@/components/first-task-dialog'
+import { DeleteProjectButton } from '@/components/delete-project-button'
 import { createBranchFormAction, assignUserFormAction } from './actions'
 
 interface ProjectDetailPageProps {
@@ -35,6 +37,11 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   rangeEnd.setDate(rangeEnd.getDate() + 90)
   rangeEnd.setHours(23, 59, 59, 999)
 
+  const { data: allProfiles } = await supabase
+    .from('profiles')
+    .select('id, first_name, last_name, full_name, email')
+    .order('full_name')
+
   const [historySessions, projectMembers, availableMembers, calendarEntries] = await Promise.all([
     getHistory(supabase, projectWithStats.id),
     getProjectMembers(supabase, projectWithStats.id),
@@ -54,11 +61,22 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold">{project.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}
-        </p>
+      {branches.length === 0 && (
+        <FirstTaskDialog
+          projectId={project.id}
+          projectSlug={project.slug}
+          profiles={allProfiles ?? []}
+          action={createBranchFormAction}
+        />
+      )}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">{project.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}
+          </p>
+        </div>
+        {canManageMembers && <DeleteProjectButton projectId={project.id} />}
       </div>
 
       <BudgetOverviewCard
@@ -113,6 +131,13 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 <input type="hidden" name="project_id" value={projectWithStats.id} />
                 <Input name="name" placeholder="Nom de la tâche" required />
                 <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Heures allouées" required />
+                <select name="assigned_user_id" required defaultValue="" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                  <option value="" disabled>Sélectionner un membre…</option>
+                  {(allProfiles ?? []).map((p) => {
+                    const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Utilisateur'
+                    return <option key={p.id} value={p.id}>{name}</option>
+                  })}
+                </select>
                 <Button type="submit">Créer la tâche</Button>
               </form>
             </CardContent>
