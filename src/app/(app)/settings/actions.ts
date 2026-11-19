@@ -26,7 +26,8 @@ export async function deleteUserAction(formData: FormData) {
   if (userError || !user) redirect('/login')
   if (targetId === user.id) redirect('/settings?team=error')
 
-  const { error } = await supabase.rpc('admin_delete_user', { p_user_id: targetId })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).rpc('admin_delete_user', { p_user_id: targetId })
   if (error) { console.error('[deleteUserAction]', error.message); redirect('/settings?team=error') }
   redirect('/settings?team=deleted')
 }

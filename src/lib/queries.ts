@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import type { Project, Branch, BranchWithAssignments, TimeEntry } from '@/types/database'
-import { groupIntoSessions, type HistorySession } from './budget'
+import type { HistorySession } from './budget'
 
 export type { HistorySession }
 

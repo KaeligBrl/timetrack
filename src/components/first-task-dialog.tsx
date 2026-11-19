@@ -16,12 +16,11 @@ interface Profile {
 
 interface FirstTaskDialogProps {
   projectId: string
-  projectSlug: string
   profiles: Profile[]
   action: (formData: FormData) => Promise<void>
 }
 
-export function FirstTaskDialog({ projectId, projectSlug, profiles, action }: FirstTaskDialogProps) {
+export function FirstTaskDialog({ projectId, profiles, action }: FirstTaskDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)

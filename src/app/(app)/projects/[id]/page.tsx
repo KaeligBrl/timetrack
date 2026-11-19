@@ -65,7 +65,6 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       {branches.length === 0 && (
         <FirstTaskDialog
           projectId={project.id}
-          projectSlug={project.slug}
           profiles={allProfiles ?? []}
           action={createBranchFormAction}
         />

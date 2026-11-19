@@ -74,7 +74,6 @@ function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
   const merged: MergedEntry[] = []
   for (const entry of sorted) {
     const entryStart = new Date(entry.started_at)
-    const entryEnd = entry.ended_at ? new Date(entry.ended_at) : new Date()
     const last = merged[merged.length - 1]
     if (last && last.branch_id === entry.branch_id) {
       const lastEnd = last.ended_at ? new Date(last.ended_at) : new Date()
