@@ -108,10 +108,14 @@ export default async function DashboardPage() {
 
         {projects.length === 0 ? (
           <Card>
-            <CardContent className="py-8 text-center">
+            <CardContent className="py-10 text-center space-y-3">
+              <p className="text-sm font-medium">Vous n&apos;avez pas encore de projet.</p>
               <p className="text-sm text-muted-foreground">
-                Aucun projet actif. Créez votre premier projet.
+                Créez votre premier projet pour commencer à suivre votre temps.
               </p>
+              <div className="flex justify-center pt-1">
+                <CreateProjectDialog availableUsers={availableUsers} />
+              </div>
             </CardContent>
           </Card>
         ) : (
@@ -123,24 +127,28 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Suivi du temps</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Retrouvez vos heures et gérez votre activité.
-        </p>
-      </div>
+      {projects.length > 0 && (
+        <>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Suivi du temps</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Retrouvez vos heures et gérez votre activité.
+            </p>
+          </div>
 
-      <DashboardTimer
-        projects={projects}
-        initialEntry={activeEntry}
-        projectName={activeEntry?.branches.projects.name ?? null}
-        branchName={activeEntry?.branches.name ?? null}
-        userId={user?.id ?? ''}
-      />
+          <DashboardTimer
+            projects={projects}
+            initialEntry={activeEntry}
+            projectName={activeEntry?.branches.projects.name ?? null}
+            branchName={activeEntry?.branches.name ?? null}
+            userId={user?.id ?? ''}
+          />
 
-      <div className="flex justify-end">
-        <ManualTimeEntryForm projects={projects} />
-      </div>
+          <div className="flex justify-end">
+            <ManualTimeEntryForm projects={projects} />
+          </div>
+        </>
+      )}
 
       <ActivityCalendar entries={calendarEntries} currentUserId={user?.id ?? ''} />
 
