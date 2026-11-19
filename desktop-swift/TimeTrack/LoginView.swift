@@ -24,7 +24,7 @@ struct LoginView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(Color.ttAccent)
                 }
-                Text("TimeTrack")
+                Text("BamTime")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Color.ttText)
             }

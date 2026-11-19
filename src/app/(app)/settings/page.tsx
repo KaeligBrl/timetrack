@@ -1,5 +1,8 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+
+export const metadata: Metadata = { title: 'Paramètres' }
 import { createServerClient } from '@/lib/supabase/server'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -107,7 +110,7 @@ export default async function SettingsPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Paramètres</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Configurez votre espace de travail TimeTrack.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Configurez votre espace de travail SheTime.</p>
       </div>
       <SettingsTabs tabs={[
         { id: 'preferences', label: 'Préférences', content: <PreferencesForm /> },

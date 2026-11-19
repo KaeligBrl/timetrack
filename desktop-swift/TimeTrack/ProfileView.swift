@@ -44,7 +44,7 @@ struct ProfileView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Mon profil").font(.largeTitle.bold())
-                    Text("Gérez les informations associées à votre compte TimeTrack.")
+                    Text("Gérez les informations associées à votre compte BamTime.")
                         .foregroundStyle(.secondary)
                 }
 

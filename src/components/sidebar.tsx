@@ -28,7 +28,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   return (
     <aside className="flex w-56 flex-col border-r bg-card px-4 py-6">
       <div className="mb-8">
-        <span className="text-lg font-semibold">TimeTrack</span>
+        <span className="text-lg font-semibold">SheTime</span>
       </div>
 
       <nav className="flex-1 space-y-2">

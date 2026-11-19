@@ -10,8 +10,10 @@
 	<string>fr.shebam.timetrack</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleDisplayName</key>
+	<string>BamTime</string>
 	<key>CFBundleName</key>
-	<string>TimeTrack</string>
+	<string>BamTime</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -28,7 +30,7 @@
 		<true/>
 	</dict>
 	<key>NSHumanReadableCopyright</key>
-	<string>TimeTrack</string>
+	<string>BamTime</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

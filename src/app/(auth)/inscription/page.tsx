@@ -45,7 +45,7 @@ export default function SignupPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl">Créer un compte TimeTrack</CardTitle>
+          <CardTitle className="text-2xl">Créer un compte SheTime</CardTitle>
           <CardDescription>Renseignez vos informations pour rejoindre l’application.</CardDescription>
         </CardHeader>
         <CardContent>

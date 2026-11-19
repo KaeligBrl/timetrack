@@ -1,5 +1,8 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
+
+export const metadata: Metadata = { title: 'Mon profil' }
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,7 +17,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div><h1 className="text-2xl font-semibold">Mon profil</h1><p className="mt-1 text-sm text-muted-foreground">Gérez les informations associées à votre compte TimeTrack.</p></div>
+      <div><h1 className="text-2xl font-semibold">Mon profil</h1><p className="mt-1 text-sm text-muted-foreground">Gérez les informations associées à votre compte SheTime.</p></div>
       <Card>
         <CardHeader><CardTitle>Informations personnelles</CardTitle><CardDescription>Votre prénom et votre nom seront affichés dans les branches et l’historique du projet.</CardDescription></CardHeader>
         <CardContent>

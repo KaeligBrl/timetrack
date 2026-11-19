@@ -39,12 +39,14 @@ struct Project: Codable, Identifiable, Hashable {
     let name: String
     let slug: String
     let status: String
+    let color: String?
 }
 
 struct Branch: Codable, Identifiable {
     let id: String
     let name: String
     let project_id: String
+    let color: String?
     let projects: BranchProject?
 
     struct BranchProject: Codable {
@@ -76,6 +78,7 @@ struct BranchWithStats: Codable, Identifiable {
     let name: String
     let project_id: String
     let allocated_hours: Double?
+    let color: String?
     let branch_assignments: [BranchAssignment]
     var logged_seconds: Int = 0
 
@@ -150,6 +153,7 @@ struct CalendarEntry: Identifiable {
     let endedAt: Date
     let durationSeconds: Int
     let branchName: String
+    let branchColor: String?
     let projectId: String
     let projectName: String
     let projectSlug: String

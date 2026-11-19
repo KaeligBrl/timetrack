@@ -89,7 +89,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Paramètres").font(.largeTitle.bold())
-                    Text("Configuration de votre espace TimeTrack.").foregroundStyle(.secondary)
+                    Text("Configuration de votre espace BamTime.").foregroundStyle(.secondary)
                 }
 
                 TabView {
@@ -262,18 +262,13 @@ struct ProjectsTab: View {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Créer un projet").font(.system(size: 13, weight: .semibold))
-                        HStack(spacing: 10) {
-                            TextField("Nom du projet", text: $newProjectName)
-                                .textFieldStyle(.roundedBorder)
-                                .onChange(of: newProjectName) {
-                                    newProjectSlug = newProjectName.lowercased()
-                                        .replacing(/[^a-z0-9]+/, with: "-")
-                                        .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-                                }
-                            TextField("slug", text: $newProjectSlug)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(maxWidth: 200)
-                        }
+                        TextField("Nom du projet", text: $newProjectName)
+                            .textFieldStyle(.roundedBorder)
+                            .onChange(of: newProjectName) {
+                                newProjectSlug = newProjectName.lowercased()
+                                    .replacing(/[^a-z0-9]+/, with: "-")
+                                    .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+                            }
                         if let err = createError {
                             Text(err).font(.system(size: 11)).foregroundStyle(.red)
                         }
@@ -286,7 +281,7 @@ struct ProjectsTab: View {
                                         newProjectName = ""; newProjectSlug = ""
                                         showCreateProject = false
                                         await vm.load()
-                                    } catch { createError = "Impossible de créer le projet" }
+                                    } catch { createError = error.localizedDescription }
                                 }
                             }
                             .buttonStyle(.borderedProminent).tint(.teal)

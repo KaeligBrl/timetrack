@@ -174,11 +174,11 @@ class SupabaseService: ObservableObject {
     // ── Projets ───────────────────────────────────────────────────────────────
 
     func getProjects() async throws -> [Project] {
-        try await get("/rest/v1/projects?select=id,name,slug,status&status=eq.active&order=name")
+        try await get("/rest/v1/projects?select=id,name,slug,status,color&status=eq.active&order=name")
     }
 
     func getBranches(projectId: String) async throws -> [Branch] {
-        try await get("/rest/v1/branches?select=id,name,project_id,projects(name)&project_id=eq.\(projectId)&order=name")
+        try await get("/rest/v1/branches?select=id,name,project_id,color,projects(name)&project_id=eq.\(projectId)&order=name")
     }
 
     // ── Project detail ────────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ class SupabaseService: ObservableObject {
 
     func getBranchesWithAssignments(projectId: String) async throws -> [BranchWithStats] {
         let encoded = projectId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? projectId
-        let raw: [[String: Any]] = try await getRaw("/rest/v1/branches?select=id,name,project_id,allocated_hours,branch_assignments(user_id,profiles(first_name,last_name,full_name))&project_id=eq.\(encoded)&order=name")
+        let raw: [[String: Any]] = try await getRaw("/rest/v1/branches?select=id,name,project_id,allocated_hours,color,branch_assignments(user_id,profiles(first_name,last_name,full_name))&project_id=eq.\(encoded)&order=name")
 
         return raw.compactMap { dict -> BranchWithStats? in
             guard let id = dict["id"] as? String,
@@ -208,19 +208,21 @@ class SupabaseService: ObservableObject {
                 )
                 return BranchWithStats.BranchAssignment(user_id: uid, profiles: p)
             }
+            let color = dict["color"] as? String
             return BranchWithStats(id: id, name: name, project_id: project_id,
-                                   allocated_hours: allocated_hours,
+                                   allocated_hours: allocated_hours, color: color,
                                    branch_assignments: assignments)
         }
     }
 
-    func updateBranch(branchId: String, name: String, allocatedHours: Double) async throws {
+    func updateBranch(branchId: String, name: String, allocatedHours: Double, color: String? = nil) async throws {
         guard let token = accessToken else { return }
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches?id=eq.\(branchId)")!)
         req.httpMethod = "PATCH"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
         req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
-        let body: [String: Any] = ["name": name, "allocated_hours": allocatedHours]
+        var body: [String: Any] = ["name": name, "allocated_hours": allocatedHours]
+        if let color { body["color"] = color } else { body["color"] = NSNull() }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -347,7 +349,7 @@ class SupabaseService: ObservableObject {
         let fromStr = iso.string(from: from).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         let toStr   = iso.string(from: to).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
 
-        var path = "/rest/v1/time_entries?select=id,branch_id,user_id,started_at,ended_at,duration_seconds,branches!inner(id,name,project_id,projects(id,name,slug)),profiles(id,full_name,email)"
+        var path = "/rest/v1/time_entries?select=id,branch_id,user_id,started_at,ended_at,duration_seconds,branches!inner(id,name,project_id,color,projects(id,name,slug)),profiles(id,full_name,email)"
         path += "&started_at=gte.\(fromStr)&started_at=lte.\(toStr)"
         path += "&ended_at=not.is.null&order=started_at.asc"
         if ownOnly, let uid = getUserId() {
@@ -377,6 +379,7 @@ class SupabaseService: ObservableObject {
                 startedAt: start, endedAt: end,
                 durationSeconds: row["duration_seconds"] as? Int ?? 0,
                 branchName:  branch?["name"]  as? String ?? "—",
+                branchColor: branch?["color"]  as? String,
                 projectId:   pid,
                 projectName: project?["name"] as? String ?? "—",
                 projectSlug: project?["slug"] as? String ?? "",
@@ -387,13 +390,16 @@ class SupabaseService: ObservableObject {
 
     // ── Créer un projet ───────────────────────────────────────────────────────
 
-    func createProject(name: String, slug: String) async throws {
+    func createProject(name: String, slug: String, color: String? = nil) async throws {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects")!)
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
-        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        req.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         var body: [String: Any] = ["name": name, "slug": slug, "status": "active"]
-        if let userId = getUserId() { body["created_by"] = userId }
+        guard let userId = getUserId() else { return }
+        body["created_by"] = userId
+        if let color { body["color"] = color }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -401,9 +407,64 @@ class SupabaseService: ObservableObject {
             let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
             throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
         }
+        // Add creator as project member — fetch project id by slug
+        let encodedSlug = slug.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? slug
+        let created: [Project] = (try? await get("/rest/v1/projects?select=id,name,slug,status,color&slug=eq.\(encodedSlug)&limit=1")) ?? []
+        if let projectId = created.first?.id {
+            var memberReq = URLRequest(url: URL(string: "\(baseURL)/rest/v1/project_members")!)
+            memberReq.httpMethod = "POST"
+            authHeaders().forEach { memberReq.setValue($1, forHTTPHeaderField: $0) }
+            memberReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            memberReq.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+            memberReq.httpBody = try? JSONSerialization.data(withJSONObject: ["project_id": projectId, "user_id": userId])
+            _ = try? await URLSession.shared.data(for: memberReq)
+        }
+    }
+
+    func updateProjectColor(projectId: String, color: String?) async throws {
+        let encoded = projectId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? projectId
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects?id=eq.\(encoded)")!)
+        req.httpMethod = "PATCH"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let body: [String: Any?] = ["color": color]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        _ = try await URLSession.shared.data(for: req)
+    }
+
+    func updateBranchColor(branchId: String, color: String?) async throws {
+        let encoded = branchId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? branchId
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches?id=eq.\(encoded)")!)
+        req.httpMethod = "PATCH"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let body: [String: Any?] = ["color": color]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        _ = try await URLSession.shared.data(for: req)
     }
 
     // ── Saisie manuelle ───────────────────────────────────────────────────────
+
+    func updateTimeEntryEnd(entryId: String, endedAt: Date) async throws {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/extend_time_entry")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: [
+            "entry_id":    entryId,
+            "new_ended_at": iso.string(from: endedAt)
+        ])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            throw NSError(domain: "Supabase", code: status,
+                          userInfo: [NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "error"])
+        }
+    }
 
     func createManualEntry(branchId: String, startedAt: Date, endedAt: Date) async throws {
         let iso = ISO8601DateFormatter()
@@ -538,13 +599,14 @@ class SupabaseService: ObservableObject {
         }
     }
 
-    func createBranch(projectId: String, name: String, allocatedHours: Double) async throws -> String {
+    func createBranch(projectId: String, name: String, allocatedHours: Double, color: String? = nil) async throws -> String {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches")!)
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
         req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any] = ["project_id": projectId, "name": name, "allocated_hours": allocatedHours]
+        var body: [String: Any] = ["project_id": projectId, "name": name, "allocated_hours": allocatedHours]
+        if let color { body["color"] = color }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

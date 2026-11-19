@@ -12,11 +12,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "clock", accessibilityDescription: "TimeTrack")
+            button.image = NSImage(systemSymbolName: "clock", accessibilityDescription: "BamTime")
             button.image?.isTemplate = true
             button.action = #selector(togglePopover)
             button.target = self
-            button.toolTip = "TimeTrack — raccourci Timer"
+            button.toolTip = "BamTime — raccourci Timer"
         }
 
         popover = NSPopover()
@@ -71,7 +71,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "TimeTrack"
+        window.title = "BamTime"
         window.titlebarAppearsTransparent = false
         window.center()
         window.setFrameAutosaveName("DashboardWindow")

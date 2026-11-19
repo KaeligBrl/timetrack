@@ -12,6 +12,7 @@ class ProjectDetailViewModel: ObservableObject {
     @Published var newBranchName = ""
     @Published var newBranchHours = ""
     @Published var newBranchAssignedUserId: String = ""
+    @Published var newBranchColor: String? = nil
     @Published var allUsers: [ProjectMember] = []
     @Published var isSaving = false
     @Published var saveSuccess = false
@@ -75,13 +76,14 @@ class ProjectDetailViewModel: ObservableObject {
         isSaving = true
         defer { isSaving = false }
         do {
-            let branchId = try await SupabaseService.shared.createBranch(projectId: projectId, name: newBranchName, allocatedHours: hours)
+            let branchId = try await SupabaseService.shared.createBranch(projectId: projectId, name: newBranchName, allocatedHours: hours, color: newBranchColor)
             if !newBranchAssignedUserId.isEmpty {
                 try? await SupabaseService.shared.assignUserToBranch(branchId: branchId, userId: newBranchAssignedUserId)
             }
             newBranchName = ""
             newBranchHours = ""
             newBranchAssignedUserId = ""
+            newBranchColor = nil
             saveSuccess = true
             await load()
         } catch {

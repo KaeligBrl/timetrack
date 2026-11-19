@@ -43,7 +43,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl">TimeTrack</CardTitle>
+          <CardTitle className="text-2xl">SheTime</CardTitle>
           <CardDescription>
             Connectez-vous à votre compte
           </CardDescription>

@@ -133,7 +133,7 @@ export function ProjectMembersManager({
               <div>
                 <h2 id="add-project-member-title" className="text-lg font-semibold">Ajouter un membre</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Choisissez un utilisateur déjà inscrit sur TimeTrack.
+                  Choisissez un utilisateur déjà inscrit sur SheTime.
                 </p>
               </div>
               <button

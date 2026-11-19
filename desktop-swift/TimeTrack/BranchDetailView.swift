@@ -6,6 +6,7 @@ import SwiftUI
 class BranchDetailViewModel: ObservableObject {
     @Published var editName: String
     @Published var editHours: String
+    @Published var editColor: String?
     @Published var isSaving = false
     @Published var isDeleting = false
     @Published var errorMessage: String?
@@ -27,6 +28,7 @@ class BranchDetailViewModel: ObservableObject {
         self.editHours = branch.allocated_hours.map { h in
             h.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(h)) : String(h)
         } ?? ""
+        self.editColor = branch.color
     }
 
     func save() async {
@@ -40,10 +42,18 @@ class BranchDetailViewModel: ObservableObject {
         errorMessage = nil
         defer { isSaving = false }
         do {
-            try await SupabaseService.shared.updateBranch(branchId: branch.id, name: editName, allocatedHours: hours)
+            try await SupabaseService.shared.updateBranch(branchId: branch.id, name: editName, allocatedHours: hours, color: editColor)
             saveSuccess = true
         } catch {
             errorMessage = "Impossible de modifier : \(error.localizedDescription)"
+        }
+    }
+
+    func saveColor(_ color: String?) async {
+        do {
+            try await SupabaseService.shared.updateBranchColor(branchId: branch.id, color: color)
+        } catch {
+            errorMessage = "Couleur non enregistrée : \(error.localizedDescription)"
         }
     }
 
@@ -171,6 +181,10 @@ struct BranchDetailView: View {
                             TextField("ex. 10", text: $vm.editHours)
                                 .textFieldStyle(.roundedBorder)
                         }
+                        ColorPaletteView(selectedColor: $vm.editColor, label: "Couleur (optionnel)")
+                            .onChange(of: vm.editColor) { _, newColor in
+                                Task { await vm.saveColor(newColor) }
+                            }
                         if let err = vm.errorMessage {
                             Text(err).font(.system(size: 11)).foregroundStyle(.red)
                         }

@@ -1,5 +1,13 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+
+export async function generateMetadata({ params }: { params: Promise<{ tacheId: string }> }): Promise<Metadata> {
+  const { tacheId } = await params
+  const supabase = await createServerClient()
+  const { data } = await supabase.from('branches').select('name').eq('id', tacheId).single()
+  return { title: data?.name ?? 'Tâche' }
+}
 import { ChevronLeft } from 'lucide-react'
 import { createServerClient } from '@/lib/supabase/server'
 import { getBranchById, getHistory } from '@/lib/queries'

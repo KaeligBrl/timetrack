@@ -27,19 +27,25 @@ struct AvatarView: View {
     let name: String
     var size: CGFloat = 34
     var colorIndex: Int = 0
+    var hexColor: String? = nil  // prioritaire sur colorIndex
 
-    private var pair: (bg: Color, fg: Color) {
-        Color.ttAvatarColors[colorIndex % Color.ttAvatarColors.count]
+    private var bgColor: Color {
+        if let hex = hexColor, !hex.isEmpty { return Color(hex: hex) }
+        return Color.ttAvatarColors[colorIndex % Color.ttAvatarColors.count].bg
+    }
+    private var fgColor: Color {
+        if hexColor != nil { return .white }
+        return Color.ttAvatarColors[colorIndex % Color.ttAvatarColors.count].fg
     }
 
     var body: some View {
         Circle()
-            .fill(pair.bg)
+            .fill(bgColor)
             .frame(width: size, height: size)
             .overlay(
                 Text(String(name.prefix(1)).uppercased())
                     .font(.system(size: size * 0.35, weight: .bold))
-                    .foregroundStyle(pair.fg)
+                    .foregroundStyle(fgColor)
             )
     }
 }

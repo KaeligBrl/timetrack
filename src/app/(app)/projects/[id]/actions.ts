@@ -48,7 +48,7 @@ export async function createBranchFormAction(formData: FormData): Promise<void> 
 }
 
 /**
- * Adds an existing TimeTrack user to the current project.
+ * Adds an existing SheTime user to the current project.
  * Supabase RLS ensures that only the project creator can perform this action.
  */
 export async function addProjectMemberAction(formData: FormData): Promise<void> {

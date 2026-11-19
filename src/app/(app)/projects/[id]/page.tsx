@@ -1,5 +1,13 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const supabase = await createServerClient()
+  const { data } = await supabase.from('projects').select('name').eq('slug', id).single()
+  return { title: data?.name ?? 'Projet' }
+}
 import { getProjectWithStats, getHistory } from '@/lib/queries'
 import { getProjectMembers, getAvailableProjectMembers } from '@/lib/project-members'
 import { getCalendarEntries } from '@/lib/calendar'

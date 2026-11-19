@@ -12,6 +12,7 @@ class TimerViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String? = nil
     @Published var isPaused = false
+    @Published var allUsers: [ProjectMember] = []
 
     private var timer: AnyCancellable?
     private var pollTimer: AnyCancellable?
@@ -57,7 +58,9 @@ class TimerViewModel: ObservableObject {
         do {
             async let p = SupabaseService.shared.getProjects()
             async let a = SupabaseService.shared.getActiveTimer()
+            async let u = SupabaseService.shared.getAllUsers()
             projects = try await p
+            allUsers = (try? await u) ?? []
             activeEntry = try await a
             if let entry = activeEntry {
                 startDate = Self.parseDate(entry.started_at)
@@ -123,6 +126,14 @@ class TimerViewModel: ObservableObject {
             branches[project.id] = try await SupabaseService.shared.getBranches(projectId: project.id)
         } catch {}
         loadingBranches = nil
+    }
+
+    func createBranch(projectId: String, name: String, allocatedHours: Double, userId: String) async throws {
+        let branchId = try await SupabaseService.shared.createBranch(projectId: projectId, name: name, allocatedHours: allocatedHours)
+        if !userId.isEmpty {
+            try? await SupabaseService.shared.assignUserToBranch(branchId: branchId, userId: userId)
+        }
+        branches[projectId] = try await SupabaseService.shared.getBranches(projectId: projectId)
     }
 
     func start(branch: Branch) async {

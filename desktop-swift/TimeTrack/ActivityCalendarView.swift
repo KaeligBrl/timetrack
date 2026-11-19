@@ -94,8 +94,10 @@ class ActivityCalendarViewModel: ObservableObject {
 
     struct MergedBlock: Identifiable {
         let id: String
+        var lastEntryId: String
         let branchId: String
         let branchName: String
+        let branchColor: String?
         let projectName: String
         let startedAt: Date
         var endedAt: Date
@@ -104,27 +106,39 @@ class ActivityCalendarViewModel: ObservableObject {
     }
 
     private func mergeConsecutive(_ sorted: [CalendarEntry]) -> [MergedBlock] {
-        let gapSeconds: Double = 10 * 60 // 10 min
-        var result: [MergedBlock] = []
+        // Un seul bloc par tâche par jour, durée totale cumulée
+        var byBranch: [String: MergedBlock] = [:]
+        var order: [String] = []
         for entry in sorted {
-            let entryEnd = entry.endedAt
-            if var last = result.last,
-               last.branchId == entry.branchId,
-               entry.startedAt.timeIntervalSince(last.endedAt) <= gapSeconds {
-                last.endedAt     = entryEnd
-                last.totalSeconds += entry.durationSeconds
-                last.count       += 1
-                result[result.count - 1] = last
+            if var existing = byBranch[entry.branchId] {
+                if entry.endedAt > existing.endedAt { existing.endedAt = entry.endedAt }
+                existing.lastEntryId   = entry.id
+                existing.totalSeconds += entry.durationSeconds
+                existing.count        += 1
+                byBranch[entry.branchId] = existing
             } else {
-                result.append(MergedBlock(
-                    id: entry.id, branchId: entry.branchId,
-                    branchName: entry.branchName, projectName: entry.projectName,
-                    startedAt: entry.startedAt, endedAt: entryEnd,
+                order.append(entry.branchId)
+                byBranch[entry.branchId] = MergedBlock(
+                    id: entry.id, lastEntryId: entry.id, branchId: entry.branchId,
+                    branchName: entry.branchName, branchColor: entry.branchColor,
+                    projectName: entry.projectName,
+                    startedAt: entry.startedAt, endedAt: entry.endedAt,
                     totalSeconds: entry.durationSeconds, count: 1
-                ))
+                )
             }
         }
-        return result
+        return order.compactMap { byBranch[$0] }
+    }
+
+    func updateBlockEnd(blockId: String, day: Date, newEndedAt: Date) async {
+        let blocks = entriesFor(day: day)
+        guard let block = blocks.first(where: { $0.id == blockId }) else { return }
+        do {
+            try await SupabaseService.shared.updateTimeEntryEnd(entryId: block.lastEntryId, endedAt: newEndedAt)
+            await load()
+        } catch {
+            print("updateBlockEnd error:", error)
+        }
     }
 
     func totalSecondsFor(day: Date) -> Int {
@@ -378,47 +392,29 @@ struct WeekDayColumn: View {
                     }
                 }
 
-                // Blocs fusionnés
-                ForEach(entries) { block in
-                    let cal = Calendar.current
-                    let startH2 = Double(cal.component(.hour, from: block.startedAt))
-                              + Double(cal.component(.minute, from: block.startedAt)) / 60.0
-                    let endH2   = Double(cal.component(.hour, from: block.endedAt))
-                              + Double(cal.component(.minute, from: block.endedAt)) / 60.0
-
-                    let clippedStart = max(startH2, dayStartHour)
-                    let clippedEnd   = min(endH2,   dayEndHour)
-                    if clippedEnd > clippedStart {
-                        let offsetY = CGFloat(clippedStart - dayStartHour) * hourHeight
-                        let blockH  = max(16, CGFloat(clippedEnd - clippedStart) * hourHeight)
-
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 3) {
-                                if block.count > 1 {
-                                    Text("\(block.count)×")
-                                        .font(.system(size: 8, weight: .bold))
-                                        .padding(.horizontal, 2)
-                                        .background(Color.white.opacity(0.3))
-                                        .clipShape(RoundedRectangle(cornerRadius: 2))
-                                }
-                                Text(block.branchName)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .lineLimit(1)
-                            }
-                            if blockH > 28 {
-                                Text(vm.formatDuration(block.totalSeconds))
-                                    .font(.system(size: 9))
-                            }
-                        }
-                        .padding(.horizontal, 3)
-                        .padding(.vertical, 2)
-                        .frame(width: geo.size.width - 2, height: blockH, alignment: .topLeading)
-                        .background(Color.teal.opacity(0.75))
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                        .offset(x: 1, y: offsetY)
-                        .help("\(block.branchName) · \(block.projectName)\n\(vm.formatDuration(block.totalSeconds))\(block.count > 1 ? " (\(block.count) sessions)" : "")")
+                // Blocs empilés — un par tâche, hauteur proportionnelle à la durée cumulée
+                let stackedBlocks: [(block: ActivityCalendarViewModel.MergedBlock, offsetY: CGFloat, blockH: CGFloat)] = {
+                    var result: [(ActivityCalendarViewModel.MergedBlock, CGFloat, CGFloat)] = []
+                    var y: CGFloat = 0
+                    for block in entries {
+                        let h = max(20, CGFloat(block.totalSeconds) / 3600.0 * hourHeight)
+                        result.append((block, y, h))
+                        y += h + 2
                     }
+                    return result
+                }()
+                ForEach(stackedBlocks, id: \.block.id) { item in
+                    CalendarBlock(
+                        block: item.block,
+                        day: day,
+                        width: geo.size.width - 2,
+                        blockH: item.blockH,
+                        hourHeight: hourHeight,
+                        dayStartHour: dayStartHour,
+                        dayEndHour: dayEndHour,
+                        vm: vm
+                    )
+                    .offset(x: 1, y: item.offsetY)
                 }
             }
         }
@@ -429,6 +425,165 @@ struct WeekDayColumn: View {
                 Rectangle().fill(Color.teal.opacity(0.06)).allowsHitTesting(false)
             }
         }
+    }
+}
+
+// ── Bloc calendrier redimensionnable ─────────────────────────────────────────
+
+struct CalendarBlock: View {
+    let block: ActivityCalendarViewModel.MergedBlock
+    let day: Date
+    let width: CGFloat
+    let blockH: CGFloat
+    let hourHeight: CGFloat
+    let dayStartHour: Double
+    let dayEndHour: Double
+    @ObservedObject var vm: ActivityCalendarViewModel
+
+    @State private var dragDelta: CGFloat = 0
+    @State private var isDragging = false
+    @State private var showEdit = false
+    @State private var editEndTime: Date = Date()
+
+    // Durée affichée pendant le drag
+    var liveSeconds: Int {
+        let extra = Double(dragDelta) / Double(hourHeight) * 3600
+        return max(60, block.totalSeconds + Int(extra))
+    }
+
+    var body: some View {
+        let currentH = blockH + dragDelta
+        let clampedH = max(16, min(currentH, CGFloat(dayEndHour - dayStartHour) * hourHeight - blockH + blockH))
+
+        ZStack(alignment: .bottomTrailing) {
+            // ── Corps du bloc ──────────────────────────────────────────────
+            VStack(alignment: .leading, spacing: 1) {
+                Text(block.branchName)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+                if clampedH > 28 {
+                    Text(vm.formatDuration(isDragging ? liveSeconds : block.totalSeconds))
+                        .font(.system(size: 9))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 3)
+            .padding(.vertical, 2)
+            .frame(width: width, height: clampedH, alignment: .topLeading)
+            .background(resolvedColor(hex: block.branchColor, name: block.branchName).opacity(isDragging ? 0.9 : 0.75))
+            .foregroundStyle(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .onTapGesture {
+                editEndTime = block.endedAt
+                showEdit = true
+            }
+
+            // ── Handle de redimensionnement ────────────────────────────────
+            RoundedRectangle(cornerRadius: 2)
+                .fill(Color.white.opacity(0.6))
+                .frame(width: 24, height: 4)
+                .padding(.bottom, 3)
+                .padding(.trailing, 4)
+                .gesture(
+                    DragGesture(minimumDistance: 2)
+                        .onChanged { value in
+                            isDragging = true
+                            // Snap à 5 minutes
+                            let rawDelta = value.translation.height
+                            let secsPerPx = 3600.0 / Double(hourHeight)
+                            let snappedSecs = (Int(rawDelta * secsPerPx) / 300) * 300
+                            dragDelta = CGFloat(snappedSecs) / CGFloat(secsPerPx)
+                        }
+                        .onEnded { _ in
+                            isDragging = false
+                            let extraSecs = Int(Double(dragDelta) / Double(hourHeight) * 3600)
+                            let newEndedAt = block.endedAt.addingTimeInterval(TimeInterval(extraSecs))
+                            dragDelta = 0
+                            guard newEndedAt > block.startedAt else { return }
+                            Task { await vm.updateBlockEnd(blockId: block.id, day: day, newEndedAt: newEndedAt) }
+                        }
+                )
+                .onHover { hovering in
+                    NSCursor.resizeUpDown.set()
+                    if !hovering { NSCursor.arrow.set() }
+                }
+        }
+        .popover(isPresented: $showEdit, arrowEdge: .trailing) {
+            BlockEditPopover(block: block, day: day, endTime: $editEndTime, vm: vm, isPresented: $showEdit)
+        }
+        .help("\(block.branchName) · \(block.projectName)\n\(vm.formatDuration(block.totalSeconds))\(block.count > 1 ? " (\(block.count) sessions)" : "")")
+    }
+}
+
+// ── Popover d'édition manuelle ────────────────────────────────────────────────
+
+struct BlockEditPopover: View {
+    let block: ActivityCalendarViewModel.MergedBlock
+    let day: Date
+    @Binding var endTime: Date
+    @ObservedObject var vm: ActivityCalendarViewModel
+    @Binding var isPresented: Bool
+
+    // Durée totale éditée en minutes
+    @State private var totalMinutes: Int = 0
+
+    private static let timeFmt: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "HH:mm"; f.locale = Locale(identifier: "fr_FR")
+        return f
+    }()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(block.branchName)
+                .font(.system(size: 13, weight: .semibold))
+            Text(block.projectName)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+
+            Divider()
+
+            HStack(spacing: 8) {
+                Text("Durée totale")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(formatMinutes(totalMinutes))
+                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .frame(width: 60, alignment: .trailing)
+                Stepper("", value: $totalMinutes, in: 1...999, step: 5)
+                    .labelsHidden()
+            }
+
+            HStack {
+                Spacer()
+                Button("Annuler") { isPresented = false }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                Button("Enregistrer") {
+                    // On étire le dernier entry de la quantité manquante
+                    let currentSecs = block.totalSeconds
+                    let targetSecs  = totalMinutes * 60
+                    let diffSecs    = targetSecs - currentSecs
+                    let newEndedAt  = block.endedAt.addingTimeInterval(TimeInterval(diffSecs))
+                    guard newEndedAt > block.endedAt.addingTimeInterval(-TimeInterval(currentSecs)) else { return }
+                    Task {
+                        await vm.updateBlockEnd(blockId: block.id, day: day, newEndedAt: newEndedAt)
+                        isPresented = false
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(totalMinutes < 1)
+            }
+        }
+        .padding(16)
+        .frame(width: 240)
+        .onAppear { totalMinutes = max(1, block.totalSeconds / 60) }
+    }
+
+    private func formatMinutes(_ m: Int) -> String {
+        if m >= 60 { return "\(m / 60)h\(String(format: "%02d", m % 60))" }
+        return "\(m)m"
     }
 }
 
@@ -502,14 +657,15 @@ struct MonthDayCell: View {
             }
 
             ForEach(entries.prefix(3)) { e in
+                let c = resolvedColor(hex: e.branchColor, name: e.branchName)
                 Text(e.branchName)
                     .font(.system(size: 9))
                     .lineLimit(1)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.teal.opacity(0.15))
-                    .foregroundStyle(Color.teal)
+                    .background(c.opacity(0.18))
+                    .foregroundStyle(c)
                     .clipShape(RoundedRectangle(cornerRadius: 2))
             }
             if entries.count > 3 {

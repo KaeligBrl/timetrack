@@ -54,6 +54,21 @@ struct ProjectDetailView: View {
                     MembersSection(members: vm.members)
                 }
 
+                // ── Avertissement aucune tâche ───────────────────────────────
+                if !vm.isLoading && vm.branches.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.yellow)
+                        Text("Ce projet n'a pas encore de tâche. Créez-en une ci-dessous.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.ttMuted)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.yellow.opacity(0.1))
+                    .cornerRadius(8)
+                }
+
                 // ── Tâches ────────────────────────────────────────────────────
                 if !vm.branches.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
@@ -89,83 +104,9 @@ struct ProjectDetailView: View {
         .overlay {
             if vm.isLoading { ProgressView() }
         }
-        .sheet(isPresented: Binding(
-            get: { !vm.isLoading && vm.branches.isEmpty },
-            set: { _ in }
-        )) {
-            FirstTaskSheet(vm: vm, onCancel: onCancel)
-        }
     }
 }
 
-// ── Sheet première tâche obligatoire ─────────────────────────────────────────
-
-struct FirstTaskSheet: View {
-    @ObservedObject var vm: ProjectDetailViewModel
-    @Environment(\.dismiss) private var dismiss
-    var onCancel: (() -> Void)?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Configurer le projet")
-                    .font(.system(size: 18, weight: .bold))
-                Text("Ce projet n'a pas encore de tâche. Créez-en une pour continuer.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.ttMuted)
-            }
-
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Nom de la tâche").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                    TextField("ex. Développement front-end", text: $vm.newBranchName)
-                        .textFieldStyle(.roundedBorder)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Heures allouées").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                    TextField("ex. 10", text: $vm.newBranchHours)
-                        .textFieldStyle(.roundedBorder)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Assigner à").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                    Picker("Assigner à", selection: $vm.newBranchAssignedUserId) {
-                        Text("Sélectionner un membre…").tag("")
-                        ForEach(vm.allUsers, id: \.id) { u in
-                            Text(u.displayName).tag(u.id)
-                        }
-                    }
-                    .labelsHidden()
-                }
-            }
-
-            if let err = vm.errorMessage {
-                Text(err).font(.system(size: 11)).foregroundStyle(.red)
-            }
-
-            Button(action: { Task { await vm.createBranch() } }) {
-                if vm.isSaving {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text("Créer la tâche")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(Color.ttAccent)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(vm.isSaving || vm.newBranchName.isEmpty || vm.newBranchHours.isEmpty || vm.newBranchAssignedUserId.isEmpty)
-
-            Button("Annuler") { dismiss(); onCancel?() }
-                .buttonStyle(.bordered)
-                .frame(maxWidth: .infinity)
-        }
-        .padding(28)
-        .frame(minWidth: 380)
-    }
-}
 
 // ── Budget Overview ───────────────────────────────────────────────────────────
 
@@ -252,7 +193,8 @@ struct BranchCardView: View {
                         AvatarView(
                             name: branch.branch_assignments.first?.displayName ?? branch.name,
                             size: 34,
-                            colorIndex: colorIndex
+                            colorIndex: colorIndex,
+                            hexColor: branch.color
                         )
                         VStack(alignment: .leading, spacing: 2) {
                             Text(branch.name)
@@ -360,7 +302,9 @@ struct BranchCardView: View {
                 .frame(minHeight: 28)
             }
         }
-        .sheet(isPresented: $showDetail) {
+        .sheet(isPresented: $showDetail, onDismiss: {
+            Task { await vm.load() }
+        }) {
             BranchDetailView(
                 branch: branch,
                 projectId: vm.projectId,
@@ -422,6 +366,7 @@ struct CreateBranchSection: View {
                             }
                             .labelsHidden()
                         }
+                        ColorPaletteView(selectedColor: $vm.newBranchColor, label: "Couleur (optionnel)")
                         if let err = vm.errorMessage {
                             Text(err).font(.system(size: 11)).foregroundStyle(.red)
                         }

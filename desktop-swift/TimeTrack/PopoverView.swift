@@ -34,7 +34,7 @@ struct MainPopoverView: View {
                         .foregroundStyle(Color.ttAccent)
                         .font(.system(size: 12, weight: .semibold))
                 }
-                Text("TimeTrack")
+                Text("BamTime")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color.ttText)
                 Spacer()
@@ -93,11 +93,16 @@ struct MainPopoverView: View {
                                 selectedProject: $vm.selectedProject,
                                 branches: vm.branches[project.id] ?? [],
                                 isLoadingBranches: vm.loadingBranches == project.id,
+                                allUsers: vm.allUsers,
                                 colorIndex: idx
                             ) {
                                 Task { await vm.loadBranches(project: project) }
                             } onStart: { branch in
                                 Task { await vm.start(branch: branch) }
+                            } onCreateBranch: { name, hours, userId in
+                                Task {
+                                    try? await vm.createBranch(projectId: project.id, name: name, allocatedHours: hours, userId: userId)
+                                }
                             }
                         }
                     }
@@ -116,7 +121,7 @@ struct MainPopoverView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "arrow.up.forward.app")
                             .font(.system(size: 10, weight: .semibold))
-                        Text("Ouvrir TimeTrack")
+                        Text("Ouvrir BamTime")
                             .font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(Color.ttAccent)
@@ -307,25 +312,33 @@ struct ProjectRow: View {
     @Binding var selectedProject: String?
     let branches: [Branch]
     let isLoadingBranches: Bool
+    let allUsers: [ProjectMember]
     var colorIndex: Int = 0
     let onExpand: () -> Void
     let onStart: (Branch) -> Void
+    let onCreateBranch: (String, Double, String) -> Void
 
     var isExpanded: Bool { selectedProject == project.id }
     @State private var isHovered = false
+    @State private var showCreateForm = false
+    @State private var newName = ""
+    @State private var newHours = ""
+    @State private var newUserId = ""
+    @State private var isCreating = false
 
     var body: some View {
         VStack(spacing: 0) {
             Button(action: {
                 if isExpanded {
                     selectedProject = nil
+                    showCreateForm = false
                 } else {
                     selectedProject = project.id
                     onExpand()
                 }
             }) {
                 HStack(spacing: 8) {
-                    AvatarView(name: project.name, size: 22, colorIndex: colorIndex)
+                    AvatarView(name: project.name, size: 22, colorIndex: colorIndex, hexColor: project.color)
                     Text(project.name)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Color.ttText)
@@ -349,16 +362,85 @@ struct ProjectRow: View {
                     ProgressView()
                         .controlSize(.mini)
                         .padding(.vertical, 8)
-                } else if branches.isEmpty {
-                    Text("Aucune tâche")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.ttMuted)
-                        .padding(.leading, 36)
-                        .padding(.vertical, 5)
                 } else {
                     VStack(spacing: 1) {
-                        ForEach(branches) { branch in
-                            BranchRow(branch: branch, onStart: { onStart(branch) })
+                        if branches.isEmpty {
+                            Text("Aucune tâche")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.ttMuted)
+                                .padding(.leading, 36)
+                                .padding(.vertical, 5)
+                        } else {
+                            ForEach(branches) { branch in
+                                BranchRow(branch: branch, onStart: { onStart(branch) })
+                            }
+                        }
+
+                        if showCreateForm {
+                            VStack(spacing: 6) {
+                                TextField("Nom de la tâche", text: $newName)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.system(size: 11))
+                                TextField("Heures allouées", text: $newHours)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.system(size: 11))
+                                Picker("Assigner à", selection: $newUserId) {
+                                    Text("Choisir un membre…").tag("")
+                                    ForEach(allUsers, id: \.id) { u in
+                                        let name = [u.first_name, u.last_name].compactMap { $0 }.joined(separator: " ")
+                                        Text(name.isEmpty ? (u.email ?? u.id) : name).tag(u.id)
+                                    }
+                                }
+                                .font(.system(size: 11))
+                                HStack(spacing: 6) {
+                                    Button("Annuler") {
+                                        showCreateForm = false
+                                        newName = ""; newHours = ""; newUserId = ""
+                                    }
+                                    .font(.system(size: 11))
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(Color.ttMuted)
+                                    Spacer()
+                                    Button(action: {
+                                        guard !newName.isEmpty,
+                                              let hours = Double(newHours.replacingOccurrences(of: ",", with: ".")),
+                                              !newUserId.isEmpty else { return }
+                                        isCreating = true
+                                        onCreateBranch(newName, hours, newUserId)
+                                        showCreateForm = false
+                                        newName = ""; newHours = ""; newUserId = ""
+                                        isCreating = false
+                                    }) {
+                                        if isCreating {
+                                            ProgressView().controlSize(.mini)
+                                        } else {
+                                            Text("Créer")
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .foregroundStyle(newName.isEmpty || newHours.isEmpty || newUserId.isEmpty ? Color.ttMuted : Color.ttAccent)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(newName.isEmpty || newHours.isEmpty || newUserId.isEmpty)
+                                }
+                            }
+                            .padding(8)
+                            .background(Color.ttSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .padding(.leading, 8)
+                            .padding(.top, 4)
+                        } else {
+                            Button(action: { showCreateForm = true }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus.circle")
+                                        .font(.system(size: 10))
+                                    Text("Nouvelle tâche")
+                                        .font(.system(size: 11))
+                                }
+                                .foregroundStyle(Color.ttAccent)
+                                .padding(.leading, 36)
+                                .padding(.vertical, 5)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.leading, 8)
@@ -376,17 +458,25 @@ struct BranchRow: View {
     let onStart: () -> Void
     @State private var isHovered = false
 
+    private var dotColor: Color {
+        if let hex = branch.color, !hex.isEmpty { return Color(hex: hex) }
+        return isHovered ? Color.ttAccent : Color.ttMuted
+    }
+
     var body: some View {
         Button(action: onStart) {
             HStack(spacing: 6) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 8))
-                    .foregroundStyle(isHovered ? Color.ttAccent : Color.ttMuted)
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 7, height: 7)
                 Text(branch.name)
                     .font(.system(size: 11))
                     .foregroundStyle(Color.ttText)
                     .lineLimit(1)
                 Spacer()
+                Image(systemName: "play.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(isHovered ? Color.ttAccent : Color.clear)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
