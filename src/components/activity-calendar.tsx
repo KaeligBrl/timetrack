@@ -80,7 +80,7 @@ function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
       const gapMinutes = (entryStart.getTime() - lastEnd.getTime()) / 60000
       if (gapMinutes <= GAP_MINUTES) {
         last.ended_at = entry.ended_at
-        last.total_duration += entry.duration_seconds
+        last.total_duration += entry.duration_seconds ?? 0
         last.count++
         continue
       }
@@ -95,7 +95,7 @@ function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
       user_name: entry.user_name,
       started_at: entry.started_at,
       ended_at: entry.ended_at,
-      total_duration: entry.duration_seconds,
+      total_duration: entry.duration_seconds ?? 0,
       count: 1,
     })
   }
