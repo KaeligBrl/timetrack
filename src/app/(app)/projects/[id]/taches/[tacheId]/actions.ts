@@ -38,26 +38,19 @@ export async function deleteTimeEntryAction(formData: FormData): Promise<{ error
   return {}
 }
 
-export async function updateBranchAction(formData: FormData): Promise<{ error?: string }> {
+export async function updateBranchAction(formData: FormData): Promise<void> {
   const branch_id = formData.get('branch_id') as string
   const project_slug = formData.get('project_slug') as string
   const name = (formData.get('name') as string)?.trim()
   const allocated_hours = parseFloat(formData.get('allocated_hours') as string)
   const color = (formData.get('color') as string | null)?.trim() || null
 
-  if (!branch_id || !name || isNaN(allocated_hours) || allocated_hours < 0) {
-    return { error: 'Données manquantes ou invalides.' }
-  }
+  if (!branch_id || !name || isNaN(allocated_hours) || allocated_hours < 0) return
 
-  try {
-    const supabase = await createServerClient()
-    await updateBranch(supabase, branch_id, name, allocated_hours, color)
-    revalidatePath(`/projects/${project_slug}`)
-    revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
-    return {}
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : 'Erreur inattendue.' }
-  }
+  const supabase = await createServerClient()
+  await updateBranch(supabase, branch_id, name, allocated_hours, color)
+  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
 }
 
 export async function deleteBranchAction(formData: FormData): Promise<void> {
