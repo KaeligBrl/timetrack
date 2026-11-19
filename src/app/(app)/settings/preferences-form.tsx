@@ -143,7 +143,7 @@ export function PreferencesForm() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Affichage</CardTitle>
-          <CardDescription>Personnalisez l'apparence et le format des dates.</CardDescription>
+          <CardDescription>Personnalisez l&apos;apparence et le format des dates.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
           <label className="space-y-2 text-sm font-medium">

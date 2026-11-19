@@ -183,7 +183,7 @@ export default async function TacheDetailPage({ params }: Props) {
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-sm text-muted-foreground">
-              La suppression est définitive et supprime aussi tout l'historique de temps lié à cette tâche.
+              La suppression est définitive et supprime aussi tout l&apos;historique de temps lié à cette tâche.
             </p>
             <form action={deleteBranchAction}>
               <input type="hidden" name="branch_id" value={tacheId} />
