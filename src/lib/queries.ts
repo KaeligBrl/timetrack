@@ -414,6 +414,39 @@ export async function getRecentTimeEntries(
   return (data ?? []) as unknown as RecentTimeEntry[]
 }
 
+/** Per-project total logged seconds for the authenticated user. */
+export type ProjectTimeTotal = {
+  project_id: string
+  project_name: string
+  total_seconds: number
+}
+
+export async function getProjectTimeTotals(supabase: SupabaseDb): Promise<ProjectTimeTotal[]> {
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return []
+
+  const { data, error } = await supabase
+    .from('time_entries')
+    .select('duration_seconds, branches!inner(project_id, projects!inner(id, name))')
+    .eq('user_id', user.id)
+    .not('ended_at', 'is', null)
+
+  if (error) return []
+
+  const totals = new Map<string, ProjectTimeTotal>()
+  for (const row of (data ?? []) as unknown as Array<{ duration_seconds: number | null; branches: { project_id: string; projects: { id: string; name: string } } }>) {
+    const pid = row.branches.project_id
+    const existing = totals.get(pid)
+    if (existing) {
+      existing.total_seconds += row.duration_seconds ?? 0
+    } else {
+      totals.set(pid, { project_id: pid, project_name: row.branches.projects.name, total_seconds: row.duration_seconds ?? 0 })
+    }
+  }
+
+  return Array.from(totals.values()).sort((a, b) => b.total_seconds - a.total_seconds)
+}
+
 export async function getBranchById(
   supabase: SupabaseDb,
   branch_id: string,

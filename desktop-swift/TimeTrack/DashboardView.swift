@@ -266,6 +266,11 @@ struct DashboardHomeView: View {
                     }
                 }
 
+                // ── Temps par projet ─────────────────────────────────────────
+                if !vm.projectTimeTotals.isEmpty {
+                    ProjectTimeChartView(totals: vm.projectTimeTotals)
+                }
+
                 // ── Activité récente ──────────────────────────────────────────
                 VStack(alignment: .leading, spacing: 12) {
                     TTSectionLabel("Activité récente")

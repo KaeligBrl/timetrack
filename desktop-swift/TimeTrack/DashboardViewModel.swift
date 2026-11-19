@@ -1,5 +1,11 @@
 import Foundation
 
+struct ProjectTimeTotal: Identifiable {
+    let id: String
+    let name: String
+    let totalSeconds: Int
+}
+
 struct TimeEntryRow: Identifiable {
     let id: String
     let branchName: String
@@ -12,6 +18,7 @@ struct TimeEntryRow: Identifiable {
 class DashboardViewModel: ObservableObject {
     @Published var projects: [Project] = []
     @Published var recentEntries: [TimeEntryRow] = []
+    @Published var projectTimeTotals: [ProjectTimeTotal] = []
     @Published var todaySeconds: Int = 0
     @Published var weekSeconds: Int = 0
     @Published var isLoading = false
@@ -49,6 +56,15 @@ class DashboardViewModel: ObservableObject {
             }.sorted { $0.startedAt > $1.startedAt }
 
             recentEntries = rows
+
+            // Temps par projet
+            var totalsMap: [String: (name: String, seconds: Int)] = [:]
+            for row in rows {
+                let key = row.projectName
+                totalsMap[key, default: (name: row.projectName, seconds: 0)].seconds += row.durationSeconds
+            }
+            projectTimeTotals = totalsMap.map { ProjectTimeTotal(id: $0.key, name: $0.value.name, totalSeconds: $0.value.seconds) }
+                .sorted { $0.totalSeconds > $1.totalSeconds }
 
             // KPI today
             let cal = Calendar.current
