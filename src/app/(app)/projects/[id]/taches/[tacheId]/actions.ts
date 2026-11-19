@@ -5,6 +5,16 @@ import { revalidatePath } from 'next/cache'
 import { createServerClient } from '@/lib/supabase/server'
 import { updateBranch, deleteBranch } from '@/lib/queries'
 
+export async function updateBranchColorAction(branchId: string, color: string | null): Promise<void> {
+  const supabase = await createServerClient()
+  const { error } = await supabase
+    .from('branches')
+    .update({ color: color || null })
+    .eq('id', branchId)
+  if (error) throw new Error(error.message)
+  revalidatePath('/projects/[id]', 'layout')
+}
+
 export async function deleteTimeEntryAction(formData: FormData): Promise<{ error?: string }> {
   const entry_id = formData.get('entry_id') as string
   const project_slug = formData.get('project_slug') as string
@@ -33,6 +43,7 @@ export async function updateBranchAction(formData: FormData): Promise<{ error?: 
   const project_slug = formData.get('project_slug') as string
   const name = (formData.get('name') as string)?.trim()
   const allocated_hours = parseFloat(formData.get('allocated_hours') as string)
+  const color = (formData.get('color') as string | null)?.trim() || null
 
   if (!branch_id || !name || isNaN(allocated_hours) || allocated_hours < 0) {
     return { error: 'Données manquantes ou invalides.' }
@@ -40,7 +51,7 @@ export async function updateBranchAction(formData: FormData): Promise<{ error?: 
 
   try {
     const supabase = await createServerClient()
-    await updateBranch(supabase, branch_id, name, allocated_hours)
+    await updateBranch(supabase, branch_id, name, allocated_hours, color)
     revalidatePath(`/projects/${project_slug}`)
     revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
     return {}

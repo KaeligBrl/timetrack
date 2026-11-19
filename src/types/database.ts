@@ -20,6 +20,7 @@ export type Project = {
   status: 'active' | 'archived';
   created_by: string;
   created_at: string;
+  color: string | null;
 };
 
 export type ProjectMember = {
@@ -34,6 +35,7 @@ export type Branch = {
   name: string;
   allocated_hours: number;
   created_at: string;
+  color: string | null;
 };
 
 export type BranchAssignment = {

@@ -8,7 +8,8 @@ import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction } from './actions'
+import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction } from './actions'
+import { ColorPaletteAutoSave } from '@/components/color-palette-autosave'
 
 interface Props {
   params: Promise<{ id: string; tacheId: string }>
@@ -97,7 +98,7 @@ export default async function TacheDetailPage({ params }: Props) {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Modifier la tâche</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
             <form action={updateBranchAction} className="flex flex-col gap-3">
               <input type="hidden" name="branch_id" value={tacheId} />
               <input type="hidden" name="project_slug" value={projectSlug} />
@@ -111,6 +112,12 @@ export default async function TacheDetailPage({ params }: Props) {
               </label>
               <Button type="submit">Enregistrer</Button>
             </form>
+            <ColorPaletteAutoSave
+              branchId={tacheId}
+              currentColor={branch.color}
+              action={updateBranchColorAction}
+              label="Couleur"
+            />
           </CardContent>
         </Card>
       )}

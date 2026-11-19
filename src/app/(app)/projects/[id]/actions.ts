@@ -33,11 +33,12 @@ export async function createBranchFormAction(formData: FormData): Promise<void> 
   const name = formData.get('name') as string
   const allocated_hours = parseFloat(formData.get('allocated_hours') as string)
   const assigned_user_id = (formData.get('assigned_user_id') as string | null)?.trim() || null
+  const color = (formData.get('color') as string | null)?.trim() || null
 
   if (!project_id || !name || isNaN(allocated_hours)) return
 
   const supabase = await createServerClient()
-  const branch = await createBranch(supabase, project_id, name, allocated_hours)
+  const branch = await createBranch(supabase, project_id, name, allocated_hours, color)
 
   if (assigned_user_id && branch?.id) {
     await assignUserToBranch(supabase, branch.id, assigned_user_id)

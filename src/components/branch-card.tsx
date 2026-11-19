@@ -166,7 +166,12 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between gap-2 text-base">
-          {branch.name}
+          <span className="flex items-center gap-2">
+            {branch.color && (
+              <span className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: branch.color }} />
+            )}
+            {branch.name}
+          </span>
           <Link href={`/projects/${projectSlug}/taches/${branch.id}`} className="text-xs font-normal text-muted-foreground hover:text-foreground">
             Détails →
           </Link>

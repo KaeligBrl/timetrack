@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ColorPalette } from '@/components/color-palette'
 import type { ProjectMemberOption } from '@/lib/project-members'
 import { createProjectAction } from '@/app/(app)/dashboard/actions'
 
@@ -113,6 +114,8 @@ export function CreateProjectDialog({ availableUsers }: Props) {
                   Tu seras automatiquement ajouté comme créateur du projet.
                 </p>
               </div>
+
+              <ColorPalette label="Couleur (optionnel)" />
 
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 

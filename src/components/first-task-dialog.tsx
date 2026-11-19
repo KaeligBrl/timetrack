@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ColorPalette } from '@/components/color-palette'
 
 interface Profile {
   id: string
@@ -82,6 +83,7 @@ export function FirstTaskDialog({ projectId, projectSlug, profiles, action }: Fi
               })}
             </select>
           </div>
+          <ColorPalette label="Couleur (optionnel)" />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex gap-2">
             <Button type="submit" disabled={pending} className="flex-1">

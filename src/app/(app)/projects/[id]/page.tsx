@@ -14,6 +14,7 @@ import { HistoryTable } from '@/components/history-table'
 import { ProjectMembersManager } from '@/components/project-members-manager'
 import { FirstTaskDialog } from '@/components/first-task-dialog'
 import { DeleteProjectButton } from '@/components/delete-project-button'
+import { ColorPalette } from '@/components/color-palette'
 import { createBranchFormAction, assignUserFormAction } from './actions'
 
 interface ProjectDetailPageProps {
@@ -138,6 +139,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                     return <option key={p.id} value={p.id}>{name}</option>
                   })}
                 </select>
+                <ColorPalette label="Couleur (optionnel)" />
                 <Button type="submit">Créer la tâche</Button>
               </form>
             </CardContent>

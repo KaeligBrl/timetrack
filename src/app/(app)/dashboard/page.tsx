@@ -211,7 +211,12 @@ function ProjectCard({ project }: { project: ProjectWithMemberCount }) {
     <Link href={`/projects/${project.slug}`} className="block">
       <Card className="h-full cursor-pointer transition-shadow hover:shadow-md">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">{project.name}</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base">
+            {project.color && (
+              <span className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: project.color }} />
+            )}
+            {project.name}
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-2">
           <span

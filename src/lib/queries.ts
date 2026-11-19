@@ -29,7 +29,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
 
   const { data, error } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at, member_filter:project_members!inner(user_id), all_members:project_members(count)')
+    .select('id, name, slug, status, created_by, created_at, color, member_filter:project_members!inner(user_id), all_members:project_members(count)')
     .eq('member_filter.user_id', user.id)
     .eq('status', 'active')
 
@@ -48,6 +48,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
       status: r.status as 'active' | 'archived',
       created_by: r.created_by as string,
       created_at: r.created_at as string,
+      color: (r.color as string | null) ?? null,
       member_count,
     }
   })
@@ -61,6 +62,7 @@ export async function createProject(
   supabase: SupabaseDb,
   name: string,
   member_id: string | null = null,
+  color?: string | null,
 ): Promise<Project> {
   const { data: { user }, error: userError } = await supabase.auth.getUser()
   if (userError || !user) throw new Error('Not authenticated')
@@ -74,7 +76,11 @@ export async function createProject(
     throw new Error(error?.message ?? 'Impossible de créer le projet.')
   }
 
-  return project
+  if (color) {
+    await supabase.from('projects').update({ color }).eq('id', (project as Project).id)
+  }
+
+  return project as Project
 }
 
 /**
@@ -180,10 +186,11 @@ export async function createBranch(
   project_id: string,
   name: string,
   allocated_hours: number,
+  color?: string | null,
 ): Promise<Branch> {
   const { data, error } = await supabase
     .from('branches')
-    .insert({ project_id, name, allocated_hours })
+    .insert({ project_id, name, allocated_hours, color: color ?? null })
     .select()
     .single()
 
@@ -220,7 +227,7 @@ export async function getProjectWithStats(
   // 1. Load the project row
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at')
+    .select('id, name, slug, status, created_by, created_at, color')
     .eq('slug', project_slug)
     .single()
 
@@ -420,10 +427,11 @@ export async function updateBranch(
   branch_id: string,
   name: string,
   allocated_hours: number,
+  color?: string | null,
 ): Promise<void> {
   const { error } = await supabase
     .from('branches')
-    .update({ name, allocated_hours })
+    .update({ name, allocated_hours, color: color ?? null })
     .eq('id', branch_id)
   if (error) throw new Error(error.message)
 }
