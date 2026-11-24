@@ -1,22 +1,26 @@
 import AppKit
 import SwiftUI
+import Combine
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
     var popover: NSPopover!
     var dashboardWindow: NSWindow?
 
+    private var timerCancellable: AnyCancellable?
+    private var blinkTimer: Timer?
+    private var blinkVisible = true
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Application Mac classique : présence dans le Dock + icône de menu bar.
         NSApp.setActivationPolicy(.regular)
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "clock", accessibilityDescription: "BamTime")
+            button.image = NSImage(systemSymbolName: "clock", accessibilityDescription: "SheTime")
             button.image?.isTemplate = true
             button.action = #selector(togglePopover)
             button.target = self
-            button.toolTip = "BamTime — raccourci Timer"
+            button.toolTip = "SheTime — raccourci Timer"
         }
 
         popover = NSPopover()
@@ -29,10 +33,52 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }).environmentObject(SupabaseService.shared)
         )
 
-        // Ouvre le dashboard automatiquement au lancement.
+        timerCancellable = TimerStateService.shared.$isRunning
+            .receive(on: RunLoop.main)
+            .sink { [weak self] running in
+                self?.updateStatusBar(running: running)
+            }
+
         Task { @MainActor [weak self] in
             self?.openDashboard()
         }
+    }
+
+    private func updateStatusBar(running: Bool) {
+        guard let button = statusItem.button else { return }
+        blinkTimer?.invalidate()
+        blinkTimer = nil
+
+        if running {
+            button.image = nil
+            blinkVisible = true
+            setRecTitle(visible: true, button: button)
+            blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
+                guard let self, let btn = self.statusItem.button else { return }
+                self.blinkVisible.toggle()
+                self.setRecTitle(visible: self.blinkVisible, button: btn)
+            }
+        } else {
+            button.attributedTitle = NSAttributedString(string: "")
+            button.title = ""
+            button.image = NSImage(systemSymbolName: "clock", accessibilityDescription: "SheTime")
+            button.image?.isTemplate = true
+        }
+    }
+
+    private func setRecTitle(visible: Bool, button: NSStatusBarButton) {
+        let dot = NSAttributedString(string: "● ", attributes: [
+            .foregroundColor: visible ? NSColor.systemRed : NSColor.clear,
+            .font: NSFont.systemFont(ofSize: 11, weight: .bold),
+        ])
+        let rec = NSAttributedString(string: "REC", attributes: [
+            .foregroundColor: NSColor.labelColor,
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+        ])
+        let full = NSMutableAttributedString()
+        full.append(dot)
+        full.append(rec)
+        button.attributedTitle = full
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -41,8 +87,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // L'application reste disponible dans la barre des menus même
-        // lorsque l'utilisateur ferme la fenêtre du dashboard.
         return false
     }
 
@@ -71,7 +115,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "BamTime"
+        window.title = "SheTime"
         window.titlebarAppearsTransparent = false
         window.center()
         window.setFrameAutosaveName("DashboardWindow")

@@ -65,6 +65,7 @@ class TimerViewModel: ObservableObject {
             if let entry = activeEntry {
                 startDate = Self.parseDate(entry.started_at)
                 startTick()
+                TimerStateService.shared.isRunning = true
             } else if let saved = restorePauseState() {
                 // Restore paused state from previous session
                 pausedBranchId = saved.branchId
@@ -109,9 +110,11 @@ class TimerViewModel: ObservableObject {
                     pausedAccumulated = 0
                     startDate = Self.parseDate(entry.started_at)
                     startTick()
+                    TimerStateService.shared.isRunning = true
                 } else {
                     elapsed = 0
                     startDate = nil
+                    TimerStateService.shared.isRunning = false
                 }
             }
         } catch {
@@ -143,6 +146,7 @@ class TimerViewModel: ObservableObject {
             startDate = Self.parseDate(activeEntry?.started_at ?? "")
             startTick()
             selectedProject = nil
+            TimerStateService.shared.isRunning = true
         } catch {
             errorMessage = "Impossible de démarrer le timer"
         }
@@ -158,6 +162,7 @@ class TimerViewModel: ObservableObject {
             pausedAccumulated = 0
             pausedBranchId = nil
             clearPauseState()
+            TimerStateService.shared.isRunning = false
         } catch {
             errorMessage = "Impossible d'arrêter le timer"
         }
@@ -173,6 +178,7 @@ class TimerViewModel: ObservableObject {
             timer?.cancel()
             activeEntry = nil
             isPaused = true
+            TimerStateService.shared.isRunning = false
         } catch {
             errorMessage = "Impossible de mettre en pause"
         }
@@ -187,6 +193,7 @@ class TimerViewModel: ObservableObject {
             isPaused = false
             clearPauseState()
             startTick()
+            TimerStateService.shared.isRunning = true
         } catch {
             errorMessage = "Impossible de reprendre le timer"
         }
