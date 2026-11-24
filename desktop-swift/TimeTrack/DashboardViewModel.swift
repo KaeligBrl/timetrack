@@ -56,8 +56,13 @@ class DashboardViewModel: ObservableObject {
             let rows: [TimeEntryRow] = raw.compactMap { entry in
                 guard let ended = entry.ended_at,
                       let start = Self.parseDate(entry.started_at),
-                      let _ = Self.parseDate(ended) else { return nil }
-                let duration = entry.duration_seconds ?? 0
+                      let endDate = Self.parseDate(ended) else { return nil }
+                let duration: Int
+                if let d = entry.duration_seconds, d > 0 {
+                    duration = d
+                } else {
+                    duration = max(0, Int(endDate.timeIntervalSince(start)))
+                }
                 return TimeEntryRow(
                     id: entry.id,
                     branchName: entry.branches?.name ?? "—",
