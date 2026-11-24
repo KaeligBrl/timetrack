@@ -653,7 +653,7 @@ class SupabaseService: ObservableObject {
 
     func getRecentEntries() async throws -> [TimeEntry] {
         try await get(
-            "/rest/v1/time_entries?select=id,started_at,ended_at,duration_seconds,branches(name,projects(name))&ended_at=not.is.null&order=started_at.desc&limit=50"
+            "/rest/v1/time_entries?select=id,branch_id,started_at,ended_at,duration_seconds,branches(name,projects(name))&ended_at=not.is.null&order=started_at.desc&limit=50"
         )
     }
 
