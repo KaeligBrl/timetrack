@@ -11,11 +11,14 @@ final class TimerStateService {
 
     func startPolling() {
         pollTask?.cancel()
-        pollTask = Task { [weak self] in
+        pollTask = Task {
             while !Task.isCancelled {
                 do {
                     let entry = try await SupabaseService.shared.getActiveTimer()
-                    await MainActor.run { self?.isRunning = entry != nil }
+                    let running = entry != nil
+                    await MainActor.run { [running] in
+                        TimerStateService.shared.isRunning = running
+                    }
                 } catch {}
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
             }
