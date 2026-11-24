@@ -42,6 +42,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor [weak self] in
             self?.openDashboard()
         }
+
+        TimerStateService.shared.startPolling()
     }
 
     private func updateStatusBar(running: Bool) {
