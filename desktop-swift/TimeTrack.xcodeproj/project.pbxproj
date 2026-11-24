@@ -349,7 +349,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TimeTrack/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = BamTime;
+				INFOPLIST_KEY_CFBundleDisplayName = SheTime;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -380,7 +380,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TimeTrack/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = BamTime;
+				INFOPLIST_KEY_CFBundleDisplayName = SheTime;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

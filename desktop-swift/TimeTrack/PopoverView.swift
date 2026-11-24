@@ -121,7 +121,7 @@ struct MainPopoverView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "arrow.up.forward.app")
                             .font(.system(size: 10, weight: .semibold))
-                        Text("Ouvrir BamTime")
+                        Text("Ouvrir SheTime")
                             .font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(Color.ttAccent)

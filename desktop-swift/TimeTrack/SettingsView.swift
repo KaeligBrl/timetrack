@@ -89,7 +89,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Paramètres").font(.largeTitle.bold())
-                    Text("Configuration de votre espace BamTime.").foregroundStyle(.secondary)
+                    Text("Configuration de votre espace SheTime.").foregroundStyle(.secondary)
                 }
 
                 TabView {
