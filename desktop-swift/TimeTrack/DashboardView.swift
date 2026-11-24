@@ -39,7 +39,10 @@ struct DashboardView: View {
                 SettingsView()
             }
         }
-        .task { await vm.load() }
+        .task {
+            vm.startObservingTimer()
+            await vm.load()
+        }
         .sheet(isPresented: Binding(
             get: { !vm.isLoading && vm.projects.isEmpty },
             set: { _ in }

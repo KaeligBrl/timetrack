@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 struct ProjectTimeTotal: Identifiable {
     let id: String
@@ -22,6 +23,17 @@ class DashboardViewModel: ObservableObject {
     @Published var todaySeconds: Int = 0
     @Published var weekSeconds: Int = 0
     @Published var isLoading = false
+
+    private var timerObserver: AnyCancellable?
+
+    func startObservingTimer() {
+        timerObserver = TimerStateService.shared.$isRunning
+            .dropFirst()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                Task { await self.load() }
+            }
+    }
 
     private static func parseDate(_ str: String) -> Date? {
         let f = ISO8601DateFormatter()
