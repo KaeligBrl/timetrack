@@ -51,7 +51,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         blinkVisible = true
 
         if running {
-            button.title = " REC"
+            button.title = " SheTime"
             button.imagePosition = .imageLeft
             setRecIcon(visible: true, button: button)
             blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
