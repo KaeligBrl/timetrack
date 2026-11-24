@@ -48,37 +48,35 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = statusItem.button else { return }
         blinkTimer?.invalidate()
         blinkTimer = nil
+        blinkVisible = true
 
         if running {
-            button.image = nil
-            blinkVisible = true
-            setRecTitle(visible: true, button: button)
+            button.title = " REC"
+            button.imagePosition = .imageLeft
+            setRecIcon(visible: true, button: button)
             blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
                 guard let self, let btn = self.statusItem.button else { return }
                 self.blinkVisible.toggle()
-                self.setRecTitle(visible: self.blinkVisible, button: btn)
+                self.setRecIcon(visible: self.blinkVisible, button: btn)
             }
         } else {
-            button.attributedTitle = NSAttributedString(string: "")
             button.title = ""
+            button.imagePosition = .imageOnly
             button.image = NSImage(systemSymbolName: "clock", accessibilityDescription: "SheTime")
             button.image?.isTemplate = true
         }
     }
 
-    private func setRecTitle(visible: Bool, button: NSStatusBarButton) {
-        let dot = NSAttributedString(string: "● ", attributes: [
-            .foregroundColor: visible ? NSColor.systemRed : NSColor.clear,
-            .font: NSFont.systemFont(ofSize: 11, weight: .bold),
-        ])
-        let rec = NSAttributedString(string: "REC", attributes: [
-            .foregroundColor: NSColor.labelColor,
-            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-        ])
-        let full = NSMutableAttributedString()
-        full.append(dot)
-        full.append(rec)
-        button.attributedTitle = full
+    private func setRecIcon(visible: Bool, button: NSStatusBarButton) {
+        if visible {
+            let config = NSImage.SymbolConfiguration(paletteColors: [.systemRed])
+            button.image = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(config)
+        } else {
+            let img = NSImage(systemSymbolName: "record.circle", accessibilityDescription: nil)
+            img?.isTemplate = true
+            button.image = img
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
