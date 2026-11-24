@@ -23,6 +23,7 @@ class DashboardViewModel: ObservableObject {
     @Published var todaySeconds: Int = 0
     @Published var weekSeconds: Int = 0
     @Published var isLoading = false
+    @Published var dismissedOnboarding = false
 
     private var timerObserver: AnyCancellable?
 

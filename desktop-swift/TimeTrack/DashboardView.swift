@@ -44,8 +44,8 @@ struct DashboardView: View {
             await vm.load()
         }
         .sheet(isPresented: Binding(
-            get: { !vm.isLoading && vm.projects.isEmpty },
-            set: { _ in }
+            get: { !vm.isLoading && vm.projects.isEmpty && !vm.dismissedOnboarding },
+            set: { if !$0 { vm.dismissedOnboarding = true } }
         )) {
             FirstProjectSheet(vm: vm)
         }
@@ -383,6 +383,7 @@ struct ProjectCardView: View {
 
 struct FirstProjectSheet: View {
     @ObservedObject var vm: DashboardViewModel
+    @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var slug = ""
     @State private var color: String? = nil
@@ -443,6 +444,12 @@ struct FirstProjectSheet: View {
             }
             .buttonStyle(.plain)
             .disabled(isCreating || name.isEmpty)
+
+            Button("Plus tard") { dismiss() }
+                .buttonStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.ttMuted)
+                .frame(maxWidth: .infinity)
         }
         .padding(28)
         .frame(minWidth: 400)
