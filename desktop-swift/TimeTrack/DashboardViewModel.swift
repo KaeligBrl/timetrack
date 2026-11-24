@@ -29,6 +29,7 @@ class DashboardViewModel: ObservableObject {
     func startObservingTimer() {
         timerObserver = TimerStateService.shared.$isRunning
             .dropFirst()
+            .removeDuplicates()
             .sink { [weak self] _ in
                 guard let self else { return }
                 Task { await self.load() }
