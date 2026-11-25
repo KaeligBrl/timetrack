@@ -466,6 +466,29 @@ class SupabaseService: ObservableObject {
         }
     }
 
+    func updateTimeEntry(entryId: String, startedAt: Date, endedAt: Date) async throws {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let duration = Int(endedAt.timeIntervalSince(startedAt))
+        let encoded = entryId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? entryId
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/time_entries?id=eq.\(encoded)")!)
+        req.httpMethod = "PATCH"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        req.httpBody = try JSONSerialization.data(withJSONObject: [
+            "started_at": iso.string(from: startedAt),
+            "ended_at": iso.string(from: endedAt),
+            "duration_seconds": duration
+        ])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            throw NSError(domain: "Supabase", code: status,
+                          userInfo: [NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "error"])
+        }
+    }
+
     func createManualEntry(branchId: String, startedAt: Date, endedAt: Date) async throws {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

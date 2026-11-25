@@ -30,6 +30,7 @@
 		AA0001000000000000000022 /* ColorPaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000022 /* ColorPaletteView.swift */; };
 		AA0001000000000000000023 /* ProjectTimeChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000023 /* ProjectTimeChartView.swift */; };
 		AA0001000000000000000024 /* TimerStateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000024 /* TimerStateService.swift */; };
+		AA0001000000000000000025 /* EditTimeEntrySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000025 /* EditTimeEntrySheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -57,6 +58,7 @@
 		AA0002000000000000000022 /* ColorPaletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPaletteView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000023 /* ProjectTimeChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTimeChartView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000024 /* TimerStateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerStateService.swift; sourceTree = "<group>"; };
+		AA0002000000000000000025 /* EditTimeEntrySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditTimeEntrySheet.swift; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* TimeTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -96,6 +98,7 @@
 				AA0002000000000000000022 /* ColorPaletteView.swift */,
 				AA0002000000000000000023 /* ProjectTimeChartView.swift */,
 				AA0002000000000000000024 /* TimerStateService.swift */,
+				AA0002000000000000000025 /* EditTimeEntrySheet.swift */,
 				AA0002000000000000000019 /* Assets.xcassets */,
 				AA0002000000000000000008 /* Info.plist */,
 			);
@@ -205,6 +208,7 @@
 				AA0001000000000000000022 /* ColorPaletteView.swift in Sources */,
 				AA0001000000000000000023 /* ProjectTimeChartView.swift in Sources */,
 				AA0001000000000000000024 /* TimerStateService.swift in Sources */,
+				AA0001000000000000000025 /* EditTimeEntrySheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

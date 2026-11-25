@@ -12,6 +12,7 @@ struct TimeEntryRow: Identifiable {
     let branchName: String
     let projectName: String
     let startedAt: Date
+    let endedAt: Date
     let durationSeconds: Int
 }
 
@@ -70,6 +71,7 @@ class DashboardViewModel: ObservableObject {
                     branchName: entry.branches?.name ?? "—",
                     projectName: entry.branches?.projects?.name ?? "—",
                     startedAt: start,
+                    endedAt: endDate,
                     durationSeconds: duration
                 )
             }.sorted { $0.startedAt > $1.startedAt }

@@ -122,6 +122,7 @@ struct DashboardHomeView: View {
     @ObservedObject var vm: DashboardViewModel
     let onSelectProject: (Project) -> Void
     @State private var showManualEntry = false
+    @State private var editingEntry: TimeEntryRow? = nil
     @State private var showCreateProject = false
     @State private var newProjectName = ""
     @State private var newProjectSlug = ""
@@ -290,23 +291,32 @@ struct DashboardHomeView: View {
                                 .padding(.horizontal, 4).padding(.bottom, 8)
                                 Divider().background(Color.ttBorder)
                                 ForEach(vm.recentEntries) { entry in
-                                    HStack {
-                                        Text(entry.startedAt, style: .date)
-                                            .frame(width: 100, alignment: .leading)
-                                            .foregroundStyle(Color.ttMuted)
-                                        Text(entry.branchName)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .fontWeight(.medium)
-                                        Text(entry.projectName)
-                                            .frame(width: 140, alignment: .leading)
-                                            .foregroundStyle(Color.ttMuted)
-                                        Text(vm.formatDuration(entry.durationSeconds))
-                                            .frame(width: 70, alignment: .trailing)
-                                            .fontWeight(.semibold).monospacedDigit()
+                                    Button(action: { editingEntry = entry }) {
+                                        HStack {
+                                            Text(entry.startedAt, style: .date)
+                                                .frame(width: 100, alignment: .leading)
+                                                .foregroundStyle(Color.ttMuted)
+                                            Text(entry.branchName)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .fontWeight(.medium)
+                                            Text(entry.projectName)
+                                                .frame(width: 140, alignment: .leading)
+                                                .foregroundStyle(Color.ttMuted)
+                                            Text(vm.formatDuration(entry.durationSeconds))
+                                                .frame(width: 70, alignment: .trailing)
+                                                .fontWeight(.semibold).monospacedDigit()
+                                            Image(systemName: "pencil")
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(Color.ttMuted.opacity(0.5))
+                                        }
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(Color.ttText)
+                                        .padding(.horizontal, 4).padding(.vertical, 10)
+                                        .contentShape(Rectangle())
                                     }
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(Color.ttText)
-                                    .padding(.horizontal, 4).padding(.vertical, 10)
+                                    .buttonStyle(.plain)
+                                    .background(Color.clear)
+                                    .onHover { h in }
                                     if entry.id != vm.recentEntries.last?.id {
                                         Divider().background(Color.ttBorder)
                                     }
@@ -322,6 +332,15 @@ struct DashboardHomeView: View {
         .overlay { if vm.isLoading { ProgressView() } }
         .sheet(isPresented: $showManualEntry) {
             ManualTimeEntryView(onSaved: { Task { await vm.load() } })
+        }
+        .sheet(item: $editingEntry) { entry in
+            EditTimeEntrySheet(entry: entry, onSaved: {
+                editingEntry = nil
+                Task { await vm.load() }
+            }, onDeleted: {
+                editingEntry = nil
+                Task { await vm.load() }
+            })
         }
     }
 }
