@@ -281,10 +281,11 @@ struct DashboardHomeView: View {
                         TTCard {
                             VStack(spacing: 0) {
                                 HStack {
-                                    Text("Date").frame(width: 100, alignment: .leading)
+                                    Text("Date").frame(width: 90, alignment: .leading)
                                     Text("Tâche").frame(maxWidth: .infinity, alignment: .leading)
-                                    Text("Projet").frame(width: 140, alignment: .leading)
-                                    Text("Durée").frame(width: 70, alignment: .trailing)
+                                    Text("Projet").frame(width: 120, alignment: .leading)
+                                    Text("Début").frame(width: 55, alignment: .trailing)
+                                    Text("Fin").frame(width: 55, alignment: .trailing)
                                 }
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Color.ttMuted)
@@ -294,17 +295,20 @@ struct DashboardHomeView: View {
                                     Button(action: { editingEntry = entry }) {
                                         HStack {
                                             Text(entry.startedAt, style: .date)
-                                                .frame(width: 100, alignment: .leading)
+                                                .frame(width: 90, alignment: .leading)
                                                 .foregroundStyle(Color.ttMuted)
                                             Text(entry.branchName)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
                                                 .fontWeight(.medium)
                                             Text(entry.projectName)
-                                                .frame(width: 140, alignment: .leading)
+                                                .frame(width: 120, alignment: .leading)
                                                 .foregroundStyle(Color.ttMuted)
-                                            Text(vm.formatDuration(entry.durationSeconds))
-                                                .frame(width: 70, alignment: .trailing)
-                                                .fontWeight(.semibold).monospacedDigit()
+                                            Text(entry.startedAt, style: .time)
+                                                .frame(width: 55, alignment: .trailing)
+                                                .monospacedDigit()
+                                            Text(entry.endedAt, style: .time)
+                                                .frame(width: 55, alignment: .trailing)
+                                                .monospacedDigit()
                                             Image(systemName: "pencil")
                                                 .font(.system(size: 11))
                                                 .foregroundStyle(Color.ttMuted.opacity(0.5))
