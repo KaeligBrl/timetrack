@@ -141,6 +141,28 @@ class ActivityCalendarViewModel: ObservableObject {
         }
     }
 
+    func updateBlock(blockId: String, day: Date, startedAt: Date, endedAt: Date) async {
+        let blocks = entriesFor(day: day)
+        guard let block = blocks.first(where: { $0.id == blockId }) else { return }
+        do {
+            try await SupabaseService.shared.updateTimeEntry(entryId: block.lastEntryId, startedAt: startedAt, endedAt: endedAt)
+            await load()
+        } catch {
+            print("updateBlock error:", error)
+        }
+    }
+
+    func deleteBlock(blockId: String, day: Date) async {
+        let blocks = entriesFor(day: day)
+        guard let block = blocks.first(where: { $0.id == blockId }) else { return }
+        do {
+            try await SupabaseService.shared.deleteTimeEntry(entryId: block.lastEntryId)
+            await load()
+        } catch {
+            print("deleteBlock error:", error)
+        }
+    }
+
     func totalSecondsFor(day: Date) -> Int {
         entriesFor(day: day).reduce(0) { $0 + $1.totalSeconds }
     }
@@ -515,7 +537,7 @@ struct CalendarBlock: View {
     }
 }
 
-// ── Popover d'édition manuelle ────────────────────────────────────────────────
+// ── Popover d'édition ─────────────────────────────────────────────────────────
 
 struct BlockEditPopover: View {
     let block: ActivityCalendarViewModel.MergedBlock
@@ -524,65 +546,122 @@ struct BlockEditPopover: View {
     @ObservedObject var vm: ActivityCalendarViewModel
     @Binding var isPresented: Bool
 
-    // Durée totale éditée en minutes
-    @State private var totalMinutes: Int = 0
-
-    private static let timeFmt: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "HH:mm"; f.locale = Locale(identifier: "fr_FR")
-        return f
-    }()
+    @State private var startTime: Date = Date()
+    @State private var endTimePicker: Date = Date()
+    @State private var isSaving = false
+    @State private var isDeleting = false
+    @State private var showDeleteConfirm = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(block.branchName)
-                .font(.system(size: 13, weight: .semibold))
-            Text(block.projectName)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            // ── En-tête ───────────────────────────────────────────────────────
+            VStack(alignment: .leading, spacing: 2) {
+                Text(block.branchName)
+                    .font(.system(size: 13, weight: .semibold))
+                Text(block.projectName)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
 
             Divider()
 
-            HStack(spacing: 8) {
-                Text("Durée totale")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(formatMinutes(totalMinutes))
-                    .font(.system(size: 13, weight: .medium, design: .monospaced))
-                    .frame(width: 60, alignment: .trailing)
-                Stepper("", value: $totalMinutes, in: 1...999, step: 5)
-                    .labelsHidden()
+            // ── Pickers Début / Fin ───────────────────────────────────────────
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Début")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    DatePicker("", selection: $startTime, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Fin")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    DatePicker("", selection: $endTimePicker, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                }
             }
 
-            HStack {
+            // Durée calculée
+            let secs = max(0, Int(endTimePicker.timeIntervalSince(startTime)))
+            if secs > 0 {
+                Text(formatDuration(secs))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            // ── Actions ───────────────────────────────────────────────────────
+            HStack(spacing: 8) {
+                Button(role: .destructive, action: { showDeleteConfirm = true }) {
+                    if isDeleting {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "trash")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(isSaving || isDeleting)
+
                 Spacer()
+
                 Button("Annuler") { isPresented = false }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
+                    .controlSize(.small)
+                    .disabled(isSaving || isDeleting)
+
                 Button("Enregistrer") {
-                    // On étire le dernier entry de la quantité manquante
-                    let currentSecs = block.totalSeconds
-                    let targetSecs  = totalMinutes * 60
-                    let diffSecs    = targetSecs - currentSecs
-                    let newEndedAt  = block.endedAt.addingTimeInterval(TimeInterval(diffSecs))
-                    guard newEndedAt > block.endedAt.addingTimeInterval(-TimeInterval(currentSecs)) else { return }
+                    isSaving = true
                     Task {
-                        await vm.updateBlockEnd(blockId: block.id, day: day, newEndedAt: newEndedAt)
+                        defer { isSaving = false }
+                        await vm.updateBlock(blockId: block.id, day: day,
+                                             startedAt: combine(day: day, time: startTime),
+                                             endedAt: combine(day: day, time: endTimePicker))
                         isPresented = false
                     }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .disabled(totalMinutes < 1)
+                .tint(.teal)
+                .disabled(isSaving || isDeleting || endTimePicker <= startTime)
             }
         }
         .padding(16)
-        .frame(width: 240)
-        .onAppear { totalMinutes = max(1, block.totalSeconds / 60) }
+        .frame(width: 260)
+        .onAppear {
+            startTime   = block.startedAt
+            endTimePicker = block.endedAt
+        }
+        .confirmationDialog("Supprimer cette entrée ?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("Supprimer", role: .destructive) {
+                isDeleting = true
+                Task {
+                    defer { isDeleting = false }
+                    await vm.deleteBlock(blockId: block.id, day: day)
+                    isPresented = false
+                }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Cette action est irréversible.")
+        }
     }
 
-    private func formatMinutes(_ m: Int) -> String {
-        if m >= 60 { return "\(m / 60)h\(String(format: "%02d", m % 60))" }
+    private func combine(day: Date, time: Date) -> Date {
+        let cal = Calendar.current
+        var t = cal.dateComponents([.hour, .minute], from: time)
+        let d = cal.dateComponents([.year, .month, .day], from: day)
+        t.year = d.year; t.month = d.month; t.day = d.day
+        return cal.date(from: t) ?? time
+    }
+
+    private func formatDuration(_ s: Int) -> String {
+        let h = s / 3600; let m = (s % 3600) / 60
+        if h > 0 { return "\(h)h \(String(format: "%02d", m))m" }
         return "\(m)m"
     }
 }
