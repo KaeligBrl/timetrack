@@ -158,7 +158,16 @@ struct ManualTimeEntryView: View {
                 onSaved?()
                 dismiss()
             } catch {
-                errorMessage = error.localizedDescription
+                let msg = error.localizedDescription
+                if msg.contains("time_overlap") {
+                    errorMessage = "Ce créneau chevauche une entrée existante. Modifie les horaires."
+                } else if msg.contains("not_assigned") {
+                    errorMessage = "Tu n'es pas assigné à cette tâche."
+                } else if msg.contains("invalid_time_range") {
+                    errorMessage = "Plage horaire invalide."
+                } else {
+                    errorMessage = msg
+                }
             }
         }
     }
