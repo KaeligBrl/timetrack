@@ -21,6 +21,7 @@ class DashboardViewModel: ObservableObject {
     @Published var projects: [Project] = []
     @Published var recentEntries: [TimeEntryRow] = []
     @Published var projectTimeTotals: [ProjectTimeTotal] = []
+    @Published var completedProjectSummaries: [String: SupabaseService.ProjectTimeSummary] = [:]
     @Published var todaySeconds: Int = 0
     @Published var weekSeconds: Int = 0
     @Published var isLoading = false
@@ -52,7 +53,16 @@ class DashboardViewModel: ObservableObject {
         do {
             async let p = SupabaseService.shared.getProjects()
             async let e = SupabaseService.shared.getRecentEntries()
-            projects = try await p
+            let loadedProjects = try await p
+            projects = loadedProjects
+            // Charger le delta pour les projets terminés
+            var summaries: [String: SupabaseService.ProjectTimeSummary] = [:]
+            for proj in loadedProjects where proj.status == "completed" {
+                if let s = try? await SupabaseService.shared.getProjectTimeSummary(projectId: proj.id) {
+                    summaries[proj.id] = s
+                }
+            }
+            completedProjectSummaries = summaries
             let raw = try await e
 
             // Parser les entrées

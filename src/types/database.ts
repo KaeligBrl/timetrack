@@ -17,10 +17,11 @@ export type Project = {
   id: string;
   name: string;
   slug: string;
-  status: 'active' | 'archived';
+  status: 'active' | 'archived' | 'completed';
   created_by: string;
   created_at: string;
   color: string | null;
+  completed_at: string | null;
 };
 
 export type ProjectMember = {
@@ -111,7 +112,14 @@ export type Database = {
         Args: { p_name: string; p_member_id?: string | null };
         Returns: Project;
       };
+      get_preferences: { Args: Record<string, never>; Returns: Record<string, string> };
+      save_preferences: { Args: Record<string, string>; Returns: void };
+      complete_project: { Args: { p_project_id: string }; Returns: boolean };
+      get_project_time_summary: {
+        Args: { p_project_id: string };
+        Returns: Array<{ allocated_seconds: number; actual_seconds: number; delta_seconds: number }>;
+      };
     };
-    Enums: { project_status: 'active' | 'archived' };
+    Enums: { project_status: 'active' | 'archived' | 'completed' };
   };
 };

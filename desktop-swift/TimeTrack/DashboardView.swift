@@ -261,7 +261,8 @@ struct DashboardHomeView: View {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                             ForEach(Array(vm.projects.enumerated()), id: \.element.id) { idx, project in
                                 Button { onSelectProject(project) } label: {
-                                    ProjectCardView(project: project, colorIndex: idx)
+                                    ProjectCardView(project: project, colorIndex: idx,
+                                                   summary: vm.completedProjectSummaries[project.id])
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -311,6 +312,7 @@ struct KpiCard: View {
 struct ProjectCardView: View {
     let project: Project
     var colorIndex: Int = 0
+    var summary: SupabaseService.ProjectTimeSummary? = nil
     @State private var isHovered = false
 
     var body: some View {
@@ -324,12 +326,30 @@ struct ProjectCardView: View {
                         .lineLimit(2)
                 }
                 Spacer(minLength: 0)
-                StatusBadge(label: "Actif")
+                HStack {
+                    if project.status == "completed" {
+                        StatusBadge(label: "Terminé", color: .blue)
+                    } else {
+                        StatusBadge(label: "Actif")
+                    }
+                    if let s = summary, project.status == "completed" {
+                        Spacer()
+                        let delta = s.delta_seconds
+                        Text(delta >= 0 ? "+\(formatSecs(delta))" : "-\(formatSecs(abs(delta)))")
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(delta >= 0 ? Color.green : Color.red)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         }
         .opacity(isHovered ? 0.85 : 1)
         .onHover { isHovered = $0 }
+    }
+
+    private func formatSecs(_ s: Int) -> String {
+        let h = s / 3600; let m = (s % 3600) / 60
+        return h > 0 ? "\(h)h\(String(format: "%02d", m))" : "\(m)m"
     }
 }
 

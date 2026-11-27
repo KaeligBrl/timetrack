@@ -77,8 +77,11 @@ class ActivityCalendarViewModel: ObservableObject {
         isLoading = true
         defer { isLoading = false }
         do {
-            entries = try await SupabaseService.shared.getCalendarEntries(
+            let fetched = try await SupabaseService.shared.getCalendarEntries(
                 from: from, to: to, ownOnly: ownOnly, projectId: projectId)
+            print("[load] fetched \(fetched.count) entries, was \(entries.count)")
+            entries = fetched
+            print("[load] entries updated, objectWillChange fired")
         } catch {
             print("Calendar load error:", error)
         }
@@ -142,12 +145,18 @@ class ActivityCalendarViewModel: ObservableObject {
     }
 
     func updateBlock(blockId: String, day: Date, startedAt: Date, endedAt: Date) async throws {
+        print("[updateBlock] blockId=\(blockId) day=\(day) start=\(startedAt) end=\(endedAt)")
         let blocks = entriesFor(day: day)
+        print("[updateBlock] found \(blocks.count) blocks for day")
         guard let block = blocks.first(where: { $0.id == blockId }) else {
+            print("[updateBlock] ERREUR: bloc introuvable parmi \(blocks.map(\.id))")
             throw NSError(domain: "Calendar", code: -1, userInfo: [NSLocalizedDescriptionKey: "Entrée introuvable"])
         }
+        print("[updateBlock] PATCH entryId=\(block.lastEntryId)")
         try await SupabaseService.shared.updateTimeEntry(entryId: block.lastEntryId, startedAt: startedAt, endedAt: endedAt)
+        print("[updateBlock] PATCH OK, rechargement...")
         await load()
+        print("[updateBlock] rechargement terminé")
     }
 
     func deleteBlock(blockId: String, day: Date) async {

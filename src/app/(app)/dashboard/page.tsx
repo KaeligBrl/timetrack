@@ -242,10 +242,12 @@ function ProjectCard({ project }: { project: ProjectWithMemberCount }) {
             className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
               project.status === 'active'
                 ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                : 'bg-muted text-muted-foreground'
+                : project.status === 'completed'
+                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
+                  : 'bg-muted text-muted-foreground'
             }`}
           >
-            {project.status === 'active' ? 'Actif' : 'Archivé'}
+            {project.status === 'active' ? 'Actif' : project.status === 'completed' ? 'Terminé' : 'Archivé'}
           </span>
           <span className="text-xs text-muted-foreground">
             {project.member_count} {project.member_count === 1 ? 'membre' : 'membres'}

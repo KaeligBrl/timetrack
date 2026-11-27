@@ -11,6 +11,19 @@ class SupabaseService: ObservableObject {
     @Published var accessToken: String? = nil
     @Published var isLoggedIn: Bool = false
 
+    var currentUserId: String? {
+        guard let token = accessToken else { return nil }
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var b64 = String(parts[1])
+        let rem = b64.count % 4
+        if rem != 0 { b64 += String(repeating: "=", count: 4 - rem) }
+        guard let data = Data(base64Encoded: b64),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let sub = json["sub"] as? String else { return nil }
+        return sub
+    }
+
     private init() {
         accessToken = UserDefaults.standard.string(forKey: "tt_access_token")
         isLoggedIn = accessToken != nil
@@ -174,7 +187,24 @@ class SupabaseService: ObservableObject {
     // ── Projets ───────────────────────────────────────────────────────────────
 
     func getProjects() async throws -> [Project] {
-        try await get("/rest/v1/projects?select=id,name,slug,status,color&status=eq.active&order=name")
+        try await get("/rest/v1/projects?select=id,name,slug,status,color,completed_at&status=in.(active,completed)&order=name")
+    }
+
+    struct ProjectTimeSummary: Codable {
+        let allocated_seconds: Int
+        let actual_seconds: Int
+        let delta_seconds: Int
+    }
+
+    func getProjectTimeSummary(projectId: String) async throws -> ProjectTimeSummary? {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/get_project_time_summary")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["p_project_id": projectId])
+        let (data, _) = try await URLSession.shared.data(for: req)
+        let rows = try JSONDecoder().decode([ProjectTimeSummary].self, from: data)
+        return rows.first
     }
 
     func getBranches(projectId: String) async throws -> [Branch] {
@@ -469,20 +499,18 @@ class SupabaseService: ObservableObject {
     func updateTimeEntry(entryId: String, startedAt: Date, endedAt: Date) async throws {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let duration = Int(endedAt.timeIntervalSince(startedAt))
-        let encoded = entryId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? entryId
-        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/time_entries?id=eq.\(encoded)")!)
-        req.httpMethod = "PATCH"
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/update_time_entry_range")!)
+        req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
         req.httpBody = try JSONSerialization.data(withJSONObject: [
-            "started_at": iso.string(from: startedAt),
-            "ended_at": iso.string(from: endedAt),
-            "duration_seconds": duration
+            "p_entry_id": entryId,
+            "p_started_at": iso.string(from: startedAt),
+            "p_ended_at": iso.string(from: endedAt)
         ])
         let (respData, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        print("[updateTimeEntry] status=\(status) body=\(String(data: respData, encoding: .utf8) ?? "?")")
         if status >= 400 {
             throw NSError(domain: "Supabase", code: status,
                           userInfo: [NSLocalizedDescriptionKey: String(data: respData, encoding: .utf8) ?? "error"])

@@ -21,8 +21,10 @@ import { BranchCard } from '@/components/branch-card'
 import { HistoryTable } from '@/components/history-table'
 import { ProjectMembersManager } from '@/components/project-members-manager'
 import { DeleteProjectButton } from '@/components/delete-project-button'
+import { CompleteProjectButton } from '@/components/complete-project-button'
 import { ColorPalette } from '@/components/color-palette'
 import { createBranchFormAction, assignUserFormAction } from './actions'
+import { formatSeconds } from '@/lib/utils'
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>
@@ -74,6 +76,44 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           Ce projet n&apos;a pas encore de tâche. Créez-en une ci-dessous pour commencer à suivre le temps.
         </div>
       )}
+      {project.status === 'completed' && (
+        <div className="rounded-lg border border-green-200 bg-green-50 px-5 py-4 dark:border-green-800 dark:bg-green-950">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-semibold text-green-800 dark:text-green-200">
+                ✓ Projet terminé
+                {project.completed_at && (
+                  <span className="ml-2 text-sm font-normal text-green-700 dark:text-green-300">
+                    le {new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(project.completed_at))}
+                  </span>
+                )}
+              </p>
+            </div>
+            <div className="flex gap-6 text-sm">
+              <div>
+                <p className="text-xs text-green-700 dark:text-green-400">Alloué</p>
+                <p className="font-mono font-semibold text-green-900 dark:text-green-100">{formatSeconds(projectStats.total_allocated_seconds)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-green-700 dark:text-green-400">Réel</p>
+                <p className="font-mono font-semibold text-green-900 dark:text-green-100">{formatSeconds(projectStats.logged_seconds)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-green-700 dark:text-green-400">Delta</p>
+                {(() => {
+                  const delta = projectStats.total_allocated_seconds - projectStats.logged_seconds
+                  return (
+                    <p className={`font-mono font-semibold ${delta >= 0 ? 'text-green-700 dark:text-green-300' : 'text-red-600 dark:text-red-400'}`}>
+                      {delta >= 0 ? '+' : '-'}{formatSeconds(Math.abs(delta))}
+                    </p>
+                  )
+                })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{project.name}</h1>
@@ -81,7 +121,17 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
             {branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}
           </p>
         </div>
-        {canManageMembers && <DeleteProjectButton projectId={project.id} />}
+        <div className="flex gap-2">
+          {canManageMembers && project.status === 'active' && (
+            <CompleteProjectButton
+              projectId={project.id}
+              projectSlug={project.slug}
+              allocatedSeconds={projectStats.total_allocated_seconds}
+              loggedSeconds={projectStats.logged_seconds}
+            />
+          )}
+          {canManageMembers && <DeleteProjectButton projectId={project.id} />}
+        </div>
       </div>
 
       <BudgetOverviewCard

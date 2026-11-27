@@ -103,6 +103,17 @@ export async function assignUserFormAction(formData: FormData): Promise<void> {
   revalidatePath('/projects/[id]', 'page')
 }
 
+export async function completeProjectAction(formData: FormData): Promise<void> {
+  const project_id = (formData.get('project_id') as string | null)?.trim()
+  const project_slug = (formData.get('project_slug') as string | null)?.trim()
+  if (!project_id || !project_slug) return
+
+  const supabase = await createServerClient()
+  await supabase.rpc('complete_project', { p_project_id: project_id })
+  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath('/dashboard')
+}
+
 export async function deleteProjectAction(formData: FormData): Promise<void> {
   const project_id = (formData.get('project_id') as string | null)?.trim()
   if (!project_id) return

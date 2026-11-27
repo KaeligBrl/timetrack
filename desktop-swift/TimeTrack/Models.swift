@@ -38,8 +38,9 @@ struct Project: Codable, Identifiable, Hashable {
     let id: String
     let name: String
     let slug: String
-    let status: String
+    let status: String       // "active" | "archived" | "completed"
     let color: String?
+    let completed_at: String?
 }
 
 struct Branch: Codable, Identifiable {

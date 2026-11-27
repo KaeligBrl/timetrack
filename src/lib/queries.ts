@@ -29,9 +29,9 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
 
   const { data, error } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at, color, member_filter:project_members!inner(user_id), all_members:project_members(count)')
+    .select('id, name, slug, status, created_by, created_at, color, completed_at, member_filter:project_members!inner(user_id), all_members:project_members(count)')
     .eq('member_filter.user_id', user.id)
-    .eq('status', 'active')
+    .in('status', ['active', 'completed'])
 
   if (error) throw new Error(error.message)
 
@@ -45,10 +45,11 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
       id: r.id as string,
       name: r.name as string,
       slug: r.slug as string,
-      status: r.status as 'active' | 'archived',
+      status: r.status as 'active' | 'archived' | 'completed',
       created_by: r.created_by as string,
       created_at: r.created_at as string,
       color: (r.color as string | null) ?? null,
+      completed_at: (r.completed_at as string | null) ?? null,
       member_count,
     }
   })
@@ -234,7 +235,7 @@ export async function getProjectWithStats(
   // 1. Load the project row
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at, color')
+    .select('id, name, slug, status, created_by, created_at, color, completed_at')
     .eq('slug', project_slug)
     .single()
 
