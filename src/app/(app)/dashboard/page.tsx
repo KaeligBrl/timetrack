@@ -11,6 +11,7 @@ import {
 } from '@/lib/queries'
 import { getRegisteredProjectMembers, type ProjectMemberOption } from '@/lib/project-members'
 import { getCalendarEntries } from '@/lib/calendar'
+import { autoStopOverdueTimer } from '@/lib/timer'
 import { ActivityCalendar } from '@/components/activity-calendar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
@@ -37,6 +38,9 @@ export default async function DashboardPage() {
   const rangeEnd = new Date()
   rangeEnd.setDate(rangeEnd.getDate() + 90)
   rangeEnd.setHours(23, 59, 59, 999)
+
+  // Auto-stop si le timer actif a dépassé l'heure de fin de journée configurée
+  await autoStopOverdueTimer(supabase)
 
   const calendarEntries = await getCalendarEntries(supabase, rangeStart, rangeEnd, { ownOnly: true })
 

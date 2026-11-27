@@ -50,6 +50,46 @@ export async function stopTimer(
 }
 
 /**
+ * Checks if the active timer has gone past the user's configured end-of-day.
+ * If so, stops it at the day_end time of the day it started (not now).
+ * Returns the patched entry, or null if nothing needed to be done.
+ */
+export async function autoStopOverdueTimer(
+  supabase: SupabaseDb,
+): Promise<TimeEntry | null> {
+  // 1. Active timer
+  const entry = await getActiveTimer(supabase)
+  if (!entry) return null
+
+  // 2. User preferences for day_end
+  const { data: prefs } = await supabase.rpc('get_preferences')
+  const dayEndStr: string = (prefs as Record<string, string> | null)?.day_end ?? '18:00'
+
+  // 3. Compute day_end as a Date on the day the timer started
+  const startedAt = new Date(entry.started_at)
+  const [endH, endM] = dayEndStr.split(':').map(Number)
+  const dayEnd = new Date(startedAt)
+  dayEnd.setHours(endH, endM, 0, 0)
+
+  // 4. Only auto-stop if day_end is in the past
+  if (dayEnd >= new Date()) return null
+
+  const endedAt = dayEnd.toISOString()
+  const duration = Math.max(0, Math.round((dayEnd.getTime() - startedAt.getTime()) / 1000))
+
+  const { data, error } = await supabase
+    .from('time_entries')
+    .update({ ended_at: endedAt, duration_seconds: duration })
+    .eq('id', entry.id)
+    .is('ended_at', null)
+    .select()
+    .single()
+
+  if (error || !data) return null
+  return data as TimeEntry
+}
+
+/**
  * Returns the currently running TimeEntry for the authenticated user,
  * or `null` if no timer is active.
  */
