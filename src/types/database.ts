@@ -115,6 +115,7 @@ export type Database = {
       get_preferences: { Args: Record<string, never>; Returns: Record<string, string> };
       save_preferences: { Args: Record<string, string>; Returns: void };
       complete_project: { Args: { p_project_id: string }; Returns: boolean };
+      reactivate_project: { Args: { p_project_id: string }; Returns: boolean };
       get_project_time_summary: {
         Args: { p_project_id: string };
         Returns: Array<{ allocated_seconds: number; actual_seconds: number; delta_seconds: number }>;

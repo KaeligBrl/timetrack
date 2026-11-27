@@ -34,7 +34,23 @@ struct ProjectDetailView: View {
                         }
                     }
                     Spacer()
-                    if project?.status != "completed" {
+                    if project?.status == "completed" {
+                        Button(action: { vm.showReactivateConfirm = true }) {
+                            Label("Remettre en cours", systemImage: "arrow.uturn.left.circle")
+                                .font(.system(size: 12))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.blue)
+                        .disabled(vm.isCompleting)
+                        .confirmationDialog("Remettre en cours ?", isPresented: $vm.showReactivateConfirm, titleVisibility: .visible) {
+                            Button("Remettre en cours") {
+                                Task { await vm.reactivateProject(onReactivated: { onCancel?() }) }
+                            }
+                            Button("Annuler", role: .cancel) {}
+                        } message: {
+                            Text("Le statut \"Terminé\" et la date de complétion seront effacés.")
+                        }
+                    } else {
                         Button(action: { vm.showCompleteConfirm = true }) {
                             Label("Terminer", systemImage: "checkmark.circle.fill")
                                 .font(.system(size: 12))

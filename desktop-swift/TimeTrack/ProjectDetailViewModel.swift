@@ -18,6 +18,7 @@ class ProjectDetailViewModel: ObservableObject {
     @Published var saveSuccess = false
     @Published var showDeleteConfirm = false
     @Published var showCompleteConfirm = false
+    @Published var showReactivateConfirm = false
     @Published var isCompleting = false
     @Published var completionSummary: SupabaseService.ProjectTimeSummary? = nil
 
@@ -100,6 +101,17 @@ class ProjectDetailViewModel: ObservableObject {
         do {
             try await SupabaseService.shared.completeProject(projectId: projectId)
             onCompleted()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func reactivateProject(onReactivated: @escaping () -> Void) async {
+        isCompleting = true
+        defer { isCompleting = false }
+        do {
+            try await SupabaseService.shared.reactivateProject(projectId: projectId)
+            onReactivated()
         } catch {
             errorMessage = error.localizedDescription
         }
