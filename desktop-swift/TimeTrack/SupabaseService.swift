@@ -650,6 +650,20 @@ class SupabaseService: ObservableObject {
         }
     }
 
+    func completeProject(projectId: String) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/complete_project")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["p_project_id": projectId])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+
     func createBranch(projectId: String, name: String, allocatedHours: Double, color: String? = nil) async throws -> String {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches")!)
         req.httpMethod = "POST"

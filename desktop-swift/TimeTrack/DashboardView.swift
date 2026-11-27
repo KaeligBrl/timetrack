@@ -26,7 +26,7 @@ struct DashboardView: View {
             case .dashboard, nil:
                 DashboardHomeView(vm: vm, onSelectProject: { p in selection = .project(p) })
             case .project(let p):
-                ProjectDetailView(projectId: p.id, projectName: p.name, onCancel: {
+                ProjectDetailView(projectId: p.id, projectName: p.name, project: p, onCancel: {
                     selection = .dashboard
                     Task { await vm.load() }
                 })

@@ -3,9 +3,11 @@ import SwiftUI
 struct ProjectDetailView: View {
     @StateObject private var vm: ProjectDetailViewModel
     var onCancel: (() -> Void)?
+    let project: Project?
 
-    init(projectId: String, projectName: String, onCancel: (() -> Void)? = nil) {
+    init(projectId: String, projectName: String, project: Project? = nil, onCancel: (() -> Void)? = nil) {
         _vm = StateObject(wrappedValue: ProjectDetailViewModel(projectId: projectId, projectName: projectName))
+        self.project = project
         self.onCancel = onCancel
     }
 
@@ -21,13 +23,34 @@ struct ProjectDetailView: View {
                             .font(.system(size: 24, weight: .bold))
                             .foregroundStyle(Color.ttText)
                         HStack(spacing: 8) {
-                            StatusBadge(label: "En cours")
+                            if project?.status == "completed" {
+                                StatusBadge(label: "Terminé", color: .blue)
+                            } else {
+                                StatusBadge(label: "En cours")
+                            }
                             Text("\(vm.branches.count) tâche\(vm.branches.count == 1 ? "" : "s")")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Color.ttMuted)
                         }
                     }
                     Spacer()
+                    if project?.status != "completed" {
+                        Button(action: { vm.showCompleteConfirm = true }) {
+                            Label("Terminer", systemImage: "checkmark.circle.fill")
+                                .font(.system(size: 12))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.green)
+                        .disabled(vm.isCompleting)
+                        .confirmationDialog("Terminer ce projet ?", isPresented: $vm.showCompleteConfirm, titleVisibility: .visible) {
+                            Button("Terminer le projet") {
+                                Task { await vm.completeProject(onCompleted: { onCancel?() }) }
+                            }
+                            Button("Annuler", role: .cancel) {}
+                        } message: {
+                            Text("Le projet sera marqué comme terminé. Le delta entre le temps alloué et le temps réel sera calculé.")
+                        }
+                    }
                     Button(role: .destructive, action: { vm.showDeleteConfirm = true }) {
                         Label("Supprimer", systemImage: "trash")
                             .font(.system(size: 12))
