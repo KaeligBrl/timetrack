@@ -414,29 +414,24 @@ struct WeekDayColumn: View {
                     }
                 }
 
-                // Blocs empilés — un par tâche, hauteur proportionnelle à la durée cumulée
-                let stackedBlocks: [(block: ActivityCalendarViewModel.MergedBlock, offsetY: CGFloat, blockH: CGFloat)] = {
-                    var result: [(ActivityCalendarViewModel.MergedBlock, CGFloat, CGFloat)] = []
-                    var y: CGFloat = 0
-                    for block in entries {
-                        let h = max(20, CGFloat(block.totalSeconds) / 3600.0 * hourHeight)
-                        result.append((block, y, h))
-                        y += h + 2
-                    }
-                    return result
-                }()
-                ForEach(stackedBlocks, id: \.block.id) { item in
+                // Blocs positionnés à leur heure réelle de début
+                ForEach(entries) { block in
+                    let cal = Calendar.current
+                    let comps = cal.dateComponents([.hour, .minute, .second], from: block.startedAt)
+                    let blockStartHour = Double(comps.hour ?? 0) + Double(comps.minute ?? 0) / 60.0 + Double(comps.second ?? 0) / 3600.0
+                    let offsetY = max(0, CGFloat(blockStartHour - dayStartHour) * hourHeight)
+                    let blockH  = max(20, CGFloat(block.totalSeconds) / 3600.0 * hourHeight)
                     CalendarBlock(
-                        block: item.block,
+                        block: block,
                         day: day,
                         width: geo.size.width - 2,
-                        blockH: item.blockH,
+                        blockH: blockH,
                         hourHeight: hourHeight,
                         dayStartHour: dayStartHour,
                         dayEndHour: dayEndHour,
                         vm: vm
                     )
-                    .offset(x: 1, y: item.offsetY)
+                    .offset(x: 1, y: offsetY)
                 }
             }
         }
