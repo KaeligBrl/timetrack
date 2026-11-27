@@ -158,7 +158,7 @@ struct ManualTimeEntryView: View {
                 onSaved?()
                 dismiss()
             } catch {
-                errorMessage = "Impossible d'enregistrer l'entrée"
+                errorMessage = error.localizedDescription
             }
         }
     }
