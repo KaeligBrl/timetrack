@@ -474,8 +474,8 @@ class SupabaseService: ObservableObject {
         guard let token = accessToken else { return }
         let parts = token.split(separator: ".")
         guard parts.count >= 2,
-              let data = Data(base64Encoded: String(parts[1]).paddedBase64),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let jwtData = Data(base64Encoded: String(parts[1]).paddedBase64),
+              let json = try? JSONSerialization.jsonObject(with: jwtData) as? [String: Any],
               let userId = json["sub"] as? String else { return }
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/time_entries?id=eq.\(encoded)&user_id=eq.\(userId)")!)
         req.httpMethod = "PATCH"
@@ -487,11 +487,11 @@ class SupabaseService: ObservableObject {
             "ended_at": iso.string(from: endedAt),
             "duration_seconds": duration
         ])
-        let (data, response) = try await URLSession.shared.data(for: req)
+        let (respData, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status >= 400 {
             throw NSError(domain: "Supabase", code: status,
-                          userInfo: [NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "error"])
+                          userInfo: [NSLocalizedDescriptionKey: String(data: respData, encoding: .utf8) ?? "error"])
         }
     }
 
