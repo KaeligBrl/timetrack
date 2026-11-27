@@ -471,13 +471,7 @@ class SupabaseService: ObservableObject {
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let duration = Int(endedAt.timeIntervalSince(startedAt))
         let encoded = entryId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? entryId
-        guard let token = accessToken else { return }
-        let parts = token.split(separator: ".")
-        guard parts.count >= 2,
-              let jwtData = Data(base64Encoded: String(parts[1]).paddedBase64),
-              let json = try? JSONSerialization.jsonObject(with: jwtData) as? [String: Any],
-              let userId = json["sub"] as? String else { return }
-        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/time_entries?id=eq.\(encoded)&user_id=eq.\(userId)")!)
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/time_entries?id=eq.\(encoded)")!)
         req.httpMethod = "PATCH"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")

@@ -141,15 +141,13 @@ class ActivityCalendarViewModel: ObservableObject {
         }
     }
 
-    func updateBlock(blockId: String, day: Date, startedAt: Date, endedAt: Date) async {
+    func updateBlock(blockId: String, day: Date, startedAt: Date, endedAt: Date) async throws {
         let blocks = entriesFor(day: day)
-        guard let block = blocks.first(where: { $0.id == blockId }) else { return }
-        do {
-            try await SupabaseService.shared.updateTimeEntry(entryId: block.lastEntryId, startedAt: startedAt, endedAt: endedAt)
-            await load()
-        } catch {
-            print("updateBlock error:", error)
+        guard let block = blocks.first(where: { $0.id == blockId }) else {
+            throw NSError(domain: "Calendar", code: -1, userInfo: [NSLocalizedDescriptionKey: "Entrée introuvable"])
         }
+        try await SupabaseService.shared.updateTimeEntry(entryId: block.lastEntryId, startedAt: startedAt, endedAt: endedAt)
+        await load()
     }
 
     func deleteBlock(blockId: String, day: Date) async {
@@ -546,6 +544,7 @@ struct BlockEditPopover: View {
     @State private var isSaving = false
     @State private var isDeleting = false
     @State private var showDeleteConfirm = false
+    @State private var errorMessage: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -586,6 +585,10 @@ struct BlockEditPopover: View {
                     .foregroundStyle(.secondary)
             }
 
+            if let err = errorMessage {
+                Text(err).font(.system(size: 11)).foregroundStyle(.red)
+            }
+
             Divider()
 
             // ── Actions ───────────────────────────────────────────────────────
@@ -610,13 +613,18 @@ struct BlockEditPopover: View {
                     .disabled(isSaving || isDeleting)
 
                 Button("Enregistrer") {
+                    errorMessage = nil
                     isSaving = true
                     Task {
                         defer { isSaving = false }
-                        await vm.updateBlock(blockId: block.id, day: day,
-                                             startedAt: combine(day: day, time: startTime),
-                                             endedAt: combine(day: day, time: endTimePicker))
-                        isPresented = false
+                        do {
+                            try await vm.updateBlock(blockId: block.id, day: day,
+                                                     startedAt: combine(day: day, time: startTime),
+                                                     endedAt: combine(day: day, time: endTimePicker))
+                            isPresented = false
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
                     }
                 }
                 .buttonStyle(.borderedProminent)
