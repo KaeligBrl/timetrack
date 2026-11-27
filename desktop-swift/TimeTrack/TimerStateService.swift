@@ -37,8 +37,8 @@ final class TimerStateService {
         guard let dayEnd = parseDayEnd(prefs.dayEnd, referenceDate: parseDate(entry.started_at) ?? Date()) else { return }
         guard dayEnd < Date() else { return } // pas encore dépassé
 
-        let duration = max(0, Int(dayEnd.timeIntervalSince(parseDate(entry.started_at) ?? dayEnd)))
-        try? await SupabaseService.shared.updateTimeEntry(entryId: entry.id, startedAt: parseDate(entry.started_at) ?? dayEnd, endedAt: dayEnd)
+        let startDate = parseDate(entry.started_at) ?? dayEnd
+        try? await SupabaseService.shared.updateTimeEntry(entryId: entry.id, startedAt: startDate, endedAt: dayEnd)
 
         await MainActor.run {
             TimerStateService.shared.isRunning = false
