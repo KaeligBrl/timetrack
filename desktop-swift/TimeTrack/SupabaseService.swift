@@ -220,13 +220,14 @@ class SupabaseService: ObservableObject {
 
     func getBranchesWithAssignments(projectId: String) async throws -> [BranchWithStats] {
         let encoded = projectId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? projectId
-        let raw: [[String: Any]] = try await getRaw("/rest/v1/branches?select=id,name,project_id,allocated_hours,color,branch_assignments(user_id,profiles(first_name,last_name,full_name))&project_id=eq.\(encoded)&order=name")
+        let raw: [[String: Any]] = try await getRaw("/rest/v1/branches?select=id,name,project_id,allocated_hours,color,budget_ht,branch_assignments(user_id,profiles(first_name,last_name,full_name))&project_id=eq.\(encoded)&order=name")
 
         return raw.compactMap { dict -> BranchWithStats? in
             guard let id = dict["id"] as? String,
                   let name = dict["name"] as? String,
                   let project_id = dict["project_id"] as? String else { return nil }
             let allocated_hours = dict["allocated_hours"] as? Double
+            let budget_ht = dict["budget_ht"] as? Double
             let assignmentsRaw = dict["branch_assignments"] as? [[String: Any]] ?? []
             let assignments: [BranchWithStats.BranchAssignment] = assignmentsRaw.compactMap { a in
                 guard let uid = a["user_id"] as? String else { return nil }
@@ -241,7 +242,26 @@ class SupabaseService: ObservableObject {
             let color = dict["color"] as? String
             return BranchWithStats(id: id, name: name, project_id: project_id,
                                    allocated_hours: allocated_hours, color: color,
+                                   budget_ht: budget_ht,
                                    branch_assignments: assignments)
+        }
+    }
+
+    func updateBranchBudget(branchId: String, budgetHt: Double?) async throws {
+        guard let token = accessToken else { return }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/update_branch_budget")!)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue(anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: Any] = ["p_branch_id": branchId]
+        body["p_budget_ht"] = budgetHt ?? NSNull()
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
+            let msg = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
+            throw NSError(domain: "updateBranchBudget", code: http.statusCode,
+                          userInfo: [NSLocalizedDescriptionKey: msg])
         }
     }
 
@@ -715,24 +735,28 @@ class SupabaseService: ObservableObject {
         }
     }
 
-    func createBranch(projectId: String, name: String, allocatedHours: Double, color: String? = nil) async throws -> String {
-        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches")!)
+    func createBranch(projectId: String, name: String, allocatedHours: Double, color: String? = nil, budgetHt: Double? = nil) async throws -> String {
+        guard let token = accessToken else { throw NSError(domain: "auth", code: 401) }
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/create_branch")!)
         req.httpMethod = "POST"
-        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
-        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue(anonKey, forHTTPHeaderField: "apikey")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        var body: [String: Any] = ["project_id": projectId, "name": name, "allocated_hours": allocatedHours]
-        if let color { body["color"] = color }
+        var body: [String: Any] = [
+            "p_project_id": projectId,
+            "p_name": name,
+            "p_allocated_hours": allocatedHours,
+            "p_color": color ?? NSNull(),
+            "p_budget_ht": budgetHt ?? NSNull()
+        ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status >= 400 {
-            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            let msg = String(data: data, encoding: .utf8) ?? "HTTP \(status)"
             throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
         }
-        // Récupérer l'ID de la branche créée via une requête séparée
-        let branches: [[String: Any]] = try await getRaw("/rest/v1/branches?project_id=eq.\(projectId)&name=eq.\(name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name)&order=created_at.desc&limit=1&select=id")
-        guard let id = branches.first?["id"] as? String else {
+        guard let id = try JSONSerialization.jsonObject(with: data) as? String else {
             throw NSError(domain: "Supabase", code: 0, userInfo: [NSLocalizedDescriptionKey: "ID de tâche introuvable"])
         }
         return id

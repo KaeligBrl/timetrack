@@ -198,15 +198,25 @@ export async function createBranch(
   name: string,
   allocated_hours: number,
   color?: string | null,
+  budget_ht?: number | null,
 ): Promise<Branch> {
-  const { data, error } = await supabase
-    .from('branches')
-    .insert({ project_id, name, allocated_hours, color: color ?? null })
-    .select()
-    .single()
+  const { data, error } = await supabase.rpc('create_branch', {
+    p_project_id: project_id,
+    p_name: name,
+    p_allocated_hours: allocated_hours,
+    p_color: color ?? null,
+    p_budget_ht: budget_ht ?? null,
+  })
 
   if (error || !data) throw new Error(error?.message ?? 'Failed to create branch')
-  return data as Branch
+  // RPC returns uuid; fetch the full branch row
+  const { data: branch, error: fetchError } = await supabase
+    .from('branches')
+    .select('*')
+    .eq('id', data as string)
+    .single()
+  if (fetchError || !branch) throw new Error(fetchError?.message ?? 'Failed to fetch branch')
+  return branch as Branch
 }
 
 /** Branch row extended with computed budget data for the project dashboard. */

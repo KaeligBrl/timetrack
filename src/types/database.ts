@@ -38,6 +38,7 @@ export type Branch = {
   allocated_hours: number;
   created_at: string;
   color: string | null;
+  budget_ht: number | null;
 };
 
 export type BranchAssignment = {
@@ -118,6 +119,7 @@ export type Database = {
       complete_project: { Args: { p_project_id: string }; Returns: boolean };
       reactivate_project: { Args: { p_project_id: string }; Returns: boolean };
       update_project_budget: { Args: { p_project_id: string; p_budget_ht: number }; Returns: boolean };
+      update_branch_budget: { Args: { p_branch_id: string; p_budget_ht: number | null }; Returns: void };
       get_project_time_summary: {
         Args: { p_project_id: string };
         Returns: Array<{ allocated_seconds: number; actual_seconds: number; delta_seconds: number }>;

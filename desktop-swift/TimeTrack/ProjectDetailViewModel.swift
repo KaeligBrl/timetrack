@@ -11,6 +11,7 @@ class ProjectDetailViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var newBranchName = ""
     @Published var newBranchHours = ""
+    @Published var newBranchBudget = ""
     @Published var newBranchAssignedUserId: String = ""
     @Published var newBranchColor: String? = nil
     @Published var allUsers: [ProjectMember] = []
@@ -86,15 +87,17 @@ class ProjectDetailViewModel: ObservableObject {
             errorMessage = "Nom et heures requis"
             return
         }
+        let budget = newBranchBudget.isEmpty ? nil : Double(newBranchBudget.replacingOccurrences(of: ",", with: "."))
         isSaving = true
         defer { isSaving = false }
         do {
-            let branchId = try await SupabaseService.shared.createBranch(projectId: projectId, name: newBranchName, allocatedHours: hours, color: newBranchColor)
+            let branchId = try await SupabaseService.shared.createBranch(projectId: projectId, name: newBranchName, allocatedHours: hours, color: newBranchColor, budgetHt: budget)
             if !newBranchAssignedUserId.isEmpty {
                 try? await SupabaseService.shared.assignUserToBranch(branchId: branchId, userId: newBranchAssignedUserId)
             }
             newBranchName = ""
             newBranchHours = ""
+            newBranchBudget = ""
             newBranchAssignedUserId = ""
             newBranchColor = nil
             saveSuccess = true

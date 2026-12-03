@@ -13,6 +13,8 @@ export async function createBranchAction(formData: FormData): Promise<{ error?: 
   const project_id = formData.get('project_id') as string
   const name = formData.get('name') as string
   const allocated_hours = parseFloat(formData.get('allocated_hours') as string)
+  const budgetRaw = (formData.get('budget_ht') as string | null)?.trim()
+  const budget_ht = budgetRaw && budgetRaw !== '' ? parseFloat(budgetRaw) : null
 
   if (!project_id || !name || isNaN(allocated_hours)) {
     return { error: 'Données manquantes ou invalides' }
@@ -20,7 +22,7 @@ export async function createBranchAction(formData: FormData): Promise<{ error?: 
 
   try {
     const supabase = await createServerClient()
-    await createBranch(supabase, project_id, name, allocated_hours)
+    await createBranch(supabase, project_id, name, allocated_hours, null, budget_ht)
     revalidatePath('/projects/[id]', 'page')
     return {}
   } catch (err) {
@@ -34,17 +36,32 @@ export async function createBranchFormAction(formData: FormData): Promise<void> 
   const allocated_hours = parseFloat(formData.get('allocated_hours') as string)
   const assigned_user_id = (formData.get('assigned_user_id') as string | null)?.trim() || null
   const color = (formData.get('color') as string | null)?.trim() || null
+  const budgetRaw = (formData.get('budget_ht') as string | null)?.trim()
+  const budget_ht = budgetRaw && budgetRaw !== '' ? parseFloat(budgetRaw) : null
 
   if (!project_id || !name || isNaN(allocated_hours)) return
 
   const supabase = await createServerClient()
-  const branch = await createBranch(supabase, project_id, name, allocated_hours, color)
+  const branch = await createBranch(supabase, project_id, name, allocated_hours, color, budget_ht)
 
   if (assigned_user_id && branch?.id) {
     await assignUserToBranch(supabase, branch.id, assigned_user_id)
   }
 
   revalidatePath('/projects/[id]', 'page')
+}
+
+export async function updateBranchBudgetAction(formData: FormData): Promise<void> {
+  const branch_id = (formData.get('branch_id') as string | null)?.trim()
+  const project_slug = (formData.get('project_slug') as string | null)?.trim()
+  const budgetRaw = (formData.get('budget_ht') as string | null)?.trim()
+  if (!branch_id) return
+
+  const budget_ht = budgetRaw && budgetRaw !== '' ? parseFloat(budgetRaw) : null
+  const supabase = await createServerClient()
+  await supabase.rpc('update_branch_budget', { p_branch_id: branch_id, p_budget_ht: budget_ht })
+  if (project_slug) revalidatePath(`/projects/${project_slug}`)
+  else revalidatePath('/projects/[id]', 'page')
 }
 
 /**

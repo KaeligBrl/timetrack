@@ -5,25 +5,64 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
+import { updateBranchBudgetAction } from '@/app/(app)/projects/[id]/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
 const PAUSE_KEY = 'tt_paused_timer'
 
+function formatEur(n: number) {
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n)
+}
+
 interface BranchCardProps {
   branch: BranchWithStats
   projectSlug: string
+  tauxHorairePerso?: number | null
+  canEdit?: boolean
 }
 
-export function BranchCard({ branch, projectSlug }: BranchCardProps) {
+export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false }: BranchCardProps) {
   const { consumed_pct, remaining_seconds } = computeBranchStats({
     allocated_hours: branch.allocated_hours,
     logged_seconds: branch.logged_seconds,
   })
 
   const activeEntry = branch.active_entries[0] ?? null
+
+  // ── Budget inline edit ──────────────────────────────────────────────────────
+  const [editingBudget, setEditingBudget] = useState(false)
+  const [budgetValue, setBudgetValue] = useState(branch.budget_ht?.toString() ?? '')
+  const [isSavingBudget, startBudgetTransition] = useTransition()
+
+  function handleBudgetSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const formData = new FormData()
+    formData.set('branch_id', branch.id)
+    formData.set('project_slug', projectSlug)
+    formData.set('budget_ht', budgetValue)
+    startBudgetTransition(async () => {
+      await updateBranchBudgetAction(formData)
+      setEditingBudget(false)
+    })
+  }
+
+  // ── Budget calculations ─────────────────────────────────────────────────────
+  const ht = branch.budget_ht ?? 0
+  const allocatedH = branch.allocated_hours
+  const loggedH = branch.logged_seconds / 3600
+  const tauxCible = tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
+  const tauxEffectif = ht > 0 && loggedH > 0 ? ht / loggedH : null
+  const tauxEffectifBetter = tauxEffectif !== null && tauxCible > 0 && tauxEffectif > tauxCible
+  const hasRenta = tauxCible > 0 && loggedH > 0 && ht > 0
+  const coutReel = tauxCible * loggedH
+  const marge = ht - coutReel
+  const rentaPct = hasRenta ? Math.round((marge / ht) * 100) : 0
+  const isOver = hasRenta && coutReel > ht
+  const barPct = hasRenta ? Math.min((coutReel / ht) * 100, 100) : 0
 
   // ── Timer state ─────────────────────────────────────────────────────────────
   const [elapsed, setElapsed] = useState<number>(() =>
@@ -178,7 +217,7 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {/* Budget progress */}
+        {/* Budget progress (heures) */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>{consumed_pct}% consommé</span>
@@ -190,6 +229,62 @@ export function BranchCard({ branch, projectSlug }: BranchCardProps) {
               style={{ width: `${barWidth}%` }}
             />
           </div>
+        </div>
+
+        {/* Budget devis */}
+        <div className="border-t pt-2 space-y-1.5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground">Budget devis</p>
+            {canEdit && !editingBudget && (
+              <button type="button" onClick={() => setEditingBudget(true)} className="text-xs text-muted-foreground hover:text-foreground">
+                {branch.budget_ht ? 'Modifier' : '+ Ajouter'}
+              </button>
+            )}
+          </div>
+          {editingBudget ? (
+            <form onSubmit={handleBudgetSubmit} className="flex gap-1.5">
+              <Input type="number" min="0" step="0.01" placeholder="Budget HT (€)" value={budgetValue}
+                onChange={(e) => setBudgetValue(e.target.value)} className="h-7 text-xs" autoFocus />
+              <Button type="submit" size="sm" className="h-7 px-2 text-xs" disabled={isSavingBudget}>OK</Button>
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditingBudget(false)}>✕</Button>
+            </form>
+          ) : branch.budget_ht ? (
+            <div className="space-y-1.5">
+              <div className="flex gap-3 flex-wrap">
+                <div>
+                  <p className="text-[10px] text-muted-foreground">HT</p>
+                  <p className="text-sm font-semibold">{formatEur(ht)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">TTC</p>
+                  <p className="text-sm font-semibold text-muted-foreground">{formatEur(ht * 1.2)}</p>
+                </div>
+                {tauxEffectif !== null && (
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Taux effectif</p>
+                    <p className={`text-sm font-semibold ${tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
+                      {formatEur(tauxEffectif)}/h
+                    </p>
+                  </div>
+                )}
+              </div>
+              {hasRenta && (
+                <div className="space-y-0.5">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Rentabilité</span>
+                    <span className={isOver ? 'text-red-500 font-medium' : 'text-green-600 dark:text-green-400 font-medium'}>
+                      {isOver ? '−' : '+'}{formatEur(Math.abs(marge))} ({isOver ? '−' : '+'}{Math.abs(rentaPct)}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div className={`h-full rounded-full ${isOver ? 'bg-red-500' : 'bg-green-500'}`} style={{ width: `${barPct}%` }} />
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Aucun budget défini</p>
+          )}
         </div>
 
         {/* Assignees */}

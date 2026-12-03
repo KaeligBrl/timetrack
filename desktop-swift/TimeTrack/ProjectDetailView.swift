@@ -405,12 +405,133 @@ struct MembersSection: View {
 
 // ── Branch card ───────────────────────────────────────────────────────────────
 
+private func formatEurSwift(_ value: Double) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .currency
+    f.currencyCode = "EUR"
+    f.locale = Locale(identifier: "fr_FR")
+    return f.string(from: NSNumber(value: value)) ?? "\(value) €"
+}
+
+struct BranchBudgetRow: View {
+    let branch: BranchWithStats
+    @ObservedObject var vm: ProjectDetailViewModel
+    @Binding var editingBudget: Bool
+    @Binding var budgetInput: String
+    @Binding var isSavingBudget: Bool
+
+    var body: some View {
+        let ht = branch.budget_ht ?? 0
+        let loggedH = Double(branch.logged_seconds) / 3600.0
+        let allocatedH = branch.allocated_hours ?? 0
+        let tauxCible = vm.tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
+        let tauxEffectif: Double? = ht > 0 && loggedH > 0 ? ht / loggedH : nil
+        let tauxEffectifBetter = tauxEffectif != nil && tauxCible > 0 && tauxEffectif! > tauxCible
+        let coutReel = tauxCible * loggedH
+        let marge = ht - coutReel
+        let isOver = tauxCible > 0 && loggedH > 0 && ht > 0 && coutReel > ht
+        let barPct = tauxCible > 0 && loggedH > 0 && ht > 0 ? min(coutReel / ht, 1.0) : 0.0
+        let rentaPct = tauxCible > 0 && loggedH > 0 && ht > 0 ? Int(round(marge / ht * 100)) : 0
+
+        VStack(alignment: .leading, spacing: 6) {
+            Divider().background(Color.ttBorder)
+            HStack {
+                Text("Budget devis")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.ttMuted)
+                Spacer()
+                if !editingBudget {
+                    Button(branch.budget_ht != nil ? "Modifier" : "+ Ajouter") {
+                        budgetInput = branch.budget_ht.map { String($0) } ?? ""
+                        editingBudget = true
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.ttMuted)
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if editingBudget {
+                HStack(spacing: 6) {
+                    TextField("Budget HT (€)", text: $budgetInput)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12))
+                    Button("OK") {
+                        isSavingBudget = true
+                        let val = Double(budgetInput.replacingOccurrences(of: ",", with: "."))
+                        Task {
+                            try? await SupabaseService.shared.updateBranchBudget(branchId: branch.id, budgetHt: val)
+                            await vm.load()
+                            editingBudget = false
+                            isSavingBudget = false
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.ttAccent)
+                    .disabled(isSavingBudget)
+                    Button("✕") { editingBudget = false }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.ttMuted)
+                }
+            } else if let budget = branch.budget_ht {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("HT").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                        Text(formatEurSwift(budget)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ttText)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("TTC").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                        Text(formatEurSwift(budget * 1.2)).font(.system(size: 13)).foregroundStyle(Color.ttMuted)
+                    }
+                    if let te = tauxEffectif {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Taux effectif").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                            Text(formatEurSwift(te) + "/h")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(tauxEffectifBetter ? Color.green : Color.red)
+                        }
+                    }
+                }
+                if tauxCible > 0 && loggedH > 0 {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text("Rentabilité").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                            Spacer()
+                            Text("\(isOver ? "−" : "+")\(formatEurSwift(abs(marge))) (\(isOver ? "−" : "+")\(abs(rentaPct))%)")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(isOver ? Color.red : Color.green)
+                        }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 3).fill(Color.ttBorder).frame(height: 5)
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(isOver ? Color.red : Color.green)
+                                    .frame(width: geo.size.width * barPct, height: 5)
+                            }
+                        }
+                        .frame(height: 5)
+                    }
+                }
+            } else {
+                Text("Aucun budget défini")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.ttMuted)
+            }
+        }
+    }
+}
+
 struct BranchCardView: View {
     let branch: BranchWithStats
     var colorIndex: Int = 0
     @ObservedObject var vm: ProjectDetailViewModel
     @State private var showDetail = false
     @State private var isHovered = false
+    @State private var editingBudget = false
+    @State private var budgetInput = ""
+    @State private var isSavingBudget = false
 
     var body: some View {
         TTCard {
@@ -465,8 +586,11 @@ struct BranchCardView: View {
                     }
                 }
 
-                // ── Budget bar ────────────────────────────────────────────────
+                // ── Budget bar (heures) ───────────────────────────────────────
                 BudgetBar(pct: branch.consumedPct, height: 6)
+
+                // ── Budget devis ──────────────────────────────────────────────
+                BranchBudgetRow(branch: branch, vm: vm, editingBudget: $editingBudget, budgetInput: $budgetInput, isSavingBudget: $isSavingBudget)
 
                 // ── Ligne 2 : zone timer ──────────────────────────────────────
                 let isActive     = vm.activeTimerBranchId == branch.id
@@ -581,6 +705,12 @@ struct CreateBranchSection: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Heures allouées").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
                                 TextField("ex. 10", text: $vm.newBranchHours)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(maxWidth: 120)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Budget HT (€)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                                TextField("ex. 1500", text: $vm.newBranchBudget)
                                     .textFieldStyle(.roundedBorder)
                                     .frame(maxWidth: 120)
                             }
