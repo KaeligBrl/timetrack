@@ -512,7 +512,7 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
 }
 
 function BranchCard({
-  branch, elapsed, canEdit, currentUserId, onStart, onStop, onPause, onResume,
+  branch, elapsed, canEdit, currentUserId: _currentUserId, onStart, onStop, onPause, onResume: _onResume,
   onComplete, onReactivate, onDetail, onManualSave
 }: {
   branch: Branch
