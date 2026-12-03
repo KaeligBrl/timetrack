@@ -220,7 +220,7 @@ class SupabaseService: ObservableObject {
 
     func getBranchesWithAssignments(projectId: String) async throws -> [BranchWithStats] {
         let encoded = projectId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? projectId
-        let raw: [[String: Any]] = try await getRaw("/rest/v1/branches?select=id,name,project_id,allocated_hours,color,budget_ht,branch_assignments(user_id,profiles(first_name,last_name,full_name))&project_id=eq.\(encoded)&order=name")
+        let raw: [[String: Any]] = try await getRaw("/rest/v1/branches?select=id,name,project_id,allocated_hours,color,budget_ht,status,completed_at,branch_assignments(user_id,profiles(first_name,last_name,full_name))&project_id=eq.\(encoded)&order=name")
 
         return raw.compactMap { dict -> BranchWithStats? in
             guard let id = dict["id"] as? String,
