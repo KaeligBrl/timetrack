@@ -9,12 +9,14 @@ import ProjectDetail from './pages/ProjectDetail'
 import TacheDetail from './pages/TacheDetail'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
+import ProfilePage from './pages/ProfilePage'
 import './App.css'
 
 type View =
   | { type: 'dashboard' }
   | { type: 'timer' }
   | { type: 'settings' }
+  | { type: 'profile' }
   | { type: 'project'; project: Project }
   | { type: 'tache'; branch: Branch; project: Project }
 
@@ -79,7 +81,7 @@ export default function App() {
           >
             Paramètres
           </button>
-          {view.type !== 'dashboard' && view.type !== 'timer' && view.type !== 'settings' && (
+          {view.type !== 'dashboard' && view.type !== 'timer' && view.type !== 'settings' && view.type !== 'profile' && (
             <button className="nav-item nav-item-sub active" onClick={() => {
               if (view.type === 'tache') setView({ type: 'project', project: view.project })
             }}>
@@ -100,11 +102,13 @@ export default function App() {
               {updating ? 'Installation…' : `↑ Mise à jour v${updateVersion}`}
             </button>
           )}
-          <div className="user-info">
-            <p className="user-email">{session.user?.email}</p>
-          </div>
-          <button className="btn-logout" onClick={() => supabase.auth.signOut()}>
-            Déconnexion
+          <button
+            className={`nav-item ${view.type === 'profile' ? 'active' : ''}`}
+            style={{ textAlign: 'left', fontSize: 12 }}
+            onClick={() => setView({ type: 'profile' })}
+          >
+            <span style={{ display: 'block', fontWeight: 600 }}>Mon profil</span>
+            <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{session.user?.email}</span>
           </button>
         </div>
       </aside>
@@ -122,6 +126,12 @@ export default function App() {
         )}
         {view.type === 'timer' && <TimerPage />}
         {view.type === 'settings' && <SettingsPage />}
+        {view.type === 'profile' && (
+          <ProfilePage
+            userEmail={session.user?.email}
+            onSignOut={() => supabase.auth.signOut()}
+          />
+        )}
         {view.type === 'tache' && (
           <TacheDetail
             branch={view.branch}
