@@ -47,16 +47,25 @@ export function ProjectBudgetCard({
   const ht = budgetHt ?? 0
   const ttc = ht * 1.2
 
-  // Rentabilité : taux perso en priorité, sinon implicite (budget / heures allouées)
   const allocatedH = allocatedSeconds / 3600
   const loggedH = loggedSeconds / 3600
-  const tauxHoraire = tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
-  const hasRenta = tauxHoraire > 0 && loggedH > 0
-  const coutReel = tauxHoraire * loggedH
+
+  // Taux cible : paramétré en priorité, sinon implicite (budget / alloué)
+  const tauxCible = tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
+
+  // Taux effectif actuel = budget / heures réelles (ce qu'on gagne vraiment à l'instant T)
+  const tauxEffectif = ht > 0 && loggedH > 0 ? ht / loggedH : null
+
+  // Rentabilité via taux cible
+  const hasRenta = tauxCible > 0 && loggedH > 0
+  const coutReel = tauxCible * loggedH
   const marge = ht - coutReel
   const pct = hasRenta && ht > 0 ? Math.min((coutReel / ht) * 100, 150) : 0
   const rentaPct = hasRenta && ht > 0 ? Math.round((marge / ht) * 100) : 0
   const isOver = ht > 0 && coutReel > ht
+
+  // Comparaison taux effectif vs cible
+  const tauxEffectifBetter = tauxEffectif !== null && tauxCible > 0 && tauxEffectif > tauxCible
 
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
@@ -100,10 +109,21 @@ export function ProjectBudgetCard({
               <p className="text-xs text-muted-foreground">TTC (20%)</p>
               <p className="text-xl font-bold text-muted-foreground">{formatEur(ttc)}</p>
             </div>
-            {hasRenta && (
+            {tauxCible > 0 && (
               <div>
-                <p className="text-xs text-muted-foreground">Taux horaire</p>
-                <p className="text-xl font-bold">{formatEur(tauxHoraire)}/h</p>
+                <p className="text-xs text-muted-foreground">Taux cible</p>
+                <p className="text-xl font-bold">{formatEur(tauxCible)}/h</p>
+              </div>
+            )}
+            {tauxEffectif !== null && (
+              <div>
+                <p className="text-xs text-muted-foreground">Taux effectif</p>
+                <p className={`text-xl font-bold ${tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                  {formatEur(tauxEffectif)}/h
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  {tauxEffectifBetter ? '▲' : '▼'} {formatEur(Math.abs(tauxEffectif - tauxCible))}/h vs cible
+                </p>
               </div>
             )}
           </div>

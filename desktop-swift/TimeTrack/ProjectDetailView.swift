@@ -286,27 +286,40 @@ struct ProjectBudgetSection: View {
                 } else if let ht = project?.budget_ht {
                     let allocatedH = Double(vm.branches.reduce(0) { $0 + $1.allocatedSeconds }) / 3600.0
                     let loggedH   = Double(vm.branches.reduce(0) { $0 + $1.logged_seconds })   / 3600.0
-                    let tauxH     = vm.tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
-                    let hasRenta  = tauxH > 0 && loggedH > 0
+                    let tauxCible   = vm.tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
+                    let tauxEffectif: Double? = ht > 0 && loggedH > 0 ? ht / loggedH : nil
+                    let tauxH       = tauxCible
+                    let hasRenta    = tauxH > 0 && loggedH > 0
+                    let effectifBetter = tauxEffectif.map { $0 > tauxCible } ?? false
                     let coutReel  = tauxH * loggedH
                     let marge     = ht - coutReel
                     let pct       = hasRenta && loggedH > 0 ? min(coutReel / ht, 1.5) : 0
                     let isOver    = coutReel > ht
 
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 24) {
+                        HStack(spacing: 20) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("HT").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                                Text(formatEur(ht)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttText)
+                                Text(formatEur(ht)).font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttText)
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("TTC (20%)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                                Text(formatEur(ht * 1.2)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttMuted)
+                                Text(formatEur(ht * 1.2)).font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttMuted)
                             }
-                            if hasRenta {
+                            if tauxH > 0 {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Taux / h").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                                    Text(formatEur(tauxH) + "/h").font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttText)
+                                    Text("Taux cible").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                                    Text(formatEur(tauxH) + "/h").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttText)
+                                }
+                            }
+                            if let eff = tauxEffectif {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Taux effectif").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                                    Text(formatEur(eff) + "/h")
+                                        .font(.system(size: 20, weight: .bold))
+                                        .foregroundStyle(effectifBetter ? Color.green : Color.red)
+                                    Text((effectifBetter ? "▲ +" : "▼ −") + formatEur(abs(eff - tauxH)) + "/h")
+                                        .font(.system(size: 9)).foregroundStyle(Color.ttMuted)
                                 }
                             }
                         }
