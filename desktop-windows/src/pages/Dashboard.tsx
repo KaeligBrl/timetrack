@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import type { Project, Branch, ActiveEntry } from '../lib/types'
+import type { Project, ActiveEntry } from '../lib/types'
 import { formatSeconds } from '../lib/types'
 
 interface Props {
