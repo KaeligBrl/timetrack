@@ -152,6 +152,22 @@ export function ProjectBudgetCard({
               </div>
             </div>
           )}
+
+          {/* Légende */}
+          <div className="border-t pt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+            <div className="flex gap-2 text-[11px] text-muted-foreground">
+              <span className="font-medium text-foreground">HT / TTC</span>
+              <span>Montant signé avec le client. TTC = HT × 1,20 (TVA 20%).</span>
+            </div>
+            <div className="flex gap-2 text-[11px] text-muted-foreground">
+              <span className="font-medium text-foreground">Taux cible</span>
+              <span>Votre objectif horaire (paramètres). Sert à calculer le coût réel.</span>
+            </div>
+            <div className="flex gap-2 text-[11px] text-muted-foreground">
+              <span className={`font-medium ${tauxEffectif !== null ? (tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400') : 'text-foreground'}`}>Taux effectif</span>
+              <span>Budget ÷ heures réelles. {tauxEffectif !== null ? (tauxEffectifBetter ? 'Vous êtes au-dessus de votre objectif ✓' : 'Vous êtes en dessous de votre objectif.') : 'Calculé dès que du temps est enregistré.'}</span>
+            </div>
+          </div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">Aucun budget défini</p>

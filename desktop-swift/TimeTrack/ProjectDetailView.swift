@@ -323,7 +323,7 @@ struct ProjectBudgetSection: View {
                                 }
                             }
                         }
-                        if hasRenta {
+                        if hasRenta || tauxEffectif != nil {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
                                     Text("Rentabilité").font(.system(size: 11)).foregroundStyle(Color.ttMuted)
@@ -349,6 +349,23 @@ struct ProjectBudgetSection: View {
                                     Text("Budget : \(formatEur(ht))").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
                                 }
                             }
+                        }
+                    }
+
+                    // ── Légende ───────────────────────────────────────────────
+                    Divider()
+                    VStack(alignment: .leading, spacing: 6) {
+                        LegendRow(label: "HT / TTC", text: "Montant signé avec le client. TTC = HT × 1,20 (TVA 20%).", color: Color.ttText)
+                        LegendRow(label: "Taux cible", text: "Votre objectif horaire (paramètres). Sert à calculer le coût réel.", color: Color.ttText)
+                        if let eff = tauxEffectif {
+                            LegendRow(
+                                label: "Taux effectif",
+                                text: "Budget ÷ heures réelles. " + (effectifBetter ? "Vous êtes au-dessus de votre objectif ✓" : "Vous êtes en dessous de votre objectif."),
+                                color: effectifBetter ? Color.green : Color.red
+                            )
+                            let _ = eff // suppress unused warning
+                        } else {
+                            LegendRow(label: "Taux effectif", text: "Budget ÷ heures réelles. Calculé dès que du temps est enregistré.", color: Color.ttText)
                         }
                     }
                 } else {
@@ -809,6 +826,20 @@ struct EditProjectSheet: View {
         .onAppear {
             name = initialName
             selectedColor = initialColor.isEmpty ? nil : initialColor
+        }
+    }
+}
+
+// ── Légende ───────────────────────────────────────────────────────────────────
+
+struct LegendRow: View {
+    let label: String
+    let text: String
+    let color: Color
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            Text(label).font(.system(size: 10, weight: .semibold)).foregroundStyle(color).frame(width: 90, alignment: .leading)
+            Text(text).font(.system(size: 10)).foregroundStyle(Color.ttMuted).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
