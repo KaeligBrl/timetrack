@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { supabase } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
 import type { Project, Branch } from './lib/types'
@@ -17,6 +18,13 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState<View>({ type: 'dashboard' })
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null)
+  const [updating, setUpdating] = useState(false)
+
+  useEffect(() => {
+    // Check for updates silently on startup
+    invoke<string | null>('check_for_update').then(v => { if (v) setUpdateVersion(v) }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -64,6 +72,18 @@ export default function App() {
           )}
         </nav>
         <div className="sidebar-bottom">
+          {updateVersion && (
+            <button
+              className="btn-update"
+              disabled={updating}
+              onClick={async () => {
+                setUpdating(true)
+                await invoke('install_update').catch(() => setUpdating(false))
+              }}
+            >
+              {updating ? 'Installation…' : `↑ Mise à jour v${updateVersion}`}
+            </button>
+          )}
           <div className="user-info">
             <p className="user-email">{session.user?.email}</p>
           </div>

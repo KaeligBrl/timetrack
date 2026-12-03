@@ -60,6 +60,10 @@
 .sidebar-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 .user-info { padding: 8px 10px; }
 .user-email { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-update { width: 100%; background: var(--accent-bg); border: 1px solid var(--accent); border-radius: 6px; padding: 7px 10px; color: var(--accent); cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.1s; animation: pulse-border 2s infinite; }
+.btn-update:hover:not(:disabled) { background: var(--accent); color: white; }
+.btn-update:disabled { opacity: 0.6; cursor: default; animation: none; }
+@keyframes pulse-border { 0%,100% { border-color: var(--accent); } 50% { border-color: var(--accent-hover); } }
 .btn-logout { width: 100%; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; color: var(--muted); cursor: pointer; font-size: 13px; transition: all 0.1s; }
 .btn-logout:hover { color: var(--red); border-color: var(--red); }
 

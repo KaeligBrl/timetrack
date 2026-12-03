@@ -10,6 +10,8 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -31,15 +33,57 @@ jobs:
           echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" > .env
           echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env
 
-      - name: Build Tauri app
+      - name: Get version
+        id: version
+        working-directory: desktop-windows/src-tauri
+        shell: bash
+        run: echo "version=$(grep '^version' Cargo.toml | head -1 | cut -d'"' -f2)" >> $GITHUB_OUTPUT
+
+      - name: Build Tauri app (signed)
         working-directory: desktop-windows
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build
 
-      - name: Upload .exe
-        uses: actions/upload-artifact@v4
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          cp desktop-windows/src-tauri/target/release/bundle/nsis/*.exe release-artifacts/ || true
+          cp desktop-windows/src-tauri/target/release/bundle/msi/*.msi release-artifacts/ || true
+          cp desktop-windows/src-tauri/target/release/bundle/nsis/*.exe.sig release-artifacts/ || true
+          cp desktop-windows/src-tauri/target/release/bundle/msi/*.msi.sig release-artifacts/ || true
+
+      - name: Generate latest.json
+        shell: bash
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          NSIS_FILE=$(ls release-artifacts/*.exe | head -1 | xargs basename)
+          NSIS_SIG=$(cat release-artifacts/*.exe.sig 2>/dev/null || echo "")
+          MSI_FILE=$(ls release-artifacts/*.msi | head -1 | xargs basename)
+          MSI_SIG=$(cat release-artifacts/*.msi.sig 2>/dev/null || echo "")
+          PUB_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          cat > release-artifacts/latest.json <<EOF
+          {
+            "version": "$VERSION",
+            "notes": "Mise à jour TimeTrack v$VERSION",
+            "pub_date": "$PUB_DATE",
+            "platforms": {
+              "windows-x86_64": {
+                "signature": "$NSIS_SIG",
+                "url": "https://github.com/KaeligBrl/timetrack/releases/download/v$VERSION/$NSIS_FILE"
+              }
+            }
+          }
+          EOF
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: TimeTrack-Windows
-          path: |
-            desktop-windows/src-tauri/target/release/bundle/msi/*.msi
-            desktop-windows/src-tauri/target/release/bundle/nsis/*.exe
-          if-no-files-found: warn
+          tag_name: v${{ steps.version.outputs.version }}
+          name: TimeTrack v${{ steps.version.outputs.version }}
+          body: |
+            Mise à jour automatique TimeTrack v${{ steps.version.outputs.version }}
+          files: release-artifacts/*
+          make_latest: true
