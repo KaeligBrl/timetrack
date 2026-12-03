@@ -690,7 +690,7 @@ struct BranchCardView: View {
         .overlay {
             if branch.status == "completed" {
                 ZStack {
-                    Color.green.opacity(0.18)
+                    Color.green.opacity(0.45)
                     HStack(spacing: 12) {
                         Text("✓ Terminée")
                             .font(.system(size: 15, weight: .semibold))
