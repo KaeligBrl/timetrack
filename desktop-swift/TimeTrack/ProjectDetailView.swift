@@ -284,14 +284,58 @@ struct ProjectBudgetSection: View {
                             .buttonStyle(.plain).foregroundStyle(Color.ttMuted)
                     }
                 } else if let ht = project?.budget_ht {
-                    HStack(spacing: 32) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("HT").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                            Text(formatEur(ht)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttText)
+                    let allocatedH = Double(vm.branches.reduce(0) { $0 + $1.allocatedSeconds }) / 3600.0
+                    let loggedH   = Double(vm.branches.reduce(0) { $0 + $1.logged_seconds })   / 3600.0
+                    let hasRenta  = ht > 0 && allocatedH > 0
+                    let tauxH     = hasRenta ? ht / allocatedH : 0
+                    let coutReel  = tauxH * loggedH
+                    let marge     = ht - coutReel
+                    let pct       = hasRenta && loggedH > 0 ? min(coutReel / ht, 1.5) : 0
+                    let isOver    = coutReel > ht
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 24) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("HT").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                                Text(formatEur(ht)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttText)
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("TTC (20%)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                                Text(formatEur(ht * 1.2)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttMuted)
+                            }
+                            if hasRenta {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Taux / h").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                                    Text(formatEur(tauxH) + "/h").font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttText)
+                                }
+                            }
                         }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("TTC (20%)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                            Text(formatEur(ht * 1.2)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttMuted)
+                        if hasRenta && loggedH > 0 {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("Rentabilité").font(.system(size: 11)).foregroundStyle(Color.ttMuted)
+                                    Spacer()
+                                    Text((isOver ? "−" : "+") + formatEur(abs(marge)))
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(isOver ? Color.red : Color.green)
+                                    Text((isOver ? " (−" : " (+") + String(Int(abs(marge / ht * 100))) + "%)")
+                                        .font(.system(size: 11)).foregroundStyle(Color.ttMuted)
+                                }
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        RoundedRectangle(cornerRadius: 4).fill(Color.ttMuted.opacity(0.2)).frame(height: 8)
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(isOver ? Color.red : Color.green)
+                                            .frame(width: geo.size.width * min(CGFloat(pct), 1.0), height: 8)
+                                    }
+                                }
+                                .frame(height: 8)
+                                HStack {
+                                    Text("Coût réel : \(formatEur(coutReel))").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                                    Spacer()
+                                    Text("Budget : \(formatEur(ht))").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                                }
+                            }
                         }
                     }
                 } else {

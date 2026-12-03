@@ -14,9 +14,18 @@ interface Props {
   projectSlug: string
   budgetHt: number | null
   canEdit: boolean
+  allocatedSeconds?: number
+  loggedSeconds?: number
 }
 
-export function ProjectBudgetCard({ projectId, projectSlug, budgetHt, canEdit }: Props) {
+export function ProjectBudgetCard({
+  projectId,
+  projectSlug,
+  budgetHt,
+  canEdit,
+  allocatedSeconds = 0,
+  loggedSeconds = 0,
+}: Props) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(budgetHt?.toString() ?? '')
   const [isPending, startTransition] = useTransition()
@@ -35,6 +44,18 @@ export function ProjectBudgetCard({ projectId, projectSlug, budgetHt, canEdit }:
 
   const ht = budgetHt ?? 0
   const ttc = ht * 1.2
+
+  // Rentabilité : taux horaire implicite = budget_ht / heures allouées
+  const allocatedH = allocatedSeconds / 3600
+  const loggedH = loggedSeconds / 3600
+  const hasRenta = ht > 0 && allocatedH > 0
+
+  const tauxHoraire = hasRenta ? ht / allocatedH : 0
+  const coutReel = tauxHoraire * loggedH
+  const marge = ht - coutReel
+  const pct = hasRenta ? Math.min((coutReel / ht) * 100, 150) : 0
+  const rentaPct = hasRenta ? Math.round((marge / ht) * 100) : 0
+  const isOver = coutReel > ht
 
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
@@ -67,15 +88,49 @@ export function ProjectBudgetCard({ projectId, projectSlug, budgetHt, canEdit }:
           <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>✕</Button>
         </form>
       ) : budgetHt ? (
-        <div className="flex gap-6">
-          <div>
-            <p className="text-xs text-muted-foreground">HT</p>
-            <p className="text-xl font-bold">{formatEur(ht)}</p>
+        <div className="space-y-4">
+          {/* Montants HT / TTC */}
+          <div className="flex gap-6">
+            <div>
+              <p className="text-xs text-muted-foreground">HT</p>
+              <p className="text-xl font-bold">{formatEur(ht)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">TTC (20%)</p>
+              <p className="text-xl font-bold text-muted-foreground">{formatEur(ttc)}</p>
+            </div>
+            {hasRenta && (
+              <div>
+                <p className="text-xs text-muted-foreground">Taux horaire</p>
+                <p className="text-xl font-bold">{formatEur(tauxHoraire)}/h</p>
+              </div>
+            )}
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">TTC (20%)</p>
-            <p className="text-xl font-bold text-muted-foreground">{formatEur(ttc)}</p>
-          </div>
+
+          {/* Barre de rentabilité */}
+          {hasRenta && loggedSeconds > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Rentabilité</span>
+                <span className={isOver ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-green-600 dark:text-green-400 font-semibold'}>
+                  {isOver ? '−' : '+'}{formatEur(Math.abs(marge))}
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    ({isOver ? '−' : '+'}{Math.abs(rentaPct)}%)
+                  </span>
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={`h-full rounded-full transition-all ${isOver ? 'bg-red-500' : 'bg-green-500'}`}
+                  style={{ width: `${Math.min(pct, 100)}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[10px] text-muted-foreground">
+                <span>Coût réel : {formatEur(coutReel)}</span>
+                <span>Budget : {formatEur(ht)}</span>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">Aucun budget défini</p>

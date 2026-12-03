@@ -155,6 +155,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         projectSlug={project.slug}
         budgetHt={project.budget_ht ?? null}
         canEdit={canManageMembers}
+        allocatedSeconds={projectStats.total_allocated_seconds}
+        loggedSeconds={projectStats.logged_seconds}
       />
 
       <BudgetOverviewCard
