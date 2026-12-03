@@ -95,7 +95,9 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
   const loggedH = branch.logged_seconds / 3600
   const tauxCible = tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
   const minLoggedH = Math.max(1, allocatedH * 0.2)
-  const tauxEffectif = ht > 0 && loggedH >= minLoggedH ? ht / loggedH : null
+  const tauxEffectifReel = ht > 0 && loggedH > 0 ? ht / loggedH : null
+  const tauxEffectif = tauxEffectifReel
+  const tauxEffectifFiable = loggedH >= minLoggedH
   const tauxEffectifBetter = tauxEffectif !== null && tauxCible > 0 && tauxEffectif > tauxCible
   const hasRenta = tauxCible > 0 && loggedH > 0 && ht > 0
   const coutReel = tauxCible * loggedH
@@ -313,8 +315,10 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
                 </div>
                 {tauxEffectif !== null && (
                   <div>
-                    <p className="text-[10px] text-muted-foreground">Taux effectif</p>
-                    <p className={`text-sm font-semibold ${tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
+                    <p className="text-[10px] text-muted-foreground">
+                      Taux effectif{!tauxEffectifFiable && <span className="ml-1 opacity-60">~</span>}
+                    </p>
+                    <p className={`text-sm font-semibold ${!tauxEffectifFiable ? 'text-muted-foreground' : tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
                       {formatEur(tauxEffectif)}/h
                     </p>
                   </div>
