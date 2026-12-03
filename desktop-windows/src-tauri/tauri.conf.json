@@ -34,7 +34,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ4RUY4N0RFOTg1Q0E3MDEKUldRQnAxeVkzb2Z2Mk9hcENmWWIrNTVNOTk0Z1JDVHk0S3dNd0VzRCtrc2RqWno2VU9BMHcyUGgK",
       "endpoints": [
         "https://github.com/KaeligBrl/timetrack/releases/latest/download/latest.json"
       ],
