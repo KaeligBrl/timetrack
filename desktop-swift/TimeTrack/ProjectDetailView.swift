@@ -379,6 +379,8 @@ struct BranchBudgetRow: View {
         let allocatedH = branch.allocated_hours ?? 0
         let tauxCible = vm.tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
         let tauxEffectif: Double? = ht > 0 && loggedH > 0 ? ht / loggedH : nil
+        let minLoggedH = max(1.0, allocatedH * 0.2)
+        let tauxEffectifFiable = loggedH >= minLoggedH
         let tauxEffectifBetter = tauxEffectif != nil && tauxCible > 0 && tauxEffectif! > tauxCible
         let coutReel = tauxCible * loggedH
         let marge = ht - coutReel
@@ -440,10 +442,13 @@ struct BranchBudgetRow: View {
                     }
                     if let te = tauxEffectif {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Taux effectif").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                            HStack(spacing: 2) {
+                                Text("Taux effectif").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                                if !tauxEffectifFiable { Text("~").font(.system(size: 10)).foregroundStyle(Color.ttMuted.opacity(0.6)) }
+                            }
                             Text(formatEurSwift(te) + "/h")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(tauxEffectifBetter ? Color.green : Color.red)
+                                .foregroundStyle(!tauxEffectifFiable ? Color.ttMuted : tauxEffectifBetter ? Color.green : Color.red)
                         }
                     }
                 }
