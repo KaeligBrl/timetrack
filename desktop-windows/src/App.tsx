@@ -8,11 +8,13 @@ import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
 import TacheDetail from './pages/TacheDetail'
 import TimerPage from './pages/TimerPage'
+import SettingsPage from './pages/SettingsPage'
 import './App.css'
 
 type View =
   | { type: 'dashboard' }
   | { type: 'timer' }
+  | { type: 'settings' }
   | { type: 'project'; project: Project }
   | { type: 'tache'; branch: Branch; project: Project }
 
@@ -71,7 +73,13 @@ export default function App() {
           >
             Timer
           </button>
-          {view.type !== 'dashboard' && view.type !== 'timer' && (
+          <button
+            className={`nav-item ${view.type === 'settings' ? 'active' : ''}`}
+            onClick={() => setView({ type: 'settings' })}
+          >
+            Paramètres
+          </button>
+          {view.type !== 'dashboard' && view.type !== 'timer' && view.type !== 'settings' && (
             <button className="nav-item nav-item-sub active" onClick={() => {
               if (view.type === 'tache') setView({ type: 'project', project: view.project })
             }}>
@@ -113,6 +121,7 @@ export default function App() {
           />
         )}
         {view.type === 'timer' && <TimerPage />}
+        {view.type === 'settings' && <SettingsPage />}
         {view.type === 'tache' && (
           <TacheDetail
             branch={view.branch}
