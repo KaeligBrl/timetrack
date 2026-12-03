@@ -85,12 +85,11 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
       .from('branches')
       .select(`
         id, name, project_id, allocated_hours, color, budget_ht, status, completed_at,
-        time_entries!inner(duration_seconds, ended_at),
+        time_entries(duration_seconds, ended_at),
         branch_assignments(user_id, profiles(first_name, last_name, full_name)),
-        active_entries:time_entries(id, started_at, user_id)
+        active_entries:time_entries(id, started_at, user_id, ended_at)
       `)
       .eq('project_id', project.id)
-      .is('active_entries.ended_at', null)
       .order('name')
     if (!data) return
 
@@ -110,7 +109,7 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
         completed_at: b.completed_at as string | null,
         logged_seconds,
         branch_assignments: (b.branch_assignments as BranchAssignment[]) ?? [],
-        active_entries: (b.active_entries as Array<{ id: string; started_at: string; user_id: string }> | null)?.filter(e => e.started_at) ?? [],
+        active_entries: (b.active_entries as Array<{ id: string; started_at: string; user_id: string; ended_at: string | null }> | null)?.filter(e => e.started_at && e.ended_at === null) ?? [],
       }
     })
     setBranches(mapped)
