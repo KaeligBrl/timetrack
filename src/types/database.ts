@@ -89,7 +89,7 @@ export type Database = {
       };
       branches: {
         Row: Branch;
-        Insert: Omit<Branch, 'id' | 'created_at'> & { id?: string; created_at?: string };
+        Insert: Omit<Branch, 'id' | 'created_at' | 'status' | 'completed_at'> & { id?: string; created_at?: string; status?: string; completed_at?: string | null };
         Update: Partial<Omit<Branch, 'id' | 'project_id' | 'created_at'>>;
         Relationships: [];
       };
