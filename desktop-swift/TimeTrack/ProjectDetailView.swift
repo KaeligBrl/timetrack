@@ -85,6 +85,9 @@ struct ProjectDetailView: View {
                     }
                 }
 
+                // ── Budget devis ──────────────────────────────────────────────
+                ProjectBudgetSection(project: project, vm: vm)
+
                 // ── Budget global ─────────────────────────────────────────────
                 BudgetOverviewSection(vm: vm)
 
@@ -203,6 +206,76 @@ struct BudgetOverviewSection: View {
                                 .foregroundStyle(delta >= 0 ? Color.green : Color.red)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+// ── Budget devis ─────────────────────────────────────────────────────────────
+
+struct ProjectBudgetSection: View {
+    let project: Project?
+    @ObservedObject var vm: ProjectDetailViewModel
+    @State private var editing = false
+    @State private var budgetInput = ""
+    @State private var isSaving = false
+
+    private func formatEur(_ value: Double) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .currency; f.currencyCode = "EUR"; f.locale = Locale(identifier: "fr_FR")
+        return f.string(from: NSNumber(value: value)) ?? "\(value) €"
+    }
+
+    var body: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    TTSectionLabel("Budget devis")
+                    Spacer()
+                    if !editing {
+                        Button(project?.budget_ht != nil ? "Modifier" : "+ Ajouter") {
+                            budgetInput = project?.budget_ht.map { String($0) } ?? ""
+                            editing = true
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.ttAccent)
+                    }
+                }
+                if editing {
+                    HStack(spacing: 8) {
+                        TextField("Budget HT (€)", text: $budgetInput)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 160)
+                        Button("OK") {
+                            Task {
+                                isSaving = true; defer { isSaving = false }
+                                let val = Double(budgetInput.replacingOccurrences(of: ",", with: "."))
+                                if let pid = project?.id {
+                                    try? await SupabaseService.shared.updateProjectBudget(projectId: pid, budgetHt: val)
+                                }
+                                editing = false
+                            }
+                        }
+                        .buttonStyle(.borderedProminent).tint(Color.ttAccent)
+                        .disabled(isSaving)
+                        Button("✕") { editing = false }
+                            .buttonStyle(.plain).foregroundStyle(Color.ttMuted)
+                    }
+                } else if let ht = project?.budget_ht {
+                    HStack(spacing: 32) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("HT").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                            Text(formatEur(ht)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttText)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("TTC (20%)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                            Text(formatEur(ht * 1.2)).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.ttMuted)
+                        }
+                    }
+                } else {
+                    Text("Aucun budget défini").font(.system(size: 13)).foregroundStyle(Color.ttMuted)
                 }
             }
         }

@@ -114,6 +114,18 @@ export async function completeProjectAction(formData: FormData): Promise<void> {
   revalidatePath('/dashboard')
 }
 
+export async function updateProjectBudgetAction(formData: FormData): Promise<void> {
+  const project_id = (formData.get('project_id') as string | null)?.trim()
+  const project_slug = (formData.get('project_slug') as string | null)?.trim()
+  const budgetRaw = (formData.get('budget_ht') as string | null)?.trim()
+  if (!project_id || !project_slug) return
+
+  const budget_ht = budgetRaw && budgetRaw !== '' ? parseFloat(budgetRaw) : null
+  const supabase = await createServerClient()
+  await supabase.rpc('update_project_budget', { p_project_id: project_id, p_budget_ht: budget_ht ?? 0 })
+  revalidatePath(`/projects/${project_slug}`)
+}
+
 export async function reactivateProjectAction(formData: FormData): Promise<void> {
   const project_id = (formData.get('project_id') as string | null)?.trim()
   const project_slug = (formData.get('project_slug') as string | null)?.trim()

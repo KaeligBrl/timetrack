@@ -187,7 +187,7 @@ class SupabaseService: ObservableObject {
     // ── Projets ───────────────────────────────────────────────────────────────
 
     func getProjects() async throws -> [Project] {
-        try await get("/rest/v1/projects?select=id,name,slug,status,color,completed_at&status=in.(active,completed)&order=name")
+        try await get("/rest/v1/projects?select=id,name,slug,status,color,completed_at,budget_ht&status=in.(active,completed)&order=name")
     }
 
     struct ProjectTimeSummary: Codable {
@@ -420,7 +420,23 @@ class SupabaseService: ObservableObject {
 
     // ── Créer un projet ───────────────────────────────────────────────────────
 
-    func createProject(name: String, slug: String, color: String? = nil) async throws {
+    func updateProjectBudget(projectId: String, budgetHt: Double?) async throws {
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/update_project_budget")!)
+        req.httpMethod = "POST"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: Any] = ["p_project_id": projectId]
+        body["p_budget_ht"] = budgetHt ?? NSNull()
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status >= 400 {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+
+    func createProject(name: String, slug: String, color: String? = nil, budgetHt: Double? = nil) async throws {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects")!)
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
@@ -430,6 +446,7 @@ class SupabaseService: ObservableObject {
         guard let userId = getUserId() else { return }
         body["created_by"] = userId
         if let color { body["color"] = color }
+        if let budgetHt { body["budget_ht"] = budgetHt }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

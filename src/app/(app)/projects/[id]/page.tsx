@@ -23,6 +23,7 @@ import { ProjectMembersManager } from '@/components/project-members-manager'
 import { DeleteProjectButton } from '@/components/delete-project-button'
 import { CompleteProjectButton } from '@/components/complete-project-button'
 import { ReactivateProjectButton } from '@/components/reactivate-project-button'
+import { ProjectBudgetCard } from '@/components/project-budget-card'
 import { ColorPalette } from '@/components/color-palette'
 import { createBranchFormAction, assignUserFormAction } from './actions'
 import { formatSeconds } from '@/lib/utils'
@@ -137,6 +138,13 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           {canManageMembers && <DeleteProjectButton projectId={project.id} />}
         </div>
       </div>
+
+      <ProjectBudgetCard
+        projectId={project.id}
+        projectSlug={project.slug}
+        budgetHt={project.budget_ht ?? null}
+        canEdit={canManageMembers}
+      />
 
       <BudgetOverviewCard
         total_allocated_seconds={projectStats.total_allocated_seconds}

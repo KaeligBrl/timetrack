@@ -88,6 +88,18 @@ export function FirstProjectDialog({ availableUsers }: Props) {
             </select>
           </div>
 
+          <div className="space-y-2">
+            <label htmlFor="fp-budget" className="text-sm font-medium">Budget HT (€) <span className="text-muted-foreground font-normal">(optionnel)</span></label>
+            <Input
+              id="fp-budget"
+              name="budget_ht"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Ex. 5000"
+            />
+          </div>
+
           <ColorPalette label="Couleur (optionnel)" />
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

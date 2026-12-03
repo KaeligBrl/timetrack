@@ -41,6 +41,7 @@ struct Project: Codable, Identifiable, Hashable {
     let status: String       // "active" | "archived" | "completed"
     let color: String?
     let completed_at: String?
+    let budget_ht: Double?
 }
 
 struct Branch: Codable, Identifiable {

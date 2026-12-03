@@ -29,7 +29,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
 
   const { data, error } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at, color, completed_at, member_filter:project_members!inner(user_id), all_members:project_members(count)')
+    .select('id, name, slug, status, created_by, created_at, color, completed_at, budget_ht, member_filter:project_members!inner(user_id), all_members:project_members(count)')
     .eq('member_filter.user_id', user.id)
     .in('status', ['active', 'completed'])
 
@@ -50,6 +50,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
       created_at: r.created_at as string,
       color: (r.color as string | null) ?? null,
       completed_at: (r.completed_at as string | null) ?? null,
+      budget_ht: (r.budget_ht as number | null) ?? null,
       member_count,
     }
   })
@@ -64,6 +65,7 @@ export async function createProject(
   name: string,
   member_id: string | null = null,
   color?: string | null,
+  budget_ht?: number | null,
 ): Promise<Project> {
   const { data: { user }, error: userError } = await supabase.auth.getUser()
   if (userError || !user) throw new Error('Not authenticated')
@@ -71,6 +73,7 @@ export async function createProject(
   const { data: project, error } = await supabase.rpc('create_project_with_member', {
     p_name: name,
     p_member_id: member_id,
+    p_budget_ht: budget_ht ?? null,
   })
 
   if (error || !project) {
@@ -235,7 +238,7 @@ export async function getProjectWithStats(
   // 1. Load the project row
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at, color, completed_at')
+    .select('id, name, slug, status, created_by, created_at, color, completed_at, budget_ht')
     .eq('slug', project_slug)
     .single()
 

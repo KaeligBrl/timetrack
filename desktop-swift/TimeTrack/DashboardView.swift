@@ -126,6 +126,7 @@ struct DashboardHomeView: View {
     @State private var newProjectName = ""
     @State private var newProjectSlug = ""
     @State private var newProjectColor: String? = nil
+    @State private var newProjectBudget = ""
     @State private var isCreating = false
     @State private var createError: String?
 
@@ -203,6 +204,11 @@ struct DashboardHomeView: View {
                                                 .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
                                         }
                                 }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Budget HT (€) — optionnel").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                                    TextField("Ex. 5000", text: $newProjectBudget)
+                                        .textFieldStyle(.roundedBorder)
+                                }
                                 ColorPaletteView(selectedColor: $newProjectColor, label: "Couleur (optionnel)")
                                 if let err = createError {
                                     Text(err).font(.system(size: 11)).foregroundStyle(.red)
@@ -212,8 +218,9 @@ struct DashboardHomeView: View {
                                         Task {
                                             isCreating = true; defer { isCreating = false }
                                             do {
-                                                try await SupabaseService.shared.createProject(name: newProjectName, slug: newProjectSlug, color: newProjectColor)
-                                                newProjectName = ""; newProjectSlug = ""; newProjectColor = nil
+                                                let budget = Double(newProjectBudget.replacingOccurrences(of: ",", with: "."))
+                                        try await SupabaseService.shared.createProject(name: newProjectName, slug: newProjectSlug, color: newProjectColor, budgetHt: budget)
+                                                newProjectName = ""; newProjectSlug = ""; newProjectColor = nil; newProjectBudget = ""
                                                 withAnimation { showCreateProject = false }
                                                 await vm.load()
                                             } catch { createError = error.localizedDescription }

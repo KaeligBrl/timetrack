@@ -22,6 +22,7 @@ export type Project = {
   created_at: string;
   color: string | null;
   completed_at: string | null;
+  budget_ht: number | null;
 };
 
 export type ProjectMember = {
@@ -109,13 +110,14 @@ export type Database = {
       create_manual_time_entry: { Args: { p_branch_id: string; p_started_at: string; p_ended_at: string }; Returns: TimeEntry[] };
       update_time_entry_range: { Args: { p_entry_id: string; p_started_at: string; p_ended_at: string }; Returns: boolean };
       create_project_with_member: {
-        Args: { p_name: string; p_member_id?: string | null };
+        Args: { p_name: string; p_member_id?: string | null; p_budget_ht?: number | null };
         Returns: Project;
       };
       get_preferences: { Args: Record<string, never>; Returns: Record<string, string> };
       save_preferences: { Args: Record<string, string>; Returns: void };
       complete_project: { Args: { p_project_id: string }; Returns: boolean };
       reactivate_project: { Args: { p_project_id: string }; Returns: boolean };
+      update_project_budget: { Args: { p_project_id: string; p_budget_ht: number }; Returns: boolean };
       get_project_time_summary: {
         Args: { p_project_id: string };
         Returns: Array<{ allocated_seconds: number; actual_seconds: number; delta_seconds: number }>;
