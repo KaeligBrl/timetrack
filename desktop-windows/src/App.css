@@ -118,6 +118,12 @@
 .card-title { font-size: 13px; font-weight: 600; }
 .card-body { padding: 14px 18px 18px; }
 
+/* KPI row */
+.kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.kpi-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.kpi-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.kpi-value { font-size: 28px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--fg); }
+
 /* Stats */
 .stats-row { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
 .stat-item { display: flex; flex-direction: column; gap: 2px; }

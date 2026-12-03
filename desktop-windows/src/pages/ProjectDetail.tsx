@@ -160,8 +160,31 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
     await loadBranches()
   }
 
+  async function pauseTimer() {
+    await supabase.rpc('pause_timer')
+    await loadBranches()
+  }
+
+  async function resumeTimer(branchId: string) {
+    await supabase.rpc('resume_timer', { p_branch_id: branchId })
+    await loadBranches()
+  }
+
   async function stopTimer() {
     await supabase.rpc('stop_timer')
+    await loadBranches()
+    await loadHistory()
+  }
+
+  async function saveManualEntry(branchId: string, hours: string, minutes: string, date: string, userId: string) {
+    const totalSeconds = (parseFloat(hours) || 0) * 3600 + (parseFloat(minutes) || 0) * 60
+    if (totalSeconds <= 0) return
+    const start = new Date(`${date}T09:00:00`)
+    const end = new Date(start.getTime() + totalSeconds * 1000)
+    await supabase.from('time_entries').insert({
+      branch_id: branchId, started_at: start.toISOString(), ended_at: end.toISOString(),
+      duration_seconds: totalSeconds, user_id: userId,
+    })
     await loadBranches()
     await loadHistory()
   }
@@ -310,11 +333,15 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
                 branch={branch}
                 elapsed={elapsed[branch.id] ?? 0}
                 canEdit={canEdit}
+                currentUserId={currentUserId}
                 onStart={() => startTimer(branch.id)}
                 onStop={stopTimer}
+                onPause={pauseTimer}
+                onResume={() => resumeTimer(branch.id)}
                 onComplete={() => completeBranch(branch.id)}
                 onReactivate={() => reactivateBranch(branch.id)}
                 onDetail={() => onSelectBranch(branch)}
+                onManualSave={(h, m, d) => currentUserId ? saveManualEntry(branch.id, h, m, d, currentUserId) : Promise.resolve()}
               />
             ))}
           </div>
@@ -364,17 +391,28 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
 }
 
 function BranchCard({
-  branch, elapsed, canEdit, onStart, onStop, onComplete, onReactivate, onDetail
+  branch, elapsed, canEdit, currentUserId, onStart, onStop, onPause, onResume,
+  onComplete, onReactivate, onDetail, onManualSave
 }: {
   branch: Branch
   elapsed: number
   canEdit: boolean
+  currentUserId: string | null
   onStart: () => void
   onStop: () => void
+  onPause: () => void
+  onResume: () => void
   onComplete: () => void
   onReactivate: () => void
   onDetail: () => void
+  onManualSave: (h: string, m: string, d: string) => Promise<void>
 }) {
+  const [showManual, setShowManual] = useState(false)
+  const [manualHours, setManualHours] = useState('0')
+  const [manualMinutes, setManualMinutes] = useState('0')
+  const [manualDate, setManualDate] = useState(new Date().toISOString().split('T')[0])
+  const [savingManual, setSavingManual] = useState(false)
+
   const { consumed_pct, remaining_seconds } = computeBranchStats(branch)
   const isActive = branch.active_entries.length > 0
   const isDone = branch.status === 'completed'
@@ -465,15 +503,44 @@ function BranchCard({
             <>
               <p className="timer-running">● En cours · {formatSeconds(elapsed)}</p>
               <div className="btn-row">
+                <button className="btn btn-sm btn-outline" onClick={onPause}>⏸ Pause</button>
                 <button className="btn btn-sm btn-outline-red" onClick={onStop}>■ Arrêter</button>
               </div>
             </>
           ) : (
             <div className="btn-row">
               <button className="btn btn-sm btn-outline-primary" onClick={onStart}>▶ Lancer</button>
+              <button className="btn btn-sm btn-outline" onClick={() => setShowManual(!showManual)}>+ Manuel</button>
               {canEdit && <button className="btn btn-sm btn-outline-green" onClick={onComplete}>✓ Terminer</button>}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Saisie manuelle */}
+      {showManual && !isDone && (
+        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <label className="form-label" style={{ flex: 1 }}>H
+              <input className="field-input" type="number" min="0" value={manualHours} onChange={e => setManualHours(e.target.value)} />
+            </label>
+            <label className="form-label" style={{ flex: 1 }}>Min
+              <input className="field-input" type="number" min="0" max="59" value={manualMinutes} onChange={e => setManualMinutes(e.target.value)} />
+            </label>
+            <label className="form-label" style={{ flex: 2 }}>Date
+              <input className="field-input" type="date" value={manualDate} onChange={e => setManualDate(e.target.value)} />
+            </label>
+          </div>
+          <div className="btn-row">
+            <button className="btn btn-sm btn-primary" disabled={savingManual} onClick={async () => {
+              setSavingManual(true)
+              await onManualSave(manualHours, manualMinutes, manualDate)
+              setSavingManual(false)
+              setShowManual(false)
+              setManualHours('0'); setManualMinutes('0')
+            }}>{savingManual ? '…' : 'Ajouter'}</button>
+            <button className="btn btn-sm btn-outline" onClick={() => setShowManual(false)}>Annuler</button>
+          </div>
         </div>
       )}
     </div>
