@@ -742,7 +742,7 @@ class SupabaseService: ObservableObject {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue(anonKey, forHTTPHeaderField: "apikey")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        var body: [String: Any] = [
+        let body: [String: Any] = [
             "p_project_id": projectId,
             "p_name": name,
             "p_allocated_hours": allocatedHours,

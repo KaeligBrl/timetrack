@@ -919,7 +919,7 @@ struct EditProjectSheet: View {
                     ForEach(palette, id: \.self) { hex in
                         Button(action: { selectedColor = (selectedColor == hex) ? nil : hex }) {
                             Circle()
-                                .fill(Color(hex: hex) ?? .gray)
+                                .fill(Color(hex: hex))
                                 .frame(width: 28, height: 28)
                                 .overlay(Circle().stroke(Color.primary, lineWidth: selectedColor == hex ? 2 : 0))
                                 .padding(2)
