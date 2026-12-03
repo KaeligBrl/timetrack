@@ -94,8 +94,8 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
   const allocatedH = branch.allocated_hours
   const loggedH = branch.logged_seconds / 3600
   const tauxCible = tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
-  const minLoggedForTaux = Math.max(2, allocatedH * 0.1)
-  const tauxEffectif = ht > 0 && loggedH >= minLoggedForTaux ? ht / loggedH : null
+  const minLoggedH = Math.max(1, allocatedH * 0.2)
+  const tauxEffectif = ht > 0 && loggedH >= minLoggedH ? ht / loggedH : null
   const tauxEffectifBetter = tauxEffectif !== null && tauxCible > 0 && tauxEffectif > tauxCible
   const hasRenta = tauxCible > 0 && loggedH > 0 && ht > 0
   const coutReel = tauxCible * loggedH
