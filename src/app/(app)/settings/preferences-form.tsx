@@ -34,6 +34,7 @@ export function PreferencesForm() {
   const [weekEnd, setWeekEnd] = useState<WeekDay>(defaults.weekEnd)
   const [dayStart, setDayStart] = useState(defaults.dayStart)
   const [dayEnd, setDayEnd] = useState(defaults.dayEnd)
+  const [tauxHoraire, setTauxHoraire] = useState<string>('')
   const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -78,6 +79,7 @@ export function PreferencesForm() {
           if (weekdays.some(d => d.value === data.week_end)) setWeekEnd(data.week_end)
           if (data.day_start) setDayStart(data.day_start)
           if (data.day_end) setDayEnd(data.day_end)
+          if (data.taux_horaire != null) setTauxHoraire(String(data.taux_horaire))
           syncToLocalStorage(data.theme, data.date_format, data.week_start, data.week_end, data.day_start, data.day_end)
         }
       }
@@ -119,6 +121,7 @@ export function PreferencesForm() {
           p_week_end: weekEnd,
           p_day_start: dayStart,
           p_day_end: dayEnd,
+          p_taux_horaire: tauxHoraire ? parseFloat(tauxHoraire.replace(',', '.')) : null,
         }),
       }
     )
@@ -193,6 +196,30 @@ export function PreferencesForm() {
           <p className="text-xs text-muted-foreground sm:col-span-2">
             Valeurs par défaut : du lundi au vendredi, de 08:30 à 17:00.
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Facturation</CardTitle>
+          <CardDescription>Votre taux horaire par défaut, utilisé pour calculer la rentabilité des projets.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <label className="space-y-2 text-sm font-medium">
+            Taux horaire (€/h HT)
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                placeholder="ex : 85"
+                value={tauxHoraire}
+                onChange={e => setTauxHoraire(e.target.value)}
+                className="h-10 w-40 rounded-md border bg-background px-3 font-normal"
+              />
+              <span className="text-sm text-muted-foreground">€/h</span>
+            </div>
+          </label>
         </CardContent>
       </Card>
 

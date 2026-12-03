@@ -21,6 +21,7 @@ class ProjectDetailViewModel: ObservableObject {
     @Published var showReactivateConfirm = false
     @Published var isCompleting = false
     @Published var completionSummary: SupabaseService.ProjectTimeSummary? = nil
+    @Published var tauxHorairePerso: Double? = nil
 
     let projectId: String
     let projectName: String
@@ -39,11 +40,13 @@ class ProjectDetailViewModel: ObservableObject {
             async let membersTask = SupabaseService.shared.getProjectMembers(projectId: projectId)
             async let historyTask = SupabaseService.shared.getProjectHistory(projectId: projectId)
             async let usersTask = SupabaseService.shared.getAllUsers()
+            async let prefsTask = SupabaseService.shared.getPreferences()
 
             var rawBranches = try await branchesTask
             members = try await membersTask
             history = try await historyTask
             allUsers = (try? await usersTask) ?? []
+            tauxHorairePerso = (try? await prefsTask)?.tauxHoraire
 
             let ids = rawBranches.map { $0.id }
             let secsMap = try await SupabaseService.shared.getCompletedSecondsPerBranch(branchIds: ids)

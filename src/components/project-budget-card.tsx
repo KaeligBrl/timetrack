@@ -16,6 +16,7 @@ interface Props {
   canEdit: boolean
   allocatedSeconds?: number
   loggedSeconds?: number
+  tauxHorairePerso?: number | null
 }
 
 export function ProjectBudgetCard({
@@ -25,6 +26,7 @@ export function ProjectBudgetCard({
   canEdit,
   allocatedSeconds = 0,
   loggedSeconds = 0,
+  tauxHorairePerso,
 }: Props) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(budgetHt?.toString() ?? '')
@@ -45,17 +47,16 @@ export function ProjectBudgetCard({
   const ht = budgetHt ?? 0
   const ttc = ht * 1.2
 
-  // Rentabilité : taux horaire implicite = budget_ht / heures allouées
+  // Rentabilité : taux perso en priorité, sinon implicite (budget / heures allouées)
   const allocatedH = allocatedSeconds / 3600
   const loggedH = loggedSeconds / 3600
-  const hasRenta = ht > 0 && allocatedH > 0
-
-  const tauxHoraire = hasRenta ? ht / allocatedH : 0
+  const tauxHoraire = tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
+  const hasRenta = tauxHoraire > 0 && loggedH > 0
   const coutReel = tauxHoraire * loggedH
   const marge = ht - coutReel
-  const pct = hasRenta ? Math.min((coutReel / ht) * 100, 150) : 0
-  const rentaPct = hasRenta ? Math.round((marge / ht) * 100) : 0
-  const isOver = coutReel > ht
+  const pct = hasRenta && ht > 0 ? Math.min((coutReel / ht) * 100, 150) : 0
+  const rentaPct = hasRenta && ht > 0 ? Math.round((marge / ht) * 100) : 0
+  const isOver = ht > 0 && coutReel > ht
 
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">

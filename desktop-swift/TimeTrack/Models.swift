@@ -130,12 +130,13 @@ struct HistoryEntry: Identifiable {
 }
 
 struct UserPreferences {
-    var weekStart:  String = "monday"
-    var weekEnd:    String = "friday"
-    var dayStart:   String = "08:30"
-    var dayEnd:     String = "17:00"
-    var theme:      String = "system"
-    var dateFormat: String = "fr"
+    var weekStart:    String  = "monday"
+    var weekEnd:      String  = "friday"
+    var dayStart:     String  = "08:30"
+    var dayEnd:       String  = "17:00"
+    var theme:        String  = "system"
+    var dateFormat:   String  = "fr"
+    var tauxHoraire:  Double? = nil
 }
 
 struct BranchTimeEntry: Identifiable {

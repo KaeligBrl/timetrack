@@ -286,8 +286,8 @@ struct ProjectBudgetSection: View {
                 } else if let ht = project?.budget_ht {
                     let allocatedH = Double(vm.branches.reduce(0) { $0 + $1.allocatedSeconds }) / 3600.0
                     let loggedH   = Double(vm.branches.reduce(0) { $0 + $1.logged_seconds })   / 3600.0
-                    let hasRenta  = ht > 0 && allocatedH > 0
-                    let tauxH     = hasRenta ? ht / allocatedH : 0
+                    let tauxH     = vm.tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
+                    let hasRenta  = tauxH > 0 && loggedH > 0
                     let coutReel  = tauxH * loggedH
                     let marge     = ht - coutReel
                     let pct       = hasRenta && loggedH > 0 ? min(coutReel / ht, 1.5) : 0
@@ -310,7 +310,7 @@ struct ProjectBudgetSection: View {
                                 }
                             }
                         }
-                        if hasRenta && loggedH > 0 {
+                        if hasRenta {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
                                     Text("Rentabilité").font(.system(size: 11)).foregroundStyle(Color.ttMuted)

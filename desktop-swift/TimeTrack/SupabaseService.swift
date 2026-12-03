@@ -608,12 +608,13 @@ class SupabaseService: ObservableObject {
             return UserPreferences()
         }
         return UserPreferences(
-            weekStart:  json["week_start"]  as? String ?? "monday",
-            weekEnd:    json["week_end"]    as? String ?? "friday",
-            dayStart:   json["day_start"]   as? String ?? "08:30",
-            dayEnd:     json["day_end"]     as? String ?? "17:00",
-            theme:      json["theme"]       as? String ?? "system",
-            dateFormat: json["date_format"] as? String ?? "fr"
+            weekStart:   json["week_start"]   as? String ?? "monday",
+            weekEnd:     json["week_end"]     as? String ?? "friday",
+            dayStart:    json["day_start"]    as? String ?? "08:30",
+            dayEnd:      json["day_end"]      as? String ?? "17:00",
+            theme:       json["theme"]        as? String ?? "system",
+            dateFormat:  json["date_format"]  as? String ?? "fr",
+            tauxHoraire: json["taux_horaire"] as? Double
         )
     }
 
@@ -622,7 +623,7 @@ class SupabaseService: ObservableObject {
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "p_theme": prefs.theme,
             "p_date_format": prefs.dateFormat,
             "p_week_start": prefs.weekStart,
@@ -630,6 +631,7 @@ class SupabaseService: ObservableObject {
             "p_day_start": prefs.dayStart,
             "p_day_end": prefs.dayEnd,
         ]
+        if let t = prefs.tauxHoraire { body["p_taux_horaire"] = t } else { body["p_taux_horaire"] = NSNull() }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         _ = try await URLSession.shared.data(for: req)
     }

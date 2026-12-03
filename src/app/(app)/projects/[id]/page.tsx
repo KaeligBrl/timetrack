@@ -64,6 +64,10 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     getCalendarEntries(supabase, rangeStart, rangeEnd, { projectId: projectWithStats.id }),
   ])
 
+  // Taux horaire personnel depuis les préférences
+  const { data: prefsData } = await supabase.rpc('get_preferences')
+  const tauxHoraire: number | null = (prefsData as Record<string, unknown>)?.taux_horaire as number | null ?? null
+
   const { branches, ...project } = projectWithStats
   const projectStats = computeProjectStats(
     branches.map((b) => ({
@@ -157,6 +161,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         canEdit={canManageMembers}
         allocatedSeconds={projectStats.total_allocated_seconds}
         loggedSeconds={projectStats.logged_seconds}
+        tauxHorairePerso={tauxHoraire}
       />
 
       <BudgetOverviewCard

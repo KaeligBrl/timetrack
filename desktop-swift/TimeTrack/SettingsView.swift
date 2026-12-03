@@ -15,6 +15,7 @@ class SettingsViewModel: ObservableObject {
     @Published var weekEnd: String = "friday"
     @Published var dayStart: String = "08:30"
     @Published var dayEnd: String = "17:00"
+    @Published var tauxHoraire: String = ""
     @Published var isSavingPrefs = false
 
     private let weekdays = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]
@@ -25,8 +26,10 @@ class SettingsViewModel: ObservableObject {
     func savePrefs() async {
         isSavingPrefs = true; defer { isSavingPrefs = false }
         do {
+            let taux = Double(tauxHoraire.replacingOccurrences(of: ",", with: "."))
             let prefs = UserPreferences(weekStart: weekStart, weekEnd: weekEnd,
-                                        dayStart: dayStart, dayEnd: dayEnd)
+                                        dayStart: dayStart, dayEnd: dayEnd,
+                                        tauxHoraire: taux)
             try await SupabaseService.shared.savePreferences(prefs)
             statusMessage = "Préférences enregistrées"
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.statusMessage = nil }
@@ -41,10 +44,11 @@ class SettingsViewModel: ObservableObject {
         do {
             // Charger les préférences depuis Supabase
             let prefs = try await SupabaseService.shared.getPreferences()
-            weekStart = prefs.weekStart
-            weekEnd   = prefs.weekEnd
-            dayStart  = prefs.dayStart
-            dayEnd    = prefs.dayEnd
+            weekStart   = prefs.weekStart
+            weekEnd     = prefs.weekEnd
+            dayStart    = prefs.dayStart
+            dayEnd      = prefs.dayEnd
+            tauxHoraire = prefs.tauxHoraire.map { String($0) } ?? ""
 
             allProjects = try await SupabaseService.shared.getAllProjects()
             // Load members for each project
@@ -158,6 +162,24 @@ struct PreferencesTab: View {
                     Text("Format horaire HH:MM (ex: 08:30, 17:00)")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
+                }
+                .padding(8)
+            }
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Facturation").font(.headline)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Taux horaire par défaut").font(.system(size: 12, weight: .medium))
+                        HStack(spacing: 6) {
+                            TextField("ex : 85", text: $vm.tauxHoraire)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(maxWidth: 100)
+                            Text("€/h HT").font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
+                        Text("Utilisé pour calculer la rentabilité des projets.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(8)
             }
