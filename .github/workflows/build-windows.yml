@@ -1,0 +1,45 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop-windows/**'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        working-directory: desktop-windows
+        run: npm install
+
+      - name: Create .env
+        working-directory: desktop-windows
+        run: |
+          echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" > .env
+          echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env
+
+      - name: Build Tauri app
+        working-directory: desktop-windows
+        run: npm run tauri build
+
+      - name: Upload .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeTrack-Windows
+          path: |
+            desktop-windows/src-tauri/target/release/bundle/msi/*.msi
+            desktop-windows/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: warn
