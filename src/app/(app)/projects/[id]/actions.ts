@@ -212,7 +212,7 @@ export async function addManualTimeToBranchAction(formData: FormData): Promise<v
   const baseDate = date ? new Date(date) : new Date()
   baseDate.setHours(9, 0, 0, 0)
   const ended = new Date(baseDate.getTime() + totalSeconds * 1000)
-  await supabase.from('time_entries').insert({ branch_id, user_id: user.id, started_at: baseDate.toISOString(), ended_at: ended.toISOString() })
+  await supabase.from('time_entries').insert({ branch_id, user_id: user.id, started_at: baseDate.toISOString(), ended_at: ended.toISOString(), duration_seconds: Math.round(totalSeconds) })
   if (project_slug) revalidatePath(`/projects/${project_slug}`)
   else revalidatePath('/projects/[id]', 'page')
 }

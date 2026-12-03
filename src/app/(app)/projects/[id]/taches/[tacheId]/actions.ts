@@ -86,6 +86,7 @@ export async function addManualTimeAction(formData: FormData): Promise<void> {
     user_id: user.id,
     started_at: baseDate.toISOString(),
     ended_at: ended.toISOString(),
+    duration_seconds: totalSeconds,
   })
 
   revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
