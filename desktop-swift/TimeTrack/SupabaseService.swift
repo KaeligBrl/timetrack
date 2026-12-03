@@ -736,19 +736,14 @@ class SupabaseService: ObservableObject {
     }
 
     func createBranch(projectId: String, name: String, allocatedHours: Double, color: String? = nil, budgetHt: Double? = nil) async throws -> String {
-        guard let token = accessToken else { throw NSError(domain: "auth", code: 401) }
-        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/rpc/create_branch")!)
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/branches")!)
         req.httpMethod = "POST"
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.setValue(anonKey, forHTTPHeaderField: "apikey")
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("return=representation", forHTTPHeaderField: "Prefer")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any] = [
-            "p_project_id": projectId,
-            "p_name": name,
-            "p_allocated_hours": allocatedHours,
-            "p_color": color ?? NSNull(),
-            "p_budget_ht": budgetHt ?? NSNull()
-        ]
+        var body: [String: Any] = ["project_id": projectId, "name": name, "allocated_hours": allocatedHours]
+        if let color { body["color"] = color }
+        if let budgetHt { body["budget_ht"] = budgetHt }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -756,7 +751,8 @@ class SupabaseService: ObservableObject {
             let msg = String(data: data, encoding: .utf8) ?? "HTTP \(status)"
             throw NSError(domain: "Supabase", code: status, userInfo: [NSLocalizedDescriptionKey: msg])
         }
-        guard let id = try JSONSerialization.jsonObject(with: data) as? String else {
+        let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        guard let id = rows?.first?["id"] as? String else {
             throw NSError(domain: "Supabase", code: 0, userInfo: [NSLocalizedDescriptionKey: "ID de tâche introuvable"])
         }
         return id
