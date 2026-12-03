@@ -3,7 +3,11 @@
 ALTER TABLE public.user_preferences
   ADD COLUMN IF NOT EXISTS taux_horaire NUMERIC(10, 2) DEFAULT NULL;
 
--- Remplace get_preferences pour inclure taux_horaire
+-- DROP requis car le type de retour change (text -> jsonb)
+DROP FUNCTION IF EXISTS public.get_preferences();
+DROP FUNCTION IF EXISTS public.save_preferences(text,text,text,text,text,text);
+
+-- Recrée get_preferences pour inclure taux_horaire
 CREATE OR REPLACE FUNCTION public.get_preferences()
 RETURNS jsonb
 LANGUAGE sql

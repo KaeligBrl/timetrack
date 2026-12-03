@@ -633,7 +633,12 @@ class SupabaseService: ObservableObject {
         ]
         if let t = prefs.tauxHoraire { body["p_taux_horaire"] = t } else { body["p_taux_horaire"] = NSNull() }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        _ = try await URLSession.shared.data(for: req)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
+            let msg = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
+            throw NSError(domain: "savePreferences", code: http.statusCode,
+                          userInfo: [NSLocalizedDescriptionKey: msg])
+        }
     }
 
     // ── Gestion equipe ────────────────────────────────────────────────────────
