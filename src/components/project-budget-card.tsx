@@ -170,7 +170,9 @@ export function ProjectBudgetCard({
           </div>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Aucun budget défini</p>
+        <p className="text-sm text-muted-foreground">
+          {canEdit ? 'Aucun budget défini' : 'Ajoutez un budget sur chaque tâche pour voir le total ici.'}
+        </p>
       )}
     </div>
   )

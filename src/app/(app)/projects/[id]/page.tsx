@@ -76,6 +76,9 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     })),
   )
 
+  // Budget global = somme des budgets de chaque tâche
+  const totalBranchBudgetHt = branches.reduce((sum, b) => sum + (b.budget_ht ?? 0), 0) || null
+
   return (
     <div className="space-y-8">
       {branches.length === 0 && (
@@ -157,8 +160,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       <ProjectBudgetCard
         projectId={project.id}
         projectSlug={project.slug}
-        budgetHt={project.budget_ht ?? null}
-        canEdit={canManageMembers}
+        budgetHt={totalBranchBudgetHt}
+        canEdit={false}
         allocatedSeconds={projectStats.total_allocated_seconds}
         loggedSeconds={projectStats.logged_seconds}
         tauxHorairePerso={tauxHoraire}
