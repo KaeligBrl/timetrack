@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
-import type { Project } from './lib/types'
+import type { Project, Branch } from './lib/types'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
+import TacheDetail from './pages/TacheDetail'
 import './App.css'
+
+type View =
+  | { type: 'dashboard' }
+  | { type: 'project'; project: Project }
+  | { type: 'tache'; branch: Branch; project: Project }
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
+  const [view, setView] = useState<View>({ type: 'dashboard' })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -19,12 +25,21 @@ export default function App() {
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
+      if (!session) setView({ type: 'dashboard' })
     })
     return () => subscription.unsubscribe()
   }, [])
 
   if (loading) return <div className="splash">Chargement…</div>
   if (!session) return <Login />
+
+  const userId = session.user?.id ?? null
+
+  const navLabel = () => {
+    if (view.type === 'tache') return view.project.name
+    if (view.type === 'project') return view.project.name
+    return 'Projets'
+  }
 
   return (
     <div className="app-layout">
@@ -35,26 +50,48 @@ export default function App() {
         </div>
         <nav>
           <button
-            className={`nav-item ${!selectedProject ? 'active' : ''}`}
-            onClick={() => setSelectedProject(null)}
+            className={`nav-item ${view.type === 'dashboard' ? 'active' : ''}`}
+            onClick={() => setView({ type: 'dashboard' })}
           >
             Projets
           </button>
+          {view.type !== 'dashboard' && (
+            <button className="nav-item nav-item-sub active" onClick={() => {
+              if (view.type === 'tache') setView({ type: 'project', project: view.project })
+            }}>
+              {navLabel()}
+            </button>
+          )}
         </nav>
         <div className="sidebar-bottom">
+          <div className="user-info">
+            <p className="user-email">{session.user?.email}</p>
+          </div>
           <button className="btn-logout" onClick={() => supabase.auth.signOut()}>
             Déconnexion
           </button>
         </div>
       </aside>
       <main className="main-content">
-        {selectedProject ? (
+        {view.type === 'dashboard' && (
+          <Dashboard onSelectProject={p => setView({ type: 'project', project: p })} />
+        )}
+        {view.type === 'project' && (
           <ProjectDetail
-            project={selectedProject}
-            onBack={() => setSelectedProject(null)}
+            project={view.project}
+            onBack={() => setView({ type: 'dashboard' })}
+            onSelectBranch={b => setView({ type: 'tache', branch: b, project: view.project })}
+            currentUserId={userId}
           />
-        ) : (
-          <Dashboard onSelectProject={setSelectedProject} />
+        )}
+        {view.type === 'tache' && (
+          <TacheDetail
+            branch={view.branch}
+            projectName={view.project.name}
+            onBack={() => setView({ type: 'project', project: view.project })}
+            currentUserId={userId}
+            projectCreatedBy={view.project.created_by}
+          />
         )}
       </main>
     </div>
