@@ -18,10 +18,11 @@ interface ColorPaletteProps {
   name?: string
   inputName?: string
   label?: string
+  defaultValue?: string
 }
 
-export function ColorPalette({ name = '', inputName = 'color', label = 'Couleur (optionnel)' }: ColorPaletteProps) {
-  const [selected, setSelected] = useState<string | null>(null)
+export function ColorPalette({ name = '', inputName = 'color', label = 'Couleur (optionnel)', defaultValue }: ColorPaletteProps) {
+  const [selected, setSelected] = useState<string | null>(defaultValue ?? null)
   const autoColor = hashColor(name || 'default')
 
   return (

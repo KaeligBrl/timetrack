@@ -21,6 +21,7 @@ import { BranchCard } from '@/components/branch-card'
 import { HistoryTable } from '@/components/history-table'
 import { ProjectMembersManager } from '@/components/project-members-manager'
 import { DeleteProjectButton } from '@/components/delete-project-button'
+import { EditProjectButton } from '@/components/edit-project-button'
 import { CompleteProjectButton } from '@/components/complete-project-button'
 import { ReactivateProjectButton } from '@/components/reactivate-project-button'
 import { ProjectBudgetCard } from '@/components/project-budget-card'
@@ -116,14 +117,23 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{project.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}
-          </p>
-        </div>
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold">{project.name}</h1>
+            <p className="text-sm text-muted-foreground">
+              {branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {canManageMembers && (
+              <EditProjectButton
+                projectId={project.id}
+                projectSlug={project.slug}
+                currentName={project.name}
+                currentColor={project.color ?? null}
+              />
+            )}
           {canManageMembers && project.status === 'active' && (
             <CompleteProjectButton
               projectId={project.id}
@@ -136,6 +146,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
             <ReactivateProjectButton projectId={project.id} projectSlug={project.slug} />
           )}
           {canManageMembers && <DeleteProjectButton projectId={project.id} />}
+          </div>
         </div>
       </div>
 

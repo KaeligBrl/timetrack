@@ -4,6 +4,9 @@ struct ProjectDetailView: View {
     @StateObject private var vm: ProjectDetailViewModel
     var onCancel: (() -> Void)?
     let project: Project?
+    @State private var showEditProject = false
+    @State private var editName = ""
+    @State private var editColor = ""
 
     init(projectId: String, projectName: String, project: Project? = nil, onCancel: (() -> Void)? = nil) {
         _vm = StateObject(wrappedValue: ProjectDetailViewModel(projectId: projectId, projectName: projectName, project: project))
@@ -66,6 +69,23 @@ struct ProjectDetailView: View {
                         } message: {
                             Text("Le projet sera marqué comme terminé. Le delta entre le temps alloué et le temps réel sera calculé.")
                         }
+                    }
+                    Button(action: {
+                        editName = project?.name ?? vm.projectName
+                        editColor = project?.color ?? ""
+                        showEditProject = true
+                    }) {
+                        Label("Modifier", systemImage: "pencil")
+                            .font(.system(size: 12))
+                    }
+                    .buttonStyle(.bordered)
+                    .sheet(isPresented: $showEditProject) {
+                        EditProjectSheet(
+                            projectId: project?.id ?? "",
+                            initialName: editName,
+                            initialColor: editColor,
+                            onSave: { onCancel?() }
+                        )
                     }
                     Button(role: .destructive, action: { vm.showDeleteConfirm = true }) {
                         Label("Supprimer", systemImage: "trash")
@@ -661,6 +681,77 @@ struct HistorySection: View {
                     }
                 }
             }
+        }
+    }
+}
+
+// ── Modifier projet ──────────────────────────────────────────────────────────
+
+struct EditProjectSheet: View {
+    let projectId: String
+    let initialName: String
+    let initialColor: String
+    var onSave: (() -> Void)?
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var selectedColor: String? = nil
+    @State private var isSaving = false
+    @State private var error: String?
+
+    private let palette = ["#6366F1","#8B5CF6","#EC4899","#EF4444","#F97316","#EAB308","#22C55E","#14B8A6","#06B6D4","#3B82F6","#64748B","#A3A3A3"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Modifier le projet").font(.system(size: 18, weight: .bold))
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Nom").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                TextField("Nom du projet", text: $name)
+                    .textFieldStyle(.roundedBorder)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Couleur").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 8), count: 6), spacing: 8) {
+                    ForEach(palette, id: \.self) { hex in
+                        Button(action: { selectedColor = (selectedColor == hex) ? nil : hex }) {
+                            Circle()
+                                .fill(Color(hex: hex) ?? .gray)
+                                .frame(width: 28, height: 28)
+                                .overlay(Circle().stroke(Color.primary, lineWidth: selectedColor == hex ? 2 : 0))
+                                .padding(2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if let err = error {
+                Text(err).font(.system(size: 12)).foregroundStyle(.red)
+            }
+            HStack {
+                Button("Enregistrer") {
+                    guard !name.isEmpty else { return }
+                    Task {
+                        isSaving = true; defer { isSaving = false }
+                        do {
+                            try await SupabaseService.shared.updateProject(projectId: projectId, name: name, color: selectedColor)
+                            dismiss()
+                            onSave?()
+                        } catch {
+                            self.error = error.localizedDescription
+                        }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isSaving || name.isEmpty)
+                Button("Annuler") { dismiss() }.buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(24)
+        .frame(minWidth: 320, minHeight: 300)
+        .onAppear {
+            name = initialName
+            selectedColor = initialColor.isEmpty ? nil : initialColor
         }
     }
 }

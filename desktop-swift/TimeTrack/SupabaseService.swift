@@ -468,6 +468,19 @@ class SupabaseService: ObservableObject {
         }
     }
 
+    func updateProject(projectId: String, name: String, color: String?) async throws {
+        let encoded = projectId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? projectId
+        var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects?id=eq.\(encoded)")!)
+        req.httpMethod = "PATCH"
+        authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        var body: [String: Any] = ["name": name]
+        if let c = color { body["color"] = c } else { body["color"] = NSNull() }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        _ = try await URLSession.shared.data(for: req)
+    }
+
     func updateProjectColor(projectId: String, color: String?) async throws {
         let encoded = projectId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? projectId
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects?id=eq.\(encoded)")!)

@@ -137,6 +137,22 @@ export async function reactivateProjectAction(formData: FormData): Promise<void>
   revalidatePath('/dashboard')
 }
 
+export async function updateProjectAction(formData: FormData): Promise<void> {
+  const project_id = formData.get('project_id') as string
+  const slug = formData.get('slug') as string
+  const name = (formData.get('name') as string).trim()
+  const color = formData.get('color') as string | null
+
+  const supabase = await createServerClient()
+  await supabase
+    .from('projects')
+    .update({ name, color: color || null })
+    .eq('id', project_id)
+
+  revalidatePath(`/projects/${slug}`)
+  redirect(`/projects/${slug}`)
+}
+
 export async function deleteProjectAction(formData: FormData): Promise<void> {
   const project_id = (formData.get('project_id') as string | null)?.trim()
   if (!project_id) return
