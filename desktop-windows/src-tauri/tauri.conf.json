@@ -34,7 +34,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ4RUY4N0RFOTg1Q0E3MDEKUldRQnAxeVkzb2Z2Mk9hcENmWWIrNTVNOTk0Z1JDVHk0S3dNd0VzRCtrc2RqWno2VU9BMHcyUGgK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4OTZFQjA4MEJDMDBDN0MKUldSOERNQUxDT3VXS0pWb2MzM0lIT1hIcll1aHQxM2UzSHhaWEZaNEpWN0ZuWFQwaHlyWUJ2U2IK",
       "endpoints": [
         "https://github.com/KaeligBrl/timetrack/releases/latest/download/latest.json"
       ],
