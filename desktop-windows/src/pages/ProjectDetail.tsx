@@ -41,6 +41,12 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
   const [newMemberId, setNewMemberId] = useState('')
   const [creating, setCreating] = useState(false)
 
+  // Members management
+  const [addMemberEmail, setAddMemberEmail] = useState('')
+  const [addingMember, setAddingMember] = useState(false)
+  const [memberError, setMemberError] = useState<string | null>(null)
+  const [showMembersSection, setShowMembersSection] = useState(false)
+
   // Active timers (elapsed per branch)
   const [elapsed, setElapsed] = useState<Record<string, number>>({})
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -215,6 +221,48 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
     onBack()
   }
 
+  async function addMemberByEmail(e: React.FormEvent) {
+    e.preventDefault()
+    setMemberError(null)
+    setAddingMember(true)
+    const email = addMemberEmail.trim().toLowerCase()
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('email', email)
+      .single()
+    if (!profile) {
+      setMemberError('Aucun utilisateur trouvé avec cet email.')
+      setAddingMember(false)
+      return
+    }
+    const { error } = await supabase
+      .from('project_members')
+      .insert({ project_id: project.id, user_id: profile.id })
+    if (error) {
+      setMemberError('Ce membre est déjà dans le projet.')
+    } else {
+      setAddMemberEmail('')
+      await loadMembers()
+    }
+    setAddingMember(false)
+  }
+
+  async function removeMember(userId: string) {
+    await supabase.from('project_members').delete().eq('project_id', project.id).eq('user_id', userId)
+    await loadMembers()
+  }
+
+  async function assignMemberToBranch(branchId: string, userId: string) {
+    await supabase.from('branch_assignments').upsert({ branch_id: branchId, user_id: userId })
+    await loadBranches()
+  }
+
+  async function unassignMemberFromBranch(branchId: string, userId: string) {
+    await supabase.from('branch_assignments').delete().eq('branch_id', branchId).eq('user_id', userId)
+    await loadBranches()
+  }
+
   async function createBranch(e: React.FormEvent) {
     e.preventDefault()
     if (!newName || !newHours || !newMemberId) return
@@ -365,6 +413,79 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
             </form>
           </div>
         </div>
+      )}
+
+      {/* Membres */}
+      {canEdit && (
+        <section>
+          <div className="section-header" style={{ cursor: 'pointer' }} onClick={() => setShowMembersSection(!showMembersSection)}>
+            <h3 className="section-title">Membres ({members.length})</h3>
+            <span style={{ color: 'var(--muted)', fontSize: 12 }}>{showMembersSection ? '▲' : '▼'}</span>
+          </div>
+          {showMembersSection && (
+            <div className="card">
+              <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {/* Liste des membres */}
+                {members.length === 0 ? (
+                  <p className="muted-xs">Aucun membre dans ce projet.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {members.map(m => (
+                      <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                        <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
+                          {(memberName(m))[0]?.toUpperCase() ?? '?'}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <p style={{ fontSize: 13, fontWeight: 600 }}>{memberName(m)}</p>
+                          <p className="muted-xs">{m.email}</p>
+                        </div>
+                        {/* Assignation aux tâches */}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                          {branches.filter(b => b.status === 'active').map(b => {
+                            const isAssigned = b.branch_assignments.some(a => a.user_id === m.id)
+                            return (
+                              <button
+                                key={b.id}
+                                className={`btn btn-xs ${isAssigned ? 'btn-primary' : 'btn-outline'}`}
+                                style={{ fontSize: 10, padding: '2px 6px' }}
+                                onClick={() => isAssigned ? unassignMemberFromBranch(b.id, m.id) : assignMemberToBranch(b.id, m.id)}
+                                title={isAssigned ? `Retirer de "${b.name}"` : `Assigner à "${b.name}"`}
+                              >
+                                {b.name}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        {m.id !== project.created_by && (
+                          <button className="btn btn-xs btn-outline-red" onClick={() => removeMember(m.id)} title="Retirer du projet">✕</button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* Ajouter un membre */}
+                <form onSubmit={addMemberByEmail} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <label className="form-label">Email du membre
+                      <input
+                        className="field-input"
+                        type="email"
+                        placeholder="prenom@exemple.com"
+                        value={addMemberEmail}
+                        onChange={e => { setAddMemberEmail(e.target.value); setMemberError(null) }}
+                        required
+                      />
+                    </label>
+                  </div>
+                  <button className="btn btn-primary" type="submit" disabled={addingMember}>
+                    {addingMember ? '…' : '+ Ajouter'}
+                  </button>
+                </form>
+                {memberError && <p style={{ color: 'var(--red)', fontSize: 12 }}>{memberError}</p>}
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Historique */}
