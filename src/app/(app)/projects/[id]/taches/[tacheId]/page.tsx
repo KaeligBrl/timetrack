@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction, assignToBranchAction } from './actions'
+import { reactivateBranchAction } from '../actions'
 import { getProjectMembers } from '@/lib/project-members'
 import { ColorPaletteAutoSave } from '@/components/color-palette-autosave'
 

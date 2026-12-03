@@ -50,11 +50,6 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   rangeEnd.setDate(rangeEnd.getDate() + 90)
   rangeEnd.setHours(23, 59, 59, 999)
 
-  const { data: allProfiles } = await supabase
-    .from('profiles')
-    .select('id, first_name, last_name, full_name, email')
-    .order('full_name')
-
   const [historySessions, projectMembers, availableMembers, calendarEntries] = await Promise.all([
     getHistory(supabase, projectWithStats.id),
     getProjectMembers(supabase, projectWithStats.id),
