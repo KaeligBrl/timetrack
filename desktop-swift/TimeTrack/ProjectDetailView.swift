@@ -106,7 +106,7 @@ struct ProjectDetailView: View {
                 }
 
                 // ── Budget devis ──────────────────────────────────────────────
-                ProjectBudgetSection(project: project, vm: vm)
+                ProjectBudgetSection(vm: vm)
 
                 // ── Budget global ─────────────────────────────────────────────
                 BudgetOverviewSection(vm: vm)
@@ -235,11 +235,7 @@ struct BudgetOverviewSection: View {
 // ── Budget devis ─────────────────────────────────────────────────────────────
 
 struct ProjectBudgetSection: View {
-    let project: Project?
     @ObservedObject var vm: ProjectDetailViewModel
-    @State private var editing = false
-    @State private var budgetInput = ""
-    @State private var isSaving = false
 
     private func formatEur(_ value: Double) -> String {
         let f = NumberFormatter()
@@ -248,128 +244,35 @@ struct ProjectBudgetSection: View {
     }
 
     var body: some View {
+        // Budget total = somme des budgets des tâches
+        let totalHt = vm.branches.reduce(0.0) { $0 + ($1.budget_ht ?? 0) }
+        let hasAnyBudget = vm.branches.contains { $0.budget_ht != nil }
+        let allocatedH = Double(vm.branches.reduce(0) { $0 + $1.allocatedSeconds }) / 3600.0
+        let tauxCible = vm.tauxHorairePerso ?? (allocatedH > 0 && totalHt > 0 ? totalHt / allocatedH : 0)
+
         TTCard {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    TTSectionLabel("Budget devis")
-                    Spacer()
-                    if !editing {
-                        Button(project?.budget_ht != nil ? "Modifier" : "+ Ajouter") {
-                            budgetInput = project?.budget_ht.map { String($0) } ?? ""
-                            editing = true
+                TTSectionLabel("Budget devis")
+                if hasAnyBudget {
+                    HStack(spacing: 20) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("HT").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                            Text(formatEur(totalHt)).font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttText)
                         }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.ttAccent)
-                    }
-                }
-                if editing {
-                    HStack(spacing: 8) {
-                        TextField("Budget HT (€)", text: $budgetInput)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(maxWidth: 160)
-                        Button("OK") {
-                            Task {
-                                isSaving = true; defer { isSaving = false }
-                                let val = Double(budgetInput.replacingOccurrences(of: ",", with: "."))
-                                if let pid = project?.id {
-                                    try? await SupabaseService.shared.updateProjectBudget(projectId: pid, budgetHt: val)
-                                }
-                                editing = false
-                            }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("TTC (20%)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                            Text(formatEur(totalHt * 1.2)).font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttMuted)
                         }
-                        .buttonStyle(.borderedProminent).tint(Color.ttAccent)
-                        .disabled(isSaving)
-                        Button("✕") { editing = false }
-                            .buttonStyle(.plain).foregroundStyle(Color.ttMuted)
-                    }
-                } else if let ht = project?.budget_ht {
-                    let allocatedH = Double(vm.branches.reduce(0) { $0 + $1.allocatedSeconds }) / 3600.0
-                    let loggedH   = Double(vm.branches.reduce(0) { $0 + $1.logged_seconds })   / 3600.0
-                    let tauxCible   = vm.tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
-                    let tauxEffectif: Double? = ht > 0 && loggedH > 0 ? ht / loggedH : nil
-                    let tauxH       = tauxCible
-                    let hasRenta    = tauxH > 0 && loggedH > 0
-                    let effectifBetter = tauxEffectif.map { $0 > tauxCible } ?? false
-                    let coutReel  = tauxH * loggedH
-                    let marge     = ht - coutReel
-                    let pct       = hasRenta && loggedH > 0 ? min(coutReel / ht, 1.5) : 0
-                    let isOver    = coutReel > ht
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 20) {
+                        if tauxCible > 0 {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("HT").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                                Text(formatEur(ht)).font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttText)
+                                Text("Taux cible").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                                Text(formatEur(tauxCible) + "/h").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttText)
                             }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("TTC (20%)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                                Text(formatEur(ht * 1.2)).font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttMuted)
-                            }
-                            if tauxH > 0 {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Taux cible").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                                    Text(formatEur(tauxH) + "/h").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ttText)
-                                }
-                            }
-                            if let eff = tauxEffectif {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Taux effectif").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
-                                    Text(formatEur(eff) + "/h")
-                                        .font(.system(size: 20, weight: .bold))
-                                        .foregroundStyle(effectifBetter ? Color.green : Color.red)
-                                    Text((effectifBetter ? "▲ +" : "▼ −") + formatEur(abs(eff - tauxH)) + "/h")
-                                        .font(.system(size: 9)).foregroundStyle(Color.ttMuted)
-                                }
-                            }
-                        }
-                        if hasRenta || tauxEffectif != nil {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text("Rentabilité").font(.system(size: 11)).foregroundStyle(Color.ttMuted)
-                                    Spacer()
-                                    Text((isOver ? "−" : "+") + formatEur(abs(marge)))
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(isOver ? Color.red : Color.green)
-                                    Text((isOver ? " (−" : " (+") + String(Int(abs(marge / ht * 100))) + "%)")
-                                        .font(.system(size: 11)).foregroundStyle(Color.ttMuted)
-                                }
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        RoundedRectangle(cornerRadius: 4).fill(Color.ttMuted.opacity(0.2)).frame(height: 8)
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .fill(isOver ? Color.red : Color.green)
-                                            .frame(width: geo.size.width * min(CGFloat(pct), 1.0), height: 8)
-                                    }
-                                }
-                                .frame(height: 8)
-                                HStack {
-                                    Text("Coût réel : \(formatEur(coutReel))").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
-                                    Spacer()
-                                    Text("Budget : \(formatEur(ht))").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
-                                }
-                            }
-                        }
-                    }
-
-                    // ── Légende ───────────────────────────────────────────────
-                    Divider()
-                    VStack(alignment: .leading, spacing: 6) {
-                        LegendRow(label: "HT / TTC", text: "Montant signé avec le client. TTC = HT × 1,20 (TVA 20%).", color: Color.ttText)
-                        LegendRow(label: "Taux cible", text: "Votre objectif horaire (paramètres). Sert à calculer le coût réel.", color: Color.ttText)
-                        if let eff = tauxEffectif {
-                            LegendRow(
-                                label: "Taux effectif",
-                                text: "Budget ÷ heures réelles. " + (effectifBetter ? "Vous êtes au-dessus de votre objectif ✓" : "Vous êtes en dessous de votre objectif."),
-                                color: effectifBetter ? Color.green : Color.red
-                            )
-                            let _ = eff // suppress unused warning
-                        } else {
-                            LegendRow(label: "Taux effectif", text: "Budget ÷ heures réelles. Calculé dès que du temps est enregistré.", color: Color.ttText)
                         }
                     }
                 } else {
-                    Text("Aucun budget défini").font(.system(size: 13)).foregroundStyle(Color.ttMuted)
+                    Text("Ajoutez un budget sur chaque tâche pour voir le total ici.")
+                        .font(.system(size: 13)).foregroundStyle(Color.ttMuted)
                 }
             }
         }
