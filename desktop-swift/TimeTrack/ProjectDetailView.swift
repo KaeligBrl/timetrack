@@ -6,7 +6,7 @@ struct ProjectDetailView: View {
     let project: Project?
 
     init(projectId: String, projectName: String, project: Project? = nil, onCancel: (() -> Void)? = nil) {
-        _vm = StateObject(wrappedValue: ProjectDetailViewModel(projectId: projectId, projectName: projectName))
+        _vm = StateObject(wrappedValue: ProjectDetailViewModel(projectId: projectId, projectName: projectName, project: project))
         self.project = project
         self.onCancel = onCancel
     }
@@ -181,6 +181,29 @@ struct BudgetOverviewSection: View {
                     }
                 }
                 BudgetBar(pct: vm.consumedPct, height: 9)
+
+                if let s = vm.completionSummary {
+                    Divider()
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("ALLOUÉ").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                            Text(vm.formatDuration(s.allocated_seconds)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ttText)
+                        }
+                        Spacer()
+                        VStack(alignment: .center, spacing: 2) {
+                            Text("RÉEL").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                            Text(vm.formatDuration(s.actual_seconds)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ttText)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("DELTA").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ttMuted).tracking(0.6)
+                            let delta = s.delta_seconds
+                            Text(delta >= 0 ? "+\(vm.formatDuration(delta))" : "-\(vm.formatDuration(abs(delta)))")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(delta >= 0 ? Color.green : Color.red)
+                        }
+                    }
+                }
             }
         }
     }

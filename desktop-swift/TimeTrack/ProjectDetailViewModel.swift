@@ -25,9 +25,10 @@ class ProjectDetailViewModel: ObservableObject {
     let projectId: String
     let projectName: String
 
-    init(projectId: String, projectName: String) {
+    init(projectId: String, projectName: String, project: Project? = nil) {
         self.projectId = projectId
         self.projectName = projectName
+        self.project = project
     }
 
     func load() async {
@@ -50,6 +51,11 @@ class ProjectDetailViewModel: ObservableObject {
                 rawBranches[i].logged_seconds = secsMap[rawBranches[i].id] ?? 0
             }
             branches = rawBranches
+
+            // Charger le delta si projet terminé
+            if project?.status == "completed" {
+                completionSummary = try? await SupabaseService.shared.getProjectTimeSummary(projectId: projectId)
+            }
 
             // Detect active timer or restore pause state
             if let active = try? await SupabaseService.shared.getActiveTimer(),
