@@ -440,15 +440,18 @@ struct BranchBudgetRow: View {
                         Text("TTC").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
                         Text(formatEurSwift(budget * 1.2)).font(.system(size: 13)).foregroundStyle(Color.ttMuted)
                     }
-                    if let te = tauxEffectif {
+                    if tauxEffectif != nil {
                         VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 2) {
-                                Text("Taux effectif").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
-                                if !tauxEffectifFiable { Text("~").font(.system(size: 10)).foregroundStyle(Color.ttMuted.opacity(0.6)) }
+                            Text("Taux effectif").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                            if tauxEffectifFiable, let te = tauxEffectif {
+                                Text(formatEurSwift(te) + "/h")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(tauxEffectifBetter ? Color.green : Color.red)
+                            } else {
+                                Text("—")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Color.ttMuted)
                             }
-                            Text(formatEurSwift(te) + "/h")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(!tauxEffectifFiable ? Color.ttMuted : tauxEffectifBetter ? Color.green : Color.red)
                         }
                     }
                 }

@@ -315,12 +315,14 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
                 </div>
                 {tauxEffectif !== null && (
                   <div>
-                    <p className="text-[10px] text-muted-foreground">
-                      Taux effectif{!tauxEffectifFiable && <span className="ml-1 opacity-60">~</span>}
-                    </p>
-                    <p className={`text-sm font-semibold ${!tauxEffectifFiable ? 'text-muted-foreground' : tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
-                      {formatEur(tauxEffectif)}/h
-                    </p>
+                    <p className="text-[10px] text-muted-foreground">Taux effectif</p>
+                    {tauxEffectifFiable ? (
+                      <p className={`text-sm font-semibold ${tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
+                        {formatEur(tauxEffectif)}/h
+                      </p>
+                    ) : (
+                      <p className="text-sm font-semibold text-muted-foreground">—</p>
+                    )}
                   </div>
                 )}
               </div>
