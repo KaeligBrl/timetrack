@@ -39,6 +39,8 @@ export type Branch = {
   created_at: string;
   color: string | null;
   budget_ht: number | null;
+  status: 'active' | 'completed';
+  completed_at: string | null;
 };
 
 export type BranchAssignment = {

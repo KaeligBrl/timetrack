@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createServerClient } from '@/lib/supabase/server'
-import { updateBranch, deleteBranch } from '@/lib/queries'
+import { updateBranch, deleteBranch, assignUserToBranch } from '@/lib/queries'
 
 export async function updateBranchColorAction(branchId: string, color: string | null): Promise<void> {
   const supabase = await createServerClient()
@@ -48,6 +48,70 @@ export async function updateBranchAction(formData: FormData): Promise<void> {
   await updateBranch(supabase, branch_id, name, allocated_hours, color)
   revalidatePath(`/projects/${project_slug}`)
   revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
+}
+
+export async function assignToBranchAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const user_id = formData.get('user_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  if (!branch_id || !user_id) return
+  const supabase = await createServerClient()
+  await assignUserToBranch(supabase, branch_id, user_id)
+  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+  revalidatePath(`/projects/${project_slug}`)
+}
+
+export async function addManualTimeAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  const hours = parseFloat((formData.get('hours') as string) || '0')
+  const minutes = parseFloat((formData.get('minutes') as string) || '0')
+  const date = formData.get('date') as string
+
+  const totalSeconds = Math.round(hours * 3600 + minutes * 60)
+  if (!branch_id || totalSeconds <= 0) return
+
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  const baseDate = date ? new Date(date) : new Date()
+  baseDate.setHours(9, 0, 0, 0)
+  const ended = new Date(baseDate.getTime() + totalSeconds * 1000)
+
+  await supabase.from('time_entries').insert({
+    branch_id,
+    user_id: user.id,
+    started_at: baseDate.toISOString(),
+    ended_at: ended.toISOString(),
+  })
+
+  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+  revalidatePath(`/projects/${project_slug}`)
+}
+
+export async function completeBranchAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  if (!branch_id) return
+  const supabase = await createServerClient()
+  await supabase.from('branches').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', branch_id)
+  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+  revalidatePath(`/projects/${project_slug}`)
+}
+
+export async function reactivateBranchAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  if (!branch_id) return
+  const supabase = await createServerClient()
+  await supabase.from('branches').update({ status: 'active', completed_at: null }).eq('id', branch_id)
+  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+  revalidatePath(`/projects/${project_slug}`)
 }
 
 export async function deleteBranchAction(formData: FormData): Promise<void> {

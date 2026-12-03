@@ -5,8 +5,6 @@ struct ProjectDetailView: View {
     var onCancel: (() -> Void)?
     let project: Project?
     @State private var showEditProject = false
-    @State private var editName = ""
-    @State private var editColor = ""
 
     init(projectId: String, projectName: String, project: Project? = nil, onCancel: (() -> Void)? = nil) {
         _vm = StateObject(wrappedValue: ProjectDetailViewModel(projectId: projectId, projectName: projectName, project: project))
@@ -70,22 +68,21 @@ struct ProjectDetailView: View {
                             Text("Le projet sera marqué comme terminé. Le delta entre le temps alloué et le temps réel sera calculé.")
                         }
                     }
-                    Button(action: {
-                        editName = project?.name ?? vm.projectName
-                        editColor = project?.color ?? ""
-                        showEditProject = true
-                    }) {
+                    Button(action: { showEditProject = true }) {
                         Label("Modifier", systemImage: "pencil")
                             .font(.system(size: 12))
                     }
                     .buttonStyle(.bordered)
                     .sheet(isPresented: $showEditProject) {
                         EditProjectSheet(
-                            projectId: project?.id ?? "",
-                            initialName: editName,
-                            initialColor: editColor,
+                            projectId: project?.id ?? vm.projectId,
+                            initialName: project?.name ?? vm.projectName,
+                            initialColor: project?.color ?? "",
                             onSave: { onCancel?() }
                         )
+                    }
+                    .onChange(of: showEditProject) { _, isOpen in
+                        if !isOpen { Task { await vm.load() } }
                     }
                     Button(role: .destructive, action: { vm.showDeleteConfirm = true }) {
                         Label("Supprimer", systemImage: "trash")
@@ -112,8 +109,8 @@ struct ProjectDetailView: View {
                 BudgetOverviewSection(vm: vm)
 
                 // ── Membres ───────────────────────────────────────────────────
-                if !vm.members.isEmpty {
-                    MembersSection(members: vm.members)
+                if !vm.members.isEmpty || !vm.allUsers.isEmpty {
+                    MembersSection(vm: vm)
                 }
 
                 // ── Avertissement aucune tâche ───────────────────────────────
@@ -282,25 +279,78 @@ struct ProjectBudgetSection: View {
 // ── Membres ───────────────────────────────────────────────────────────────────
 
 struct MembersSection: View {
-    let members: [ProjectMember]
+    @ObservedObject var vm: ProjectDetailViewModel
+    @State private var selectedNewUserId = ""
+    @State private var isAdding = false
+    @State private var addError: String?
+
+    private var availableToAdd: [ProjectMember] {
+        let memberIds = Set(vm.members.map { $0.id })
+        return vm.allUsers.filter { !memberIds.contains($0.id) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             TTSectionLabel("Membres")
-            FlowLayout(spacing: 8) {
-                ForEach(Array(members.enumerated()), id: \.element.id) { idx, member in
-                    HStack(spacing: 7) {
-                        AvatarView(name: member.displayName, size: 22, colorIndex: idx)
-                        Text(member.displayName)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Color.ttText)
+            TTCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    FlowLayout(spacing: 8) {
+                        ForEach(Array(vm.members.enumerated()), id: \.element.id) { idx, member in
+                            HStack(spacing: 7) {
+                                AvatarView(name: member.displayName, size: 22, colorIndex: idx)
+                                Text(member.displayName)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color.ttText)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.ttSurface)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().strokeBorder(Color.ttBorder, lineWidth: 1))
+                        }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.ttSurface)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().strokeBorder(Color.ttBorder, lineWidth: 1))
+                    if !availableToAdd.isEmpty {
+                        Divider()
+                        HStack(spacing: 8) {
+                            Picker("", selection: $selectedNewUserId) {
+                                Text("Ajouter un membre…").tag("")
+                                ForEach(availableToAdd) { u in Text(u.displayName).tag(u.id) }
+                            }
+                            .labelsHidden()
+                            Button(action: addMember) {
+                                if isAdding { ProgressView().controlSize(.small) }
+                                else {
+                                    Text("Ajouter")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                        .background(Color.ttAccent)
+                                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isAdding || selectedNewUserId.isEmpty)
+                        }
+                        if let err = addError {
+                            Text(err).font(.system(size: 11)).foregroundStyle(.red)
+                        }
+                    }
                 }
+            }
+        }
+    }
+
+    private func addMember() {
+        guard !selectedNewUserId.isEmpty else { return }
+        isAdding = true; addError = nil
+        Task {
+            defer { isAdding = false }
+            do {
+                try await SupabaseService.shared.addProjectMember(projectId: vm.projectId, userId: selectedNewUserId)
+                selectedNewUserId = ""
+                await vm.load()
+            } catch {
+                addError = "Impossible d'ajouter ce membre"
             }
         }
     }
@@ -435,12 +485,19 @@ struct BranchCardView: View {
     @State private var editingBudget = false
     @State private var budgetInput = ""
     @State private var isSavingBudget = false
+    @State private var showManualEntry = false
+    @State private var manualHours = "0"
+    @State private var manualMinutes = "0"
+    @State private var manualDate = Date()
+    @State private var isSavingManual = false
+    @State private var isTogglingStatus = false
 
     var body: some View {
         TTCard {
             VStack(spacing: 12) {
 
                 // ── Ligne 1 : Avatar / nom / stats / Détails ─────────────────
+
                 HStack(spacing: 12) {
                     HStack(spacing: 11) {
                         AvatarView(
@@ -556,6 +613,103 @@ struct BranchCardView: View {
                     }
                 }
                 .frame(minHeight: 28)
+
+                // ── Saisie manuelle + Terminer ────────────────────────────────
+                if showManualEntry {
+                    Divider().background(Color.ttBorder)
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Heures").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                                TextField("0", text: $manualHours)
+                                    .textFieldStyle(.roundedBorder).frame(width: 50).font(.system(size: 12))
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Minutes").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                                TextField("0", text: $manualMinutes)
+                                    .textFieldStyle(.roundedBorder).frame(width: 50).font(.system(size: 12))
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Date").font(.system(size: 10)).foregroundStyle(Color.ttMuted)
+                                DatePicker("", selection: $manualDate, displayedComponents: .date)
+                                    .labelsHidden().font(.system(size: 12))
+                            }
+                            Spacer()
+                        }
+                        HStack(spacing: 6) {
+                            Button(isSavingManual ? "…" : "Ajouter") {
+                                Task {
+                                    let h = Double(manualHours) ?? 0
+                                    let m = Double(manualMinutes) ?? 0
+                                    let total = h * 3600 + m * 60
+                                    guard total > 0 else { showManualEntry = false; return }
+                                    isSavingManual = true
+                                    var comps = Calendar.current.dateComponents([.year, .month, .day], from: manualDate)
+                                    comps.hour = 9; comps.minute = 0; comps.second = 0
+                                    let start = Calendar.current.date(from: comps) ?? manualDate
+                                    let end = start.addingTimeInterval(total)
+                                    try? await SupabaseService.shared.createManualEntry(branchId: branch.id, startedAt: start, endedAt: end)
+                                    await vm.load()
+                                    isSavingManual = false
+                                    showManualEntry = false
+                                    manualHours = "0"; manualMinutes = "0"
+                                }
+                            }
+                            .buttonStyle(.borderedProminent).controlSize(.small).tint(Color.ttAccent)
+                            .disabled(isSavingManual)
+                            Button("Annuler") { showManualEntry = false }
+                                .buttonStyle(.bordered).controlSize(.small)
+                        }
+                    }
+                } else {
+                    Divider().background(Color.ttBorder)
+                    HStack(spacing: 6) {
+                        Button("+ Temps manuel") { showManualEntry = true }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .font(.system(size: 11))
+                        Spacer()
+                        if branch.status != "completed" {
+                            Button(isTogglingStatus ? "…" : "✓ Terminer") {
+                                Task {
+                                    isTogglingStatus = true
+                                    try? await SupabaseService.shared.completeBranch(branchId: branch.id)
+                                    await vm.load()
+                                    isTogglingStatus = false
+                                }
+                            }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.green)
+                            .disabled(isTogglingStatus)
+                        }
+                    }
+                }
+
+            }
+        }
+        .overlay {
+            if branch.status == "completed" {
+                ZStack {
+                    Color.green.opacity(0.18)
+                    HStack(spacing: 12) {
+                        Text("✓ Terminée")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color(nsColor: .controlTextColor).opacity(0.85))
+                        Button(isTogglingStatus ? "…" : "Reprendre") {
+                            Task {
+                                isTogglingStatus = true
+                                try? await SupabaseService.shared.reactivateBranch(branchId: branch.id)
+                                await vm.load()
+                                isTogglingStatus = false
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(isTogglingStatus)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .allowsHitTesting(true)
             }
         }
         .sheet(isPresented: $showDetail, onDismiss: {
@@ -806,59 +960,145 @@ struct EditProjectSheet: View {
     @State private var isSaving = false
     @State private var error: String?
 
+    @State private var members: [ProjectMember] = []
+    @State private var allUsers: [ProjectMember] = []
+    @State private var selectedNewUserId = ""
+    @State private var isAddingMember = false
+    @State private var memberError: String?
+
+    private var availableToAdd: [ProjectMember] {
+        let ids = Set(members.map { $0.id })
+        return allUsers.filter { !ids.contains($0.id) }
+    }
+
     private let palette = ["#6366F1","#8B5CF6","#EC4899","#EF4444","#F97316","#EAB308","#22C55E","#14B8A6","#06B6D4","#3B82F6","#64748B","#A3A3A3"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Modifier le projet").font(.system(size: 18, weight: .bold))
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Nom").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                TextField("Nom du projet", text: $name)
-                    .textFieldStyle(.roundedBorder)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Couleur").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 8), count: 6), spacing: 8) {
-                    ForEach(palette, id: \.self) { hex in
-                        Button(action: { selectedColor = (selectedColor == hex) ? nil : hex }) {
-                            Circle()
-                                .fill(Color(hex: hex))
-                                .frame(width: 28, height: 28)
-                                .overlay(Circle().stroke(Color.primary, lineWidth: selectedColor == hex ? 2 : 0))
-                                .padding(2)
-                        }
-                        .buttonStyle(.plain)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Modifier le projet").font(.system(size: 18, weight: .bold))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Nom").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                    TextField("Nom du projet", text: $name)
+                        .textFieldStyle(.roundedBorder)
                 }
-            }
-            if let err = error {
-                Text(err).font(.system(size: 12)).foregroundStyle(.red)
-            }
-            HStack {
-                Button("Enregistrer") {
-                    guard !name.isEmpty else { return }
-                    Task {
-                        isSaving = true; defer { isSaving = false }
-                        do {
-                            try await SupabaseService.shared.updateProject(projectId: projectId, name: name, color: selectedColor)
-                            dismiss()
-                            onSave?()
-                        } catch {
-                            self.error = error.localizedDescription
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Couleur").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(palette, id: \.self) { hex in
+                            Button(action: { selectedColor = (selectedColor == hex) ? nil : hex }) {
+                                Circle()
+                                    .fill(Color(hex: hex))
+                                    .frame(width: 28, height: 28)
+                                    .overlay(Circle().stroke(Color.primary, lineWidth: selectedColor == hex ? 2 : 0))
+                                    .padding(2)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(isSaving || name.isEmpty)
-                Button("Annuler") { dismiss() }.buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Membres").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                    VStack(spacing: 0) {
+                        ForEach(members) { member in
+                            HStack {
+                                Text(member.displayName).font(.system(size: 13))
+                                Spacer()
+                                Button(action: { removeMember(member.id) }) {
+                                    Text("Retirer").font(.system(size: 11)).foregroundStyle(.red)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.vertical, 6)
+                            Divider()
+                        }
+                    }
+                    if !availableToAdd.isEmpty {
+                        HStack(spacing: 8) {
+                            Picker("", selection: $selectedNewUserId) {
+                                Text("Ajouter un membre…").tag("")
+                                ForEach(availableToAdd) { u in Text(u.displayName).tag(u.id) }
+                            }
+                            .labelsHidden()
+                            Button(action: addMember) {
+                                if isAddingMember { ProgressView().controlSize(.small) }
+                                else { Text("Ajouter").font(.system(size: 12, weight: .semibold)) }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(isAddingMember || selectedNewUserId.isEmpty)
+                        }
+                    }
+                    if let err = memberError {
+                        Text(err).font(.system(size: 11)).foregroundStyle(.red)
+                    }
+                }
+
+                if let err = error {
+                    Text(err).font(.system(size: 12)).foregroundStyle(.red)
+                }
+                HStack {
+                    Button("Enregistrer") {
+                        guard !name.isEmpty else { return }
+                        Task {
+                            isSaving = true; defer { isSaving = false }
+                            do {
+                                try await SupabaseService.shared.updateProject(projectId: projectId, name: name, color: selectedColor)
+                                dismiss()
+                                onSave?()
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isSaving || name.isEmpty)
+                    Button("Annuler") { dismiss() }.buttonStyle(.plain)
+                }
+                Spacer()
             }
-            Spacer()
+            .padding(24)
         }
-        .padding(24)
-        .frame(minWidth: 320, minHeight: 300)
+        .frame(minWidth: 360, minHeight: 420)
         .onAppear {
             name = initialName
             selectedColor = initialColor.isEmpty ? nil : initialColor
+            Task { await loadMembers() }
+        }
+    }
+
+    private func loadMembers() async {
+        async let m = SupabaseService.shared.getProjectMembers(projectId: projectId)
+        async let u = SupabaseService.shared.getAllUsers()
+        members = (try? await m) ?? []
+        allUsers = (try? await u) ?? []
+    }
+
+    private func addMember() {
+        guard !selectedNewUserId.isEmpty else { return }
+        isAddingMember = true; memberError = nil
+        Task {
+            defer { isAddingMember = false }
+            do {
+                try await SupabaseService.shared.addProjectMember(projectId: projectId, userId: selectedNewUserId)
+                selectedNewUserId = ""
+                await loadMembers()
+            } catch {
+                memberError = "Impossible d'ajouter ce membre"
+            }
+        }
+    }
+
+    private func removeMember(_ userId: String) {
+        Task {
+            do {
+                try await SupabaseService.shared.removeProjectMember(projectId: projectId, userId: userId)
+                await loadMembers()
+            } catch {
+                memberError = "Impossible de retirer ce membre"
+            }
         }
     }
 }

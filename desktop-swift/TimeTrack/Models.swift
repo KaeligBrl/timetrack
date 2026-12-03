@@ -82,6 +82,8 @@ struct BranchWithStats: Codable, Identifiable {
     let allocated_hours: Double?
     let color: String?
     let budget_ht: Double?
+    let status: String?
+    let completed_at: String?
     let branch_assignments: [BranchAssignment]
     var logged_seconds: Int = 0
 

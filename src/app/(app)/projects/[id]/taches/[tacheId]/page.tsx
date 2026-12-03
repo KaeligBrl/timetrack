@@ -16,7 +16,8 @@ import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction } from './actions'
+import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction, assignToBranchAction } from './actions'
+import { getProjectMembers } from '@/lib/project-members'
 import { ColorPaletteAutoSave } from '@/components/color-palette-autosave'
 
 interface Props {
@@ -34,6 +35,15 @@ export default async function TacheDetailPage({ params }: Props) {
   const allHistory = await getHistory(supabase, branch.project.id)
   const branchHistory = allHistory.filter((s) => s.branch.id === tacheId)
 
+  // Active timer entry for this branch
+  const { data: activeEntries } = await supabase
+    .from('time_entries')
+    .select('id, started_at, user_id')
+    .eq('branch_id', tacheId)
+    .is('ended_at', null)
+    .limit(1)
+  const activeEntry = activeEntries?.[0] ?? null
+
   // Logged seconds from history
   const logged_seconds = branchHistory.reduce((sum, s) => sum + s.total_seconds, 0)
   const { consumed_pct, remaining_seconds } = computeBranchStats({
@@ -41,8 +51,14 @@ export default async function TacheDetailPage({ params }: Props) {
     logged_seconds,
   })
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const [{ data: { user } }, projectMembers] = await Promise.all([
+    supabase.auth.getUser(),
+    getProjectMembers(supabase, branch.project.id),
+  ])
   const canEdit = user?.id === branch.project.created_by
+
+  const assignedIds = new Set(branch.branch_assignments.map((a) => a.user_id))
+  const unassignedMembers = projectMembers.filter((m) => !assignedIds.has(m.id))
 
   return (
     <div className="space-y-8">
@@ -83,19 +99,72 @@ export default async function TacheDetailPage({ params }: Props) {
         </CardContent>
       </Card>
 
+      {/* Statut complété */}
+      {branch.status === 'completed' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 dark:border-green-800 dark:bg-green-950">
+          <div>
+            <p className="font-semibold text-green-800 dark:text-green-200">
+              ✓ Tâche terminée
+              {branch.completed_at && (
+                <span className="ml-2 text-sm font-normal text-green-700 dark:text-green-300">
+                  le {new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(branch.completed_at))}
+                </span>
+              )}
+            </p>
+          </div>
+          {canEdit && (
+            <form action={reactivateBranchAction}>
+              <input type="hidden" name="branch_id" value={tacheId} />
+              <input type="hidden" name="project_slug" value={projectSlug} />
+              <input type="hidden" name="tache_id" value={tacheId} />
+              <Button type="submit" variant="outline" size="sm" className="border-green-300 text-green-800 hover:bg-green-100 dark:border-green-700 dark:text-green-200">
+                Réactiver
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* Timer actif */}
+      {activeEntry && (
+        <div className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm dark:border-green-800 dark:bg-green-950">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
+          <span className="text-green-800 dark:text-green-200">
+            Timer en cours · depuis {new Date(activeEntry.started_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+          </span>
+        </div>
+      )}
+
       {/* Membres assignés */}
-      {branch.branch_assignments.length > 0 && (
+      {(branch.branch_assignments.length > 0 || (canEdit && unassignedMembers.length > 0)) && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Membres assignés</CardTitle>
           </CardHeader>
-          <CardContent>
-            <ul className="space-y-1 text-sm">
-              {branch.branch_assignments.map((a) => {
-                const name = [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id
-                return <li key={a.user_id}>{name}</li>
-              })}
-            </ul>
+          <CardContent className="space-y-3">
+            {branch.branch_assignments.length > 0 && (
+              <ul className="space-y-1 text-sm">
+                {branch.branch_assignments.map((a) => {
+                  const name = [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id
+                  return <li key={a.user_id}>{name}</li>
+                })}
+              </ul>
+            )}
+            {canEdit && unassignedMembers.length > 0 && (
+              <form action={assignToBranchAction} className="flex gap-2">
+                <input type="hidden" name="branch_id" value={tacheId} />
+                <input type="hidden" name="project_slug" value={projectSlug} />
+                <input type="hidden" name="tache_id" value={tacheId} />
+                <select name="user_id" required className="flex h-9 flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                  <option value="">Ajouter un membre…</option>
+                  {unassignedMembers.map((m) => {
+                    const name = [m.first_name, m.last_name].filter(Boolean).join(' ') || m.full_name || m.email || 'Utilisateur'
+                    return <option key={m.id} value={m.id}>{name}</option>
+                  })}
+                </select>
+                <Button type="submit" size="sm">Assigner</Button>
+              </form>
+            )}
           </CardContent>
         </Card>
       )}

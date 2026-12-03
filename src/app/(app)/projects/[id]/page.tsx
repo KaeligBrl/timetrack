@@ -222,7 +222,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 <Input name="budget_ht" type="number" min="0" step="0.01" placeholder="Budget HT (€) — optionnel" />
                 <select name="assigned_user_id" required defaultValue="" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
                   <option value="" disabled>Sélectionner un membre…</option>
-                  {(allProfiles ?? []).map((p) => {
+                  {projectMembers.map((p) => {
                     const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Utilisateur'
                     return <option key={p.id} value={p.id}>{name}</option>
                   })}
@@ -248,6 +248,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                   <p className="text-sm text-muted-foreground">Aucun membre dans ce projet.</p>
                 ) : (
                   <form action={assignUserFormAction} className="flex flex-col gap-3">
+                    <input type="hidden" name="project_slug" value={project.slug} />
                     <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
                       <option value="">Sélectionner une tâche…</option>
                       {branches.map((b) => (

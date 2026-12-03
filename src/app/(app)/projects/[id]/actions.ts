@@ -170,6 +170,53 @@ export async function updateProjectAction(formData: FormData): Promise<void> {
   redirect(`/projects/${slug}`)
 }
 
+export async function completeBranchAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  if (!branch_id) return
+  const supabase = await createServerClient()
+  const { error } = await supabase.from('branches')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .update({ status: 'completed', completed_at: new Date().toISOString() } as any)
+    .eq('id', branch_id)
+  if (error) throw new Error(error.message)
+  if (project_slug) revalidatePath(`/projects/${project_slug}`)
+  else revalidatePath('/projects/[id]', 'page')
+}
+
+export async function reactivateBranchAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  if (!branch_id) return
+  const supabase = await createServerClient()
+  const { error } = await supabase.from('branches')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .update({ status: 'active', completed_at: null } as any)
+    .eq('id', branch_id)
+  if (error) throw new Error(error.message)
+  if (project_slug) revalidatePath(`/projects/${project_slug}`)
+  else revalidatePath('/projects/[id]', 'page')
+}
+
+export async function addManualTimeToBranchAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const hours = parseFloat((formData.get('hours') as string) || '0')
+  const minutes = parseFloat((formData.get('minutes') as string) || '0')
+  const date = formData.get('date') as string
+  const totalSeconds = Math.round(hours * 3600 + minutes * 60)
+  if (!branch_id || totalSeconds <= 0) return
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+  const baseDate = date ? new Date(date) : new Date()
+  baseDate.setHours(9, 0, 0, 0)
+  const ended = new Date(baseDate.getTime() + totalSeconds * 1000)
+  await supabase.from('time_entries').insert({ branch_id, user_id: user.id, started_at: baseDate.toISOString(), ended_at: ended.toISOString() })
+  if (project_slug) revalidatePath(`/projects/${project_slug}`)
+  else revalidatePath('/projects/[id]', 'page')
+}
+
 export async function deleteProjectAction(formData: FormData): Promise<void> {
   const project_id = (formData.get('project_id') as string | null)?.trim()
   if (!project_id) return

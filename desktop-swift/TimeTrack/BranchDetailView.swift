@@ -14,6 +14,13 @@ class BranchDetailViewModel: ObservableObject {
     @Published var entries: [BranchTimeEntry] = []
     @Published var isLoadingEntries = false
     @Published var deletingEntryId: String?
+    @Published var isCompletingBranch = false
+    @Published var manualHours: String = "0"
+    @Published var manualMinutes: String = "0"
+    @Published var manualDate: Date = Date()
+    @Published var isSavingManual = false
+    @Published var manualError: String?
+    @Published var manualSuccess = false
 
     let branch: BranchWithStats
     let projectId: String
@@ -75,6 +82,55 @@ class BranchDetailViewModel: ObservableObject {
         entries = (try? await SupabaseService.shared.getEntriesForBranch(branchId: branch.id)) ?? []
     }
 
+    func toggleComplete() async {
+        isCompletingBranch = true
+        defer { isCompletingBranch = false }
+        do {
+            if branch.status == "completed" {
+                try await SupabaseService.shared.reactivateBranch(branchId: branch.id)
+            } else {
+                try await SupabaseService.shared.completeBranch(branchId: branch.id)
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func saveManualTime() async {
+        let h = Double(manualHours.replacingOccurrences(of: ",", with: ".")) ?? 0
+        let m = Double(manualMinutes.replacingOccurrences(of: ",", with: ".")) ?? 0
+        let totalSeconds = h * 3600 + m * 60
+        guard totalSeconds > 0 else {
+            manualError = "Durée invalide (heures et minutes à 0)."
+            return
+        }
+        isSavingManual = true
+        manualError = nil
+        manualSuccess = false
+        defer { isSavingManual = false }
+        do {
+            var comps = Calendar.current.dateComponents([.year, .month, .day], from: manualDate)
+            comps.hour = 9; comps.minute = 0; comps.second = 0
+            let start = Calendar.current.date(from: comps) ?? manualDate
+            let end = start.addingTimeInterval(totalSeconds)
+            try await SupabaseService.shared.createManualEntry(branchId: branch.id, startedAt: start, endedAt: end)
+            manualHours = "0"
+            manualMinutes = "0"
+            manualDate = Date()
+            manualSuccess = true
+            await loadEntries()
+        } catch {
+            let msg = error.localizedDescription
+            if msg.contains("time_overlap") {
+                manualError = "Ce créneau chevauche une entrée existante."
+            } else if msg.contains("not_assigned") {
+                manualError = "Tu n'es pas assigné à cette tâche."
+            } else {
+                manualError = msg
+            }
+        }
+    }
+
     func deleteEntry(id: String) async {
         deletingEntryId = id
         defer { deletingEntryId = nil }
@@ -129,6 +185,30 @@ struct BranchDetailView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                // ── Statut terminée ───────────────────────────────────────────
+                if vm.branch.status == "completed" {
+                    HStack {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tâche terminée").font(.system(size: 13, weight: .semibold)).foregroundStyle(.green)
+                            if let completedAt = vm.branch.completed_at,
+                               let date = ISO8601DateFormatter().date(from: completedAt) {
+                                Text("le \(date.formatted(date: .long, time: .omitted))")
+                                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Button(vm.isCompletingBranch ? "…" : "Réactiver") {
+                            Task { await vm.toggleComplete() }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(vm.isCompletingBranch)
+                    }
+                    .padding(10)
+                    .background(Color.green.opacity(0.08))
+                    .cornerRadius(8)
+                }
+
                 // ── Budget ────────────────────────────────────────────────────
                 GroupBox("Budget") {
                     VStack(spacing: 10) {
@@ -166,6 +246,44 @@ struct BranchDetailView: View {
                         }
                         .padding(4)
                     }
+                }
+
+                // ── Saisie manuelle ───────────────────────────────────────────
+                GroupBox("Ajouter du temps manuellement") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Heures").font(.system(size: 11)).foregroundStyle(.secondary)
+                                TextField("0", text: $vm.manualHours)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 60)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Minutes").font(.system(size: 11)).foregroundStyle(.secondary)
+                                TextField("0", text: $vm.manualMinutes)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 60)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Date").font(.system(size: 11)).foregroundStyle(.secondary)
+                                DatePicker("", selection: $vm.manualDate, displayedComponents: .date)
+                                    .labelsHidden()
+                            }
+                        }
+                        if let err = vm.manualError {
+                            Text(err).font(.system(size: 11)).foregroundStyle(.red)
+                        }
+                        if vm.manualSuccess {
+                            Text("✓ Temps ajouté").font(.system(size: 11)).foregroundStyle(.teal)
+                        }
+                        Button(vm.isSavingManual ? "Enregistrement…" : "Ajouter") {
+                            Task { await vm.saveManualTime() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.teal)
+                        .disabled(vm.isSavingManual)
+                    }
+                    .padding(4)
                 }
 
                 // ── Modifier ──────────────────────────────────────────────────
@@ -246,6 +364,27 @@ struct BranchDetailView: View {
                                 }
                             }
                         }
+                    }
+                }
+
+                // ── Terminer ──────────────────────────────────────────────────
+                if vm.branch.status != "completed" {
+                    GroupBox {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Marquer comme terminée").font(.system(size: 12, weight: .semibold))
+                                Text("La tâche sera archivée mais consultable.")
+                                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button(vm.isCompletingBranch ? "…" : "✓ Terminer") {
+                                Task { await vm.toggleComplete() }
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(.green)
+                            .disabled(vm.isCompletingBranch)
+                        }
+                        .padding(4)
                     }
                 }
 

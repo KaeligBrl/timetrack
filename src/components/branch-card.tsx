@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
-import { updateBranchBudgetAction } from '@/app/(app)/projects/[id]/actions'
+import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/projects/[id]/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
 const PAUSE_KEY = 'tt_paused_timer'
@@ -33,6 +33,45 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
 
   const activeEntry = branch.active_entries[0] ?? null
 
+  // ── Saisie manuelle ────────────────────────────────────────────────────────
+  const [showManual, setShowManual] = useState(false)
+  const [manualHours, setManualHours] = useState('0')
+  const [manualMinutes, setManualMinutes] = useState('0')
+  const [manualDate, setManualDate] = useState(() => new Date().toISOString().split('T')[0])
+  const [isSavingManual, startManualTransition] = useTransition()
+
+  function handleManualSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const formData = new FormData()
+    formData.set('branch_id', branch.id)
+    formData.set('project_slug', projectSlug)
+    formData.set('hours', manualHours)
+    formData.set('minutes', manualMinutes)
+    formData.set('date', manualDate)
+    startManualTransition(async () => {
+      await addManualTimeToBranchAction(formData)
+      setShowManual(false)
+      setManualHours('0')
+      setManualMinutes('0')
+    })
+  }
+
+  // ── Terminer / Réactiver ────────────────────────────────────────────────────
+  const [isTogglingStatus, startStatusTransition] = useTransition()
+
+  function handleToggleStatus() {
+    const formData = new FormData()
+    formData.set('branch_id', branch.id)
+    formData.set('project_slug', projectSlug)
+    startStatusTransition(async () => {
+      if (branch.status === 'completed') {
+        await reactivateBranchAction(formData)
+      } else {
+        await completeBranchAction(formData)
+      }
+    })
+  }
+
   // ── Budget inline edit ──────────────────────────────────────────────────────
   const [editingBudget, setEditingBudget] = useState(false)
   const [budgetValue, setBudgetValue] = useState(branch.budget_ht?.toString() ?? '')
@@ -55,7 +94,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
   const allocatedH = branch.allocated_hours
   const loggedH = branch.logged_seconds / 3600
   const tauxCible = tauxHorairePerso ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
-  const tauxEffectif = ht > 0 && loggedH > 0 ? ht / loggedH : null
+  const tauxEffectif = ht > 0 && loggedH >= 0.5 ? ht / loggedH : null
   const tauxEffectifBetter = tauxEffectif !== null && tauxCible > 0 && tauxEffectif > tauxCible
   const hasRenta = tauxCible > 0 && loggedH > 0 && ht > 0
   const coutReel = tauxCible * loggedH
@@ -202,10 +241,22 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
   const showStart = !activeEntry && !isPaused && !optimisticActive
 
   return (
-    <Card>
+    <Card className="relative overflow-hidden">
+      {branch.status === 'completed' && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center gap-4 rounded-lg bg-green-500/20 backdrop-blur-[2px]">
+          <span className="text-lg font-semibold text-green-800 dark:text-green-200">✓ Terminée</span>
+          <button
+            onClick={handleToggleStatus}
+            disabled={isTogglingStatus}
+            className="rounded-md border border-green-400 bg-white/80 px-3 py-1.5 text-sm font-medium text-green-800 hover:bg-white dark:bg-green-900/60 dark:text-green-200 dark:hover:bg-green-900"
+          >
+            {isTogglingStatus ? '…' : 'Reprendre'}
+          </button>
+        </div>
+      )}
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between gap-2 text-base">
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2 flex-wrap">
             {branch.color && (
               <span className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: branch.color }} />
             )}
@@ -349,6 +400,52 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
             {startError && <p className="text-xs text-destructive">{startError}</p>}
           </div>
         )}
+
+        {/* Saisie manuelle + Terminer */}
+        <div className="border-t pt-2 space-y-2">
+          {showManual ? (
+            <form onSubmit={handleManualSubmit} className="space-y-2">
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <p className="text-[10px] text-muted-foreground mb-0.5">Heures</p>
+                  <Input type="number" min="0" max="99" step="1" value={manualHours}
+                    onChange={(e) => setManualHours(e.target.value)} className="h-7 text-xs" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-[10px] text-muted-foreground mb-0.5">Minutes</p>
+                  <Input type="number" min="0" max="59" step="1" value={manualMinutes}
+                    onChange={(e) => setManualMinutes(e.target.value)} className="h-7 text-xs" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-[10px] text-muted-foreground mb-0.5">Date</p>
+                  <Input type="date" value={manualDate}
+                    onChange={(e) => setManualDate(e.target.value)} className="h-7 text-xs" />
+                </div>
+              </div>
+              <div className="flex gap-1.5">
+                <Button type="submit" size="sm" className="h-6 flex-1 text-xs" disabled={isSavingManual}>
+                  {isSavingManual ? '…' : 'Ajouter'}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs"
+                  onClick={() => setShowManual(false)}>✕</Button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex gap-1.5">
+              <Button size="sm" variant="outline" className="h-6 flex-1 text-xs"
+                onClick={() => setShowManual(true)}>
+                + Temps manuel
+              </Button>
+              {canEdit && (
+                <Button size="sm" variant="outline"
+                  className={`h-6 flex-1 text-xs ${branch.status === 'completed' ? 'border-green-300 text-green-700 hover:bg-green-50 dark:border-green-700 dark:text-green-400' : 'border-green-300 text-green-700 hover:bg-green-50 dark:border-green-700 dark:text-green-400'}`}
+                  onClick={handleToggleStatus} disabled={isTogglingStatus}>
+                  {isTogglingStatus ? '…' : branch.status === 'completed' ? '↺ Réactiver' : '✓ Terminer'}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   )
