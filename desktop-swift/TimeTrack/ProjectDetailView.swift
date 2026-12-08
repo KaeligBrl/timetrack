@@ -143,15 +143,15 @@ struct ProjectDetailView: View {
                 // ── Créer une tâche ───────────────────────────────────────────
                 CreateBranchSection(vm: vm)
 
+                // ── Assigner un membre ─────────────────────────────────────────
+                AssignMemberSection(vm: vm)
+
                 // ── Calendrier d'activité ─────────────────────────────────────
                 VStack(alignment: .leading, spacing: 10) {
                     TTSectionLabel("Calendrier d'activité")
                     ActivityCalendarView(projectId: vm.projectId)
                         .frame(minHeight: 320)
                 }
-
-                // ── Assigner un membre ─────────────────────────────────────────
-                AssignMemberSection(vm: vm)
 
                 // ── Historique ────────────────────────────────────────────────
                 HistorySection(history: vm.history, vm: vm)

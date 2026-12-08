@@ -168,12 +168,6 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         consumed_pct={projectStats.consumed_pct}
       />
 
-      <ActivityCalendar
-        entries={calendarEntries}
-        currentUserId={user?.id ?? ''}
-        allowTeamToggle
-      />
-
       <ProjectMembersManager
         projectId={project.id}
         projectSlug={project.slug}
@@ -267,6 +261,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           </section>
         )}
       </div>
+
+      <ActivityCalendar
+        entries={calendarEntries}
+        currentUserId={user?.id ?? ''}
+        allowTeamToggle
+      />
 
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">

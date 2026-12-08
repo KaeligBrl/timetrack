@@ -157,12 +157,12 @@ export default function ProjectDetail({ project, onExit }: Props) {
 
       <CreateBranchSection projectId={project.id} members={members} onCreated={load} />
 
+      <AssignMemberSection branches={branches} members={members} onAssigned={load} />
+
       <section className="stack10">
         <SectionLabel>Calendrier d'activité</SectionLabel>
         <ActivityCalendar projectId={project.id} />
       </section>
-
-      <AssignMemberSection branches={branches} members={members} onAssigned={load} />
 
       <section className="stack12">
         <SectionLabel>Historique</SectionLabel>
