@@ -6,13 +6,13 @@ export const metadata: Metadata = { title: 'Mon profil' }
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { updateProfileAction, changePasswordAction } from './actions'
+import { updateProfileAction, changePasswordAction, updateColorAction } from './actions'
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ password?: string; color?: string }> }) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  const { data: profile } = await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle()
+  const { data: profile } = await supabase.from('profiles').select('first_name, last_name, color').eq('id', user.id).maybeSingle()
   const params = await searchParams
 
   return (
@@ -26,6 +26,28 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <div className="space-y-2"><label htmlFor="last_name" className="text-sm font-medium">Nom</label><Input id="last_name" name="last_name" autoComplete="family-name" defaultValue={profile?.last_name ?? String(user.user_metadata?.last_name ?? '')} required /></div>
             <div className="space-y-2"><label htmlFor="email" className="text-sm font-medium">Adresse e-mail</label><Input id="email" type="email" value={user.email ?? ''} disabled /><p className="text-xs text-muted-foreground">L’adresse e-mail est gérée par votre compte de connexion.</p></div>
             <Button type="submit">Enregistrer les modifications</Button>
+          </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Ma couleur</CardTitle><CardDescription>Elle identifie vos avatars partout dans SheTime, pour toute l’équipe. Choisissez celle que vous voulez.</CardDescription></CardHeader>
+        <CardContent>
+          {params.color === 'saved' && <p className="mb-4 text-sm text-green-700">Couleur enregistrée.</p>}
+          <form action={updateColorAction} className="flex flex-wrap items-center gap-3">
+            <input
+              type="color"
+              name="color"
+              aria-label="Ma couleur"
+              defaultValue={profile?.color ?? '#0D9488'}
+              className="h-10 w-14 cursor-pointer rounded-md border bg-background p-1"
+            />
+            <span className="font-mono text-sm text-muted-foreground">
+              {profile?.color ?? 'Automatique'}
+            </span>
+            <Button type="submit">Enregistrer la couleur</Button>
+            {profile?.color && (
+              <Button type="submit" name="reset" value="1" variant="ghost">Revenir à l’automatique</Button>
+            )}
           </form>
         </CardContent>
       </Card>

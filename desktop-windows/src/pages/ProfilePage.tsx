@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import * as api from '../lib/api'
+import { Avatar } from '../components/ui'
 
 export default function ProfilePage({ onSignOut, onProfileSaved }: { onSignOut: () => void; onProfileSaved: () => void }) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
+  const [color, setColor] = useState<string | null>(null)
+  const [colorState, setColorState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -15,8 +18,21 @@ export default function ProfilePage({ onSignOut, onProfileSaved }: { onSignOut: 
       setFirstName(p.first_name ?? '')
       setLastName(p.last_name ?? '')
       setEmail(p.email ?? '')
+      setColor(p.color ?? null)
     }).catch(() => undefined)
   }, [])
+
+  async function saveColor(next: string | null) {
+    setColor(next)
+    setColorState('saving')
+    try {
+      await api.updateProfileColor(next)
+      setColorState('saved')
+      onProfileSaved()
+    } catch {
+      setColorState('error')
+    }
+  }
 
   async function save() {
     setSaving(true)
@@ -55,6 +71,28 @@ export default function ProfilePage({ onSignOut, onProfileSaved }: { onSignOut: 
         {error && <p className="error">{error}</p>}
         {success && <p className="accent small">Modifications enregistrées !</p>}
         <div><button className="btn btn-accent" disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les modifications'}</button></div>
+      </fieldset>
+
+      <fieldset className="group">
+        <h3>Ma couleur</h3>
+        <span className="muted small">Elle identifie vos avatars partout dans SheTime, pour toute l'équipe. Choisissez celle que vous voulez.</span>
+        <div className="row gap16 wrap">
+          <Avatar name={[firstName, lastName].filter(Boolean).join(' ') || email || '?'} size={48} hex={color} />
+          <label className="color-pick">
+            <input
+              type="color"
+              value={color ?? '#0D9488'}
+              onChange={e => { setColor(e.target.value.toUpperCase()); setColorState('idle') }}
+            />
+            <span>{color ?? 'Automatique'}</span>
+          </label>
+          <button className="btn btn-accent btn-small" disabled={colorState === 'saving'} onClick={() => saveColor(color)}>
+            {colorState === 'saving' ? '…' : 'Enregistrer la couleur'}
+          </button>
+          {color && <button className="btn btn-plain btn-small" onClick={() => saveColor(null)}>Revenir à l'automatique</button>}
+        </div>
+        {colorState === 'saved' && <p className="accent small">Couleur enregistrée !</p>}
+        {colorState === 'error' && <p className="error">Impossible d'enregistrer la couleur.</p>}
       </fieldset>
 
       <fieldset className="group">

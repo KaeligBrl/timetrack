@@ -22,7 +22,7 @@ export async function getUserId(): Promise<string | null> {
 export async function getProfile(): Promise<Member | null> {
   const uid = await getUserId()
   if (!uid) return null
-  const rows = check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email').eq('id', uid).limit(1))
+  const rows = check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color').eq('id', uid).limit(1))
   return (rows as Member[])[0] ?? null
 }
 
@@ -33,8 +33,14 @@ export async function updateProfile(firstName: string, lastName: string) {
   check(await supabase.from('profiles').update({ first_name: firstName, last_name: lastName, full_name: full }).eq('id', uid))
 }
 
+export async function updateProfileColor(color: string | null) {
+  const uid = await getUserId()
+  if (!uid) return
+  check(await supabase.from('profiles').update({ color }).eq('id', uid))
+}
+
 export async function getAllUsers(): Promise<Member[]> {
-  return check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email').order('full_name')) as Member[]
+  return check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color').order('full_name')) as Member[]
 }
 
 export async function deleteUser(userId: string) {
@@ -132,7 +138,7 @@ export async function getProjectMembers(projectId: string): Promise<Member[]> {
   const rows = check(await supabase.from('project_members').select('user_id').eq('project_id', projectId)) as { user_id: string }[]
   const ids = rows.map(r => r.user_id)
   if (!ids.length) return []
-  return check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email').in('id', ids).order('last_name')) as Member[]
+  return check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', ids).order('last_name')) as Member[]
 }
 
 export async function addProjectMember(projectId: string, userId: string) {
@@ -156,7 +162,7 @@ export async function unassignUserFromBranch(branchId: string, userId: string) {
 export async function getBranchesWithStats(projectId: string): Promise<Branch[]> {
   const raw = check(await supabase
     .from('branches')
-    .select('id, name, project_id, allocated_hours, color, budget_ht, status, completed_at, branch_assignments(user_id, profiles(first_name, last_name, full_name))')
+    .select('id, name, project_id, allocated_hours, color, budget_ht, status, completed_at, branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
     .eq('project_id', projectId)
     .order('name')) as Row[]
   const ids = raw.map(b => b.id as string)

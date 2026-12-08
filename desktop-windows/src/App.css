@@ -161,6 +161,8 @@ h3 { font-size: 15px; font-weight: 600; }
 select.input { padding-right: 4px; }
 .input-narrow { width: 56px; }
 .input-time { max-width: 100px; }
+.color-pick { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid #CBD2DA; border-radius: 8px; background: var(--surface); cursor: pointer; font-size: 12px; font-family: ui-monospace, 'SF Mono', Consolas, monospace; }
+.color-pick input { width: 32px; height: 26px; border: none; padding: 0; background: none; cursor: pointer; }
 .checkbox { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; }
 .checkbox input { accent-color: var(--accent); }
 

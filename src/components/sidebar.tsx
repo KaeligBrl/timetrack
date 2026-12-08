@@ -23,7 +23,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const { data: { user } } = await supabase.auth.getUser()
   const projects = await getProjects(supabase)
   const availableUsers = await getRegisteredProjectMembers(supabase).catch(() => [])
-  const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle() : { data: null }
+  const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name, color').eq('id', user.id).maybeSingle() : { data: null }
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
   // Version déployée : commit Git fourni par Vercel au build.
@@ -68,7 +68,15 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
       </nav>
 
       <div className="space-y-1">
-        {user && <p className="truncate px-3 py-1 text-xs text-muted-foreground">{displayName}</p>}
+        {user && (
+          <p className="flex items-center gap-2 truncate px-3 py-1 text-xs text-muted-foreground">
+            <span
+              className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary"
+              style={profile?.color ? { background: profile!.color! } : undefined}
+            />
+            {displayName}
+          </p>
+        )}
         <Link
           href="/nouveautes"
           className="block px-3 text-[10px] text-muted-foreground hover:text-foreground hover:underline"

@@ -56,6 +56,7 @@ function MainWindow() {
   const [projects, setProjects] = useState<Project[]>([])
   const [loadingProjects, setLoadingProjects] = useState(true)
   const [userName, setUserName] = useState('Mon profil')
+  const [userColor, setUserColor] = useState<string | null>(null)
   const [updateVersion, setUpdateVersion] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
   const [showNewProject, setShowNewProject] = useState(false)
@@ -81,7 +82,10 @@ function MainWindow() {
 
   const loadProfile = useCallback(async () => {
     const p = await api.getProfile().catch(() => null)
-    if (p) setUserName(displayName(p, 'Mon profil'))
+    if (p) {
+      setUserName(displayName(p, 'Mon profil'))
+      setUserColor(p.color ?? null)
+    }
   }, [])
 
   useEffect(() => {
@@ -152,7 +156,7 @@ function MainWindow() {
         )}
 
         <div className="sidebar-footer">
-          <Avatar name={userName} size={28} colorIndex={0} />
+          <Avatar name={userName} size={28} colorIndex={0} hex={userColor} />
           <span className="sidebar-user">{userName}</span>
           <button className="icon-btn" title="Se déconnecter" onClick={() => supabase.auth.signOut()}>⇥</button>
         </div>
@@ -267,7 +271,7 @@ function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose:
               return (
                 <label key={u.id} className={`member-pick-row${on ? ' on' : ''}`}>
                   <input type="checkbox" checked={on} disabled={isMe} onChange={() => toggle(u.id)} />
-                  <Avatar name={label} size={22} colorIndex={i} />
+                  <Avatar name={label} size={22} colorIndex={i} hex={u.color} />
                   <span className="grow">{label}{isMe && <span className="muted"> (vous)</span>}</span>
                 </label>
               )

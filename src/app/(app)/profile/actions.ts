@@ -19,6 +19,22 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   revalidatePath('/projects/[id]', 'page')
 }
 
+/** Couleur personnelle (#RRGGBB) ; vide ou « auto » = couleur automatique. */
+export async function updateColorAction(formData: FormData): Promise<void> {
+  const raw = String(formData.get('color') ?? '').trim()
+  const reset = formData.get('reset') === '1'
+  const color = reset || !raw ? null : raw.toUpperCase()
+  if (color && !/^#[0-9A-F]{6}$/.test(color)) throw new Error('Couleur invalide.')
+
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+  const { error } = await supabase.from('profiles').update({ color }).eq('id', user.id)
+  if (error) throw new Error(error.message)
+  revalidatePath('/', 'layout')
+  redirect('/profile?color=saved')
+}
+
 export async function changePasswordAction(formData: FormData) {
   const password = String(formData.get('new_password') ?? '')
   const confirmation = String(formData.get('confirm_password') ?? '')

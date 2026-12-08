@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import type { Member, Preferences, Project } from '../lib/types'
 import { displayName, initials, parseNum, slugify } from '../lib/types'
-import { ConfirmDialog, Spinner } from '../components/ui'
+import { ConfirmDialog, Spinner, readableOn } from '../components/ui'
 
 const WEEKDAYS = [
   { value: 'monday', label: 'Lundi' },
@@ -162,7 +162,7 @@ function TeamTab() {
         <div>
           {users.map(u => (
             <div key={u.id} className="team-row">
-              <span className="team-avatar">{initials(displayName(u))}</span>
+              <span className="team-avatar" style={u.color ? { background: u.color, color: readableOn(u.color) } : undefined}>{initials(displayName(u))}</span>
               <div className="stack1 grow">
                 <span className="small medium-weight">
                   {displayName(u)} {u.id === me && <span className="muted">(vous)</span>}

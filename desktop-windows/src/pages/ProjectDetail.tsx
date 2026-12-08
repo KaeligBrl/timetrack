@@ -312,7 +312,7 @@ function MembersSection({ projectId, members, allUsers, onChanged }: { projectId
           <div className="chips">
             {members.map((m, idx) => (
               <span key={m.id} className="chip">
-                <Avatar name={displayName(m)} size={22} colorIndex={idx} />
+                <Avatar name={displayName(m)} size={22} colorIndex={idx} hex={m.color} />
                 {displayName(m)}
               </span>
             ))}
@@ -401,7 +401,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
         <div className="stack12">
           <div className="row gap12">
             <div className="row gap11 grow min0">
-              <Avatar name={firstAssignee ? assigneeName(firstAssignee) : branch.name} size={34} colorIndex={colorIndex} hex={branch.color} />
+              <Avatar name={firstAssignee ? assigneeName(firstAssignee) : branch.name} size={34} colorIndex={colorIndex} hex={firstAssignee?.profiles?.color ?? branch.color} />
               <div className="stack2 min0">
                 <span className="branch-name">{branch.name}</span>
                 <span className="muted small">{firstAssignee ? assigneeName(firstAssignee) : 'Non assigné'}</span>

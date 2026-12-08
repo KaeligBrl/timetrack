@@ -14,6 +14,7 @@ export interface BranchAssignment {
     first_name: string | null
     last_name: string | null
     full_name: string | null
+    color?: string | null
   } | null
 }
 
@@ -36,6 +37,8 @@ export interface Member {
   last_name: string | null
   full_name: string | null
   email: string | null
+  /** Couleur personnelle choisie dans « Mon profil » (#RRGGBB), null = automatique. */
+  color?: string | null
 }
 
 export interface ActiveTimer {

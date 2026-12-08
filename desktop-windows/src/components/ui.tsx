@@ -1,10 +1,19 @@
 import { useEffect, type ReactNode } from 'react'
 import { AVATAR_COLORS, COLOR_PALETTE } from '../lib/colors'
 
+/** Texte noir ou blanc selon la clarté du fond (couleurs libres des membres). */
+export function readableOn(hex: string): string {
+  const m = hex.match(/^#?([0-9a-f]{6})$/i)
+  if (!m) return '#fff'
+  const n = parseInt(m[1], 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#0F172A' : '#fff'
+}
+
 export function Avatar({ name, size = 34, colorIndex = 0, hex }: { name: string; size?: number; colorIndex?: number; hex?: string | null }) {
   const pal = AVATAR_COLORS[colorIndex % AVATAR_COLORS.length]
   const bg = hex || pal.bg
-  const fg = hex ? '#fff' : pal.fg
+  const fg = hex ? readableOn(hex) : pal.fg
   return (
     <span className="avatar" style={{ width: size, height: size, background: bg, color: fg, fontSize: size * 0.35 }}>
       {(name.trim()[0] ?? '?').toUpperCase()}
