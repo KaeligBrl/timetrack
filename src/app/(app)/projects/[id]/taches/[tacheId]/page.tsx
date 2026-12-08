@@ -1,4 +1,4 @@
-import { formatAlloc } from '@/lib/days'
+import { formatAlloc, splitHours } from '@/lib/days'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -187,7 +187,7 @@ export default async function TacheDetailPage({ params }: Props) {
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Temps alloué
-                <div className="flex gap-2"><Input name="allocated_hours" type="number" min="0" step="0.5" defaultValue={branch.allocated_hours ?? 0} required /><select name="allocated_unit" defaultValue="h" className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"><option value="h">heures</option><option value="j">jours</option></select></div>
+                <div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" defaultValue={splitHours(branch.allocated_hours ?? 0).days} className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" defaultValue={splitHours(branch.allocated_hours ?? 0).hours} className="w-20" /><span className="text-sm text-muted-foreground">h</span></div>
               </label>
               <Button type="submit">Enregistrer</Button>
             </form>

@@ -1,5 +1,5 @@
 'use server'
-import { HOURS_PER_DAY } from '@/lib/days'
+import { daysHoursToHours } from '@/lib/days'
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -40,7 +40,7 @@ export async function updateBranchAction(formData: FormData): Promise<void> {
   const branch_id = formData.get('branch_id') as string
   const project_slug = formData.get('project_slug') as string
   const name = (formData.get('name') as string)?.trim()
-  const allocated_hours = parseFloat(formData.get('allocated_hours') as string) * (formData.get('allocated_unit') === 'j' ? HOURS_PER_DAY : 1)
+  const allocated_hours = daysHoursToHours(formData.get('allocated_days') as string | null, formData.get('allocated_hours') as string | null)
   const color = (formData.get('color') as string | null)?.trim() || null
 
   if (!branch_id || !name || isNaN(allocated_hours) || allocated_hours < 0) return

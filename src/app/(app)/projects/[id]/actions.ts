@@ -1,5 +1,5 @@
 'use server'
-import { HOURS_PER_DAY } from '@/lib/days'
+import { daysHoursToHours } from '@/lib/days'
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -13,7 +13,7 @@ import { createBranch, assignUserToBranch, addProjectMember, removeProjectMember
 export async function createBranchAction(formData: FormData): Promise<{ error?: string }> {
   const project_id = formData.get('project_id') as string
   const name = formData.get('name') as string
-  const allocated_hours = parseFloat(formData.get('allocated_hours') as string) * (formData.get('allocated_unit') === 'j' ? HOURS_PER_DAY : 1)
+  const allocated_hours = daysHoursToHours(formData.get('allocated_days') as string | null, formData.get('allocated_hours') as string | null)
   const budgetRaw = (formData.get('budget_ht') as string | null)?.trim()
   const budget_ht = budgetRaw && budgetRaw !== '' ? parseFloat(budgetRaw) : null
 
@@ -34,7 +34,7 @@ export async function createBranchAction(formData: FormData): Promise<{ error?: 
 export async function createBranchFormAction(formData: FormData): Promise<void> {
   const project_id = formData.get('project_id') as string
   const name = formData.get('name') as string
-  const allocated_hours = parseFloat(formData.get('allocated_hours') as string) * (formData.get('allocated_unit') === 'j' ? HOURS_PER_DAY : 1)
+  const allocated_hours = daysHoursToHours(formData.get('allocated_days') as string | null, formData.get('allocated_hours') as string | null)
   const assigned_user_id = (formData.get('assigned_user_id') as string | null)?.trim() || null
   const color = (formData.get('color') as string | null)?.trim() || null
   const budgetRaw = (formData.get('budget_ht') as string | null)?.trim()

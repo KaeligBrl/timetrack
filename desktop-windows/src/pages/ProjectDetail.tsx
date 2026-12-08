@@ -1,4 +1,4 @@
-import { HOURS_PER_DAY, toHours, type AllocUnit } from '../lib/days'
+import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
@@ -573,7 +573,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
   const [expanded, setExpanded] = useState(false)
   const [name, setName] = useState('')
   const [hours, setHours] = useState('')
-  const [unit, setUnit] = useState<AllocUnit>('h')
+  const [days, setDays] = useState('')
   const [budget, setBudget] = useState('')
   const [assignee, setAssignee] = useState('')
   const [color, setColor] = useState<string | null>(null)
@@ -582,15 +582,15 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
   const [success, setSuccess] = useState(false)
 
   async function create() {
-    const h = parseNum(hours)
-    if (!name.trim() || h == null) { setError('Nom et heures requis'); return }
+    const h = daysHoursToHours(days, hours)
+    if (!name.trim() || h <= 0) { setError('Nom et temps alloué requis'); return }
     setSaving(true)
     setError(null)
     setSuccess(false)
     try {
-      const id = await api.createBranch(projectId, name.trim(), toHours(h, unit), color, parseNum(budget))
+      const id = await api.createBranch(projectId, name.trim(), h, color, parseNum(budget))
       if (assignee) await api.assignUserToBranch(id, assignee).catch(() => undefined)
-      setName(''); setHours(''); setBudget(''); setAssignee(''); setColor(null)
+      setName(''); setHours(''); setDays(''); setBudget(''); setAssignee(''); setColor(null)
       setSuccess(true)
       await onCreated()
     } catch (e) {
@@ -613,7 +613,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
                 <input className="input" placeholder="Nom de la tâche" value={name} onChange={e => setName(e.target.value)} />
               </Field>
               <Field label="Temps alloué" style={{ width: 190 }}>
-                <div className="row gap6"><input className="input" placeholder="ex. 10" value={hours} onChange={e => setHours(e.target.value)} /><select className="input" style={{ width: 80 }} value={unit} onChange={e => setUnit(e.target.value as AllocUnit)}><option value="h">heures</option><option value="j">jours</option></select></div>
+                <div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={days} onChange={e => setDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={hours} onChange={e => setHours(e.target.value)} /><span className="muted small">h</span></div>
               </Field>
               <Field label="Budget HT (€)" style={{ width: 120 }}>
                 <input className="input" placeholder="ex. 1500" value={budget} onChange={e => setBudget(e.target.value)} />
@@ -629,7 +629,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
             {error && <p className="error">{error}</p>}
             {success && <p className="accent small">✓ Tâche créée !</p>}
             <div>
-              <button className="btn btn-accent" disabled={saving || !name.trim() || !hours.trim() || !assignee} onClick={create}>
+              <button className="btn btn-accent" disabled={saving || !name.trim() || (!hours.trim() && !days.trim()) || !assignee} onClick={create}>
                 {saving ? '…' : 'Créer la tâche'}
               </button>
             </div>

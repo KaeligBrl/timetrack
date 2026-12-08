@@ -1,4 +1,4 @@
-import { HOURS_PER_DAY, formatAlloc, toHours, type AllocUnit } from '../lib/days'
+import { daysHoursToHours, formatAlloc, splitHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
@@ -31,8 +31,8 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
   const [manualSuccess, setManualSuccess] = useState(false)
 
   const [editName, setEditName] = useState(branch.name)
-  const [editHours, setEditHours] = useState(String(branch.allocated_hours))
-  const [editUnit, setEditUnit] = useState<AllocUnit>('h')
+  const [editDays, setEditDays] = useState(String(splitHours(branch.allocated_hours).days))
+  const [editHours, setEditHours] = useState(String(splitHours(branch.allocated_hours).hours))
   const [editColor, setEditColor] = useState<string | null>(branch.color)
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -81,13 +81,13 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
   }
 
   async function save() {
-    const h = parseNum(editHours)
-    if (!editName.trim() || h == null || h < 0) { setError('Nom et heures valides requis.'); return }
+    const h = daysHoursToHours(editDays, editHours)
+    if (!editName.trim()) { setError('Nom et heures valides requis.'); return }
     setSaving(true)
     setError(null)
     setSaveSuccess(false)
     try {
-      await api.updateBranch(branch.id, editName.trim(), toHours(h, editUnit), editColor)
+      await api.updateBranch(branch.id, editName.trim(), h, editColor)
       setSaveSuccess(true)
     } catch (e) {
       setError(`Impossible de modifier : ${e instanceof Error ? e.message : e}`)
@@ -232,7 +232,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         <fieldset className="group">
           <legend>Modifier la tâche</legend>
           <label className="field"><span className="field-label-sm">Nom</span><input className="input" value={editName} onChange={e => setEditName(e.target.value)} /></label>
-          <label className="field"><span className="field-label-sm">Temps alloué</span><div className="row gap6"><input className="input" placeholder="ex. 10" value={editHours} onChange={e => setEditHours(e.target.value)} /><select className="input" style={{ width: 80 }} value={editUnit} onChange={e => { const u = e.target.value as AllocUnit; const n = parseNum(editHours); if (n != null && u !== editUnit) setEditHours(String(Math.round((u === 'j' ? n / HOURS_PER_DAY : n * HOURS_PER_DAY) * 100) / 100)); setEditUnit(u) }}><option value="h">heures</option><option value="j">jours</option></select></div></label>
+          <label className="field"><span className="field-label-sm">Temps alloué</span><div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={editDays} onChange={e => setEditDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={editHours} onChange={e => setEditHours(e.target.value)} /><span className="muted small">h</span></div></label>
           <ColorPalette value={editColor} onChange={changeColor} label="Couleur (optionnel)" />
           {error && <p className="error">{error}</p>}
           {saveSuccess && <p className="accent small">✓ Modifications enregistrées</p>}
