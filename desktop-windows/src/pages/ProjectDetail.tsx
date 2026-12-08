@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, rpcFetch } from '../lib/supabase'
 import type { Branch, Project, BranchAssignment } from '../lib/types'
 import { formatSeconds, formatEur, computeBranchStats } from '../lib/types'
 
@@ -186,11 +186,17 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
     if (totalSeconds <= 0) return
     const start = new Date(`${date}T09:00:00`)
     const end = new Date(start.getTime() + totalSeconds * 1000)
-    await supabase.rpc('create_manual_time_entry', {
-      p_branch_id: branchId,
-      p_started_at: start.toISOString(),
-      p_ended_at: end.toISOString(),
-    })
+    try {
+      await rpcFetch('create_manual_time_entry', {
+        p_branch_id: branchId,
+        p_started_at: start.toISOString(),
+        p_ended_at: end.toISOString(),
+      })
+    } catch (e) {
+      console.error('[saveManualEntry]', e)
+      alert(`Erreur saisie manuelle : ${e}`)
+      return
+    }
     await loadBranches()
     await loadHistory()
   }

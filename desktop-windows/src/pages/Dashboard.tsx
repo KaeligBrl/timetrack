@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, rpcFetch } from '../lib/supabase'
 import type { Project, ActiveEntry } from '../lib/types'
 import { formatSeconds } from '../lib/types'
 
@@ -201,11 +201,18 @@ export default function Dashboard({ onSelectProject }: Props) {
     if (totalSeconds <= 0) { setSavingManual(false); return }
     const start = new Date(`${manualDate}T09:00:00`)
     const end = new Date(start.getTime() + totalSeconds * 1000)
-    await supabase.rpc('create_manual_time_entry', {
-      p_branch_id: manualBranchId,
-      p_started_at: start.toISOString(),
-      p_ended_at: end.toISOString(),
-    })
+    try {
+      await rpcFetch('create_manual_time_entry', {
+        p_branch_id: manualBranchId,
+        p_started_at: start.toISOString(),
+        p_ended_at: end.toISOString(),
+      })
+    } catch (e) {
+      console.error('[saveManual]', e)
+      alert(`Erreur saisie manuelle : ${e}`)
+      setSavingManual(false)
+      return
+    }
     setSavingManual(false)
     setShowManual(false)
     setManualHours('0'); setManualMinutes('0'); setManualBranchId('')
