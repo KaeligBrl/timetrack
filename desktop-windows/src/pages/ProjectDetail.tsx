@@ -1,675 +1,776 @@
-import { useEffect, useRef, useState } from 'react'
-import { supabase, rpcFetch } from '../lib/supabase'
-import type { Branch, Project, BranchAssignment } from '../lib/types'
-import { formatSeconds, formatEur, computeBranchStats } from '../lib/types'
+import { useCallback, useEffect, useState } from 'react'
+import * as api from '../lib/api'
+import { useTimer } from '../lib/timer'
+import type { Branch, HistoryRow, Member, Project, ProjectTimeSummary } from '../lib/types'
+import {
+  assigneeName, consumedPct, combineDateTime, displayName, formatDuration, formatElapsed, formatEur,
+  manualEntryError, parseNum, toDateInput,
+} from '../lib/types'
+import ActivityCalendar from '../components/ActivityCalendar'
+import BranchDetailModal from '../components/BranchDetailModal'
+import { Avatar, BudgetBar, Card, ColorPalette, ConfirmDialog, Field, Modal, SectionLabel, StatusBadge } from '../components/ui'
 
 interface Props {
   project: Project
-  onBack: () => void
-  onSelectBranch: (branch: Branch) => void
-  currentUserId: string | null
+  onExit: () => void
 }
 
-interface ProjectMember {
-  id: string
-  first_name: string | null
-  last_name: string | null
-  full_name: string | null
-  email: string | null
-}
-
-interface HistoryRow {
-  id: string
-  started_at: string
-  ended_at: string | null
-  duration_seconds: number | null
-  branch_name: string
-  user_name: string
-}
-
-export default function ProjectDetail({ project, onBack, onSelectBranch, currentUserId }: Props) {
+export default function ProjectDetail({ project, onExit }: Props) {
+  const { version } = useTimer()
   const [branches, setBranches] = useState<Branch[]>([])
-  const [members, setMembers] = useState<ProjectMember[]>([])
+  const [members, setMembers] = useState<Member[]>([])
+  const [allUsers, setAllUsers] = useState<Member[]>([])
   const [history, setHistory] = useState<HistoryRow[]>([])
+  const [taux, setTaux] = useState<number | null>(null)
+  const [summary, setSummary] = useState<ProjectTimeSummary | null>(null)
   const [loading, setLoading] = useState(true)
-  const [canEdit, setCanEdit] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<'complete' | 'reactivate' | 'delete' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [showEdit, setShowEdit] = useState(false)
+  const [detailBranch, setDetailBranch] = useState<Branch | null>(null)
 
-  // Create branch form
-  const [newName, setNewName] = useState('')
-  const [newHours, setNewHours] = useState('')
-  const [newBudget, setNewBudget] = useState('')
-  const [newMemberId, setNewMemberId] = useState('')
-  const [creating, setCreating] = useState(false)
-
-  // Members management
-  const [addMemberEmail, setAddMemberEmail] = useState('')
-  const [addingMember, setAddingMember] = useState(false)
-  const [memberError, setMemberError] = useState<string | null>(null)
-  const [showMembersSection, setShowMembersSection] = useState(false)
-
-  // Active timers (elapsed per branch)
-  const [elapsed, setElapsed] = useState<Record<string, number>>({})
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  useEffect(() => {
-    setCanEdit(currentUserId === project.created_by)
-    loadAll()
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
-  }, [project.id])
-
-  useEffect(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current)
-    const activeBranches = branches.filter(b => b.active_entries.length > 0)
-    if (activeBranches.length === 0) return
-    const tick = () => {
-      const now = Date.now()
-      const next: Record<string, number> = {}
-      for (const b of activeBranches) {
-        const e = b.active_entries[0]
-        next[b.id] = Math.floor((now - new Date(e.started_at).getTime()) / 1000)
-      }
-      setElapsed(next)
-    }
-    tick()
-    intervalRef.current = setInterval(tick, 1000)
-  }, [branches])
-
-  async function loadAll() {
-    setLoading(true)
-    await Promise.all([loadBranches(), loadMembers(), loadHistory()])
-    setLoading(false)
-  }
-
-  async function loadBranches() {
-    const { data } = await supabase
-      .from('branches')
-      .select(`
-        id, name, project_id, allocated_hours, color, budget_ht, status, completed_at,
-        time_entries(duration_seconds, ended_at),
-        branch_assignments(user_id, profiles(first_name, last_name, full_name)),
-        active_entries:time_entries(id, started_at, user_id, ended_at)
-      `)
-      .eq('project_id', project.id)
-      .order('name')
-    if (!data) return
-
-    const mapped = data.map((b: Record<string, unknown>) => {
-      const allEntries = (b.time_entries as Array<{ duration_seconds: number | null; ended_at: string | null }> | null) ?? []
-      const logged_seconds = allEntries
-        .filter(e => e.ended_at !== null)
-        .reduce((sum, e) => sum + (e.duration_seconds ?? 0), 0)
-      return {
-        id: b.id as string,
-        name: b.name as string,
-        project_id: b.project_id as string,
-        allocated_hours: b.allocated_hours as number,
-        color: b.color as string | null,
-        budget_ht: b.budget_ht as number | null,
-        status: b.status as string,
-        completed_at: b.completed_at as string | null,
-        logged_seconds,
-        branch_assignments: (b.branch_assignments as BranchAssignment[]) ?? [],
-        active_entries: (b.active_entries as Array<{ id: string; started_at: string; user_id: string; ended_at: string | null }> | null)?.filter(e => e.started_at && e.ended_at === null) ?? [],
-      }
-    })
-    setBranches(mapped)
-  }
-
-  async function loadMembers() {
-    const { data } = await supabase
-      .from('project_members')
-      .select('user_id, profiles(id, first_name, last_name, full_name, email)')
-      .eq('project_id', project.id)
-    if (!data) return
-    const mapped = data.map((m: Record<string, unknown>) => {
-      const p = m.profiles as Record<string, unknown> | null
-      return {
-        id: m.user_id as string,
-        first_name: p?.first_name as string | null,
-        last_name: p?.last_name as string | null,
-        full_name: p?.full_name as string | null,
-        email: p?.email as string | null,
-      }
-    })
-    setMembers(mapped)
-  }
-
-  async function loadHistory() {
-    const { data } = await supabase
-      .from('time_entries')
-      .select('id, started_at, ended_at, duration_seconds, branches(name), profiles(full_name, email)')
-      .eq('branches.project_id', project.id)
-      .not('ended_at', 'is', null)
-      .order('started_at', { ascending: false })
-      .limit(100)
-    if (!data) return
-    const rows = data
-      .filter((e: Record<string, unknown>) => e.branches !== null)
-      .map((e: Record<string, unknown>) => {
-        const b = e.branches as Record<string, unknown> | null
-        const p = e.profiles as Record<string, unknown> | null
-        return {
-          id: e.id as string,
-          started_at: e.started_at as string,
-          ended_at: e.ended_at as string | null,
-          duration_seconds: e.duration_seconds as number | null,
-          branch_name: b?.name as string ?? '—',
-          user_name: (p?.full_name as string | null) ?? (p?.email as string | null) ?? '—',
-        }
-      })
-    setHistory(rows)
-  }
-
-  async function startTimer(branchId: string) {
-    await supabase.rpc('start_timer', { p_branch_id: branchId })
-    await loadBranches()
-  }
-
-  async function pauseTimer() {
-    await supabase.rpc('pause_timer')
-    await loadBranches()
-  }
-
-  async function resumeTimer(branchId: string) {
-    await supabase.rpc('resume_timer', { p_branch_id: branchId })
-    await loadBranches()
-  }
-
-  async function stopTimer() {
-    await supabase.rpc('stop_timer')
-    await loadBranches()
-    await loadHistory()
-  }
-
-  async function saveManualEntry(branchId: string, hours: string, minutes: string, date: string, _userId: string) {
-    const totalSeconds = (parseFloat(hours) || 0) * 3600 + (parseFloat(minutes) || 0) * 60
-    if (totalSeconds <= 0) return
-    const start = new Date(`${date}T09:00:00`)
-    const end = new Date(start.getTime() + totalSeconds * 1000)
+  const load = useCallback(async () => {
     try {
-      await rpcFetch('create_manual_time_entry', {
-        p_branch_id: branchId,
-        p_started_at: start.toISOString(),
-        p_ended_at: end.toISOString(),
-      })
+      const [b, m, h, u, prefs] = await Promise.all([
+        api.getBranchesWithStats(project.id),
+        api.getProjectMembers(project.id),
+        api.getProjectHistory(project.id),
+        api.getAllUsers().catch(() => [] as Member[]),
+        api.getPreferences(),
+      ])
+      setBranches(b)
+      setMembers(m)
+      setHistory(h)
+      setAllUsers(u)
+      setTaux(prefs.taux_horaire)
+      if (project.status === 'completed') setSummary(await api.getProjectTimeSummary(project.id).catch(() => null))
     } catch (e) {
-      console.error('[saveManualEntry]', e)
-      alert(`Erreur saisie manuelle : ${e}`)
-      return
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
     }
-    await loadBranches()
-    await loadHistory()
-  }
+  }, [project.id, project.status])
 
-  async function completeBranch(branchId: string) {
-    await supabase.from('branches').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', branchId)
-    await loadBranches()
-  }
+  useEffect(() => { load() }, [load, version])
 
-  async function reactivateBranch(branchId: string) {
-    await supabase.from('branches').update({ status: 'active', completed_at: null }).eq('id', branchId)
-    await loadBranches()
-  }
-
-  async function completeProject() {
-    await supabase.from('projects').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', project.id)
-    onBack()
-  }
-
-  async function reactivateProject() {
-    await supabase.from('projects').update({ status: 'active', completed_at: null }).eq('id', project.id)
-    onBack()
-  }
-
-  async function deleteProject() {
-    if (!confirm('Supprimer ce projet ? Cette action est irréversible.')) return
-    await supabase.from('projects').delete().eq('id', project.id)
-    onBack()
-  }
-
-  async function addMemberByEmail(e: React.FormEvent) {
-    e.preventDefault()
-    setMemberError(null)
-    setAddingMember(true)
-    const email = addMemberEmail.trim().toLowerCase()
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('email', email)
-      .single()
-    if (!profile) {
-      setMemberError('Aucun utilisateur trouvé avec cet email.')
-      setAddingMember(false)
-      return
+  async function runAction(kind: 'complete' | 'reactivate' | 'delete') {
+    setConfirm(null)
+    setBusy(true)
+    setError(null)
+    try {
+      if (kind === 'complete') await api.completeProject(project.id)
+      else if (kind === 'reactivate') await api.reactivateProject(project.id)
+      else await api.deleteProject(project.id)
+      onExit()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
     }
-    const { error } = await supabase
-      .from('project_members')
-      .insert({ project_id: project.id, user_id: profile.id })
-    if (error) {
-      setMemberError('Ce membre est déjà dans le projet.')
-    } else {
-      setAddMemberEmail('')
-      await loadMembers()
-    }
-    setAddingMember(false)
   }
 
-  async function removeMember(userId: string) {
-    await supabase.from('project_members').delete().eq('project_id', project.id).eq('user_id', userId)
-    await loadMembers()
-  }
-
-  async function assignMemberToBranch(branchId: string, userId: string) {
-    await supabase.from('branch_assignments').upsert({ branch_id: branchId, user_id: userId })
-    await loadBranches()
-  }
-
-  async function unassignMemberFromBranch(branchId: string, userId: string) {
-    await supabase.from('branch_assignments').delete().eq('branch_id', branchId).eq('user_id', userId)
-    await loadBranches()
-  }
-
-  async function createBranch(e: React.FormEvent) {
-    e.preventDefault()
-    if (!newName || !newHours || !newMemberId) return
-    setCreating(true)
-    const { data: branch } = await supabase
-      .from('branches')
-      .insert({
-        project_id: project.id,
-        name: newName,
-        allocated_hours: parseFloat(newHours),
-        budget_ht: newBudget ? parseFloat(newBudget) : null,
-      })
-      .select('id')
-      .single()
-    if (branch) {
-      await supabase.from('branch_assignments').insert({ branch_id: branch.id, user_id: newMemberId })
-    }
-    setNewName('')
-    setNewHours('')
-    setNewBudget('')
-    setNewMemberId('')
-    setCreating(false)
-    await loadBranches()
-  }
-
-  function memberName(m: ProjectMember) {
-    return [m.first_name, m.last_name].filter(Boolean).join(' ') || m.full_name || m.email || 'Utilisateur'
-  }
-
-  const totalLoggedSeconds = branches.reduce((sum, b) => sum + b.logged_seconds, 0)
-  const totalAllocatedSeconds = branches.reduce((sum, b) => sum + b.allocated_hours * 3600, 0)
-  const totalBudgetHt = branches.reduce((sum, b) => sum + (b.budget_ht ?? 0), 0)
-  const overallPct = totalAllocatedSeconds > 0
-    ? Math.round((totalLoggedSeconds / totalAllocatedSeconds) * 100)
-    : 0
+  const totalAllocated = branches.reduce((s, b) => s + b.allocated_hours * 3600, 0)
+  const totalLogged = branches.reduce((s, b) => s + b.logged_seconds, 0)
+  const totalPct = totalAllocated > 0 ? Math.min(100, Math.floor((totalLogged / totalAllocated) * 100)) : 0
 
   return (
     <div className="page">
-      <button className="back-btn" onClick={onBack}>← Projets</button>
-
-      <div className="page-header">
-        <div>
-          <h2>{project.name}</h2>
-          <p className="muted">{branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}</p>
-        </div>
-        {canEdit && (
-          <div className="page-actions">
-            {project.status === 'active' ? (
-              <button className="btn btn-outline-green" onClick={completeProject}>✓ Terminer</button>
-            ) : (
-              <button className="btn btn-outline" onClick={reactivateProject}>↺ Réactiver</button>
-            )}
-            <button className="btn btn-outline-red" onClick={deleteProject}>Supprimer</button>
-          </div>
-        )}
-      </div>
-
-      {/* Projet terminé banner */}
-      {project.status === 'completed' && (
-        <div className="banner-green">
-          <p className="banner-title">✓ Projet terminé{project.completed_at && ` le ${new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(project.completed_at))}`}</p>
-          <div className="banner-stats">
-            <div><p className="stat-label">Alloué</p><p className="stat-value">{formatSeconds(totalAllocatedSeconds)}</p></div>
-            <div><p className="stat-label">Réel</p><p className="stat-value">{formatSeconds(totalLoggedSeconds)}</p></div>
+      <div className="page-head">
+        <div className="stack6">
+          <SectionLabel>Projet</SectionLabel>
+          <h1>{project.name}</h1>
+          <div className="row gap8">
+            {project.status === 'completed' ? <StatusBadge label="Terminé" tone="blue" /> : <StatusBadge label="En cours" />}
+            <span className="muted small">{branches.length} tâche{branches.length === 1 ? '' : 's'}</span>
           </div>
         </div>
-      )}
-
-      {/* Budget global */}
-      {branches.length > 0 && (
-        <div className="card">
-          <div className="card-header">
-            <h3 className="card-title">Vue d'ensemble</h3>
-          </div>
-          <div className="card-body">
-            <div className="stats-row">
-              <div className="stat-item">
-                <p className="stat-label">Alloué</p>
-                <p className="stat-value mono">{formatSeconds(totalAllocatedSeconds)}</p>
-              </div>
-              <div className="stat-item">
-                <p className="stat-label">Consommé</p>
-                <p className="stat-value mono">{formatSeconds(totalLoggedSeconds)}</p>
-              </div>
-              <div className="stat-item">
-                <p className="stat-label">Restant</p>
-                <p className="stat-value mono">{formatSeconds(Math.max(0, totalAllocatedSeconds - totalLoggedSeconds))}</p>
-              </div>
-              {totalBudgetHt > 0 && (
-                <div className="stat-item">
-                  <p className="stat-label">Budget HT</p>
-                  <p className="stat-value mono">{formatEur(totalBudgetHt)}</p>
-                </div>
-              )}
-            </div>
-            <div className="progress-bar-wrap">
-              <div className="progress-track">
-                <div className={`progress-fill ${overallPct > 100 ? 'progress-over' : ''}`} style={{ width: `${Math.min(overallPct, 100)}%` }} />
-              </div>
-              <span className="progress-label">{overallPct}% consommé</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tâches */}
-      {loading ? (
-        <p className="muted">Chargement…</p>
-      ) : (
-        <section>
-          {branches.length > 0 && <h3 className="section-title">Tâches</h3>}
-          <div className="branch-grid">
-            {branches.map(branch => (
-              <BranchCard
-                key={branch.id}
-                branch={branch}
-                elapsed={elapsed[branch.id] ?? 0}
-                canEdit={canEdit}
-                currentUserId={currentUserId}
-                onStart={() => startTimer(branch.id)}
-                onStop={stopTimer}
-                onPause={pauseTimer}
-                onResume={() => resumeTimer(branch.id)}
-                onComplete={() => completeBranch(branch.id)}
-                onReactivate={() => reactivateBranch(branch.id)}
-                onDetail={() => onSelectBranch(branch)}
-                onManualSave={(h, m, d) => currentUserId ? saveManualEntry(branch.id, h, m, d, currentUserId) : Promise.resolve()}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Créer une tâche */}
-      {canEdit && (
-        <div className="card">
-          <div className="card-header"><h3 className="card-title">Nouvelle tâche</h3></div>
-          <div className="card-body">
-            <form onSubmit={createBranch} className="form-col">
-              <input className="field-input" placeholder="Nom de la tâche" value={newName} onChange={e => setNewName(e.target.value)} required />
-              <input className="field-input" type="number" min="0" step="0.5" placeholder="Heures allouées" value={newHours} onChange={e => setNewHours(e.target.value)} required />
-              <input className="field-input" type="number" min="0" step="0.01" placeholder="Budget HT (€) — optionnel" value={newBudget} onChange={e => setNewBudget(e.target.value)} />
-              <select className="field-select" value={newMemberId} onChange={e => setNewMemberId(e.target.value)} required>
-                <option value="">Sélectionner un membre…</option>
-                {members.map(m => <option key={m.id} value={m.id}>{memberName(m)}</option>)}
-              </select>
-              <button className="btn btn-primary" type="submit" disabled={creating}>{creating ? 'Création…' : 'Créer la tâche'}</button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Membres */}
-      {canEdit && (
-        <section>
-          <div className="section-header" style={{ cursor: 'pointer' }} onClick={() => setShowMembersSection(!showMembersSection)}>
-            <h3 className="section-title">Membres ({members.length})</h3>
-            <span style={{ color: 'var(--muted)', fontSize: 12 }}>{showMembersSection ? '▲' : '▼'}</span>
-          </div>
-          {showMembersSection && (
-            <div className="card">
-              <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {/* Liste des membres */}
-                {members.length === 0 ? (
-                  <p className="muted-xs">Aucun membre dans ce projet.</p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {members.map(m => (
-                      <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                        <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
-                          {(memberName(m))[0]?.toUpperCase() ?? '?'}
-                        </div>
-                        <div style={{ flex: 1 }}>
-                          <p style={{ fontSize: 13, fontWeight: 600 }}>{memberName(m)}</p>
-                          <p className="muted-xs">{m.email}</p>
-                        </div>
-                        {/* Assignation aux tâches */}
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                          {branches.filter(b => b.status === 'active').map(b => {
-                            const isAssigned = b.branch_assignments.some(a => a.user_id === m.id)
-                            return (
-                              <button
-                                key={b.id}
-                                className={`btn btn-xs ${isAssigned ? 'btn-primary' : 'btn-outline'}`}
-                                style={{ fontSize: 10, padding: '2px 6px' }}
-                                onClick={() => isAssigned ? unassignMemberFromBranch(b.id, m.id) : assignMemberToBranch(b.id, m.id)}
-                                title={isAssigned ? `Retirer de "${b.name}"` : `Assigner à "${b.name}"`}
-                              >
-                                {b.name}
-                              </button>
-                            )
-                          })}
-                        </div>
-                        {m.id !== project.created_by && (
-                          <button className="btn btn-xs btn-outline-red" onClick={() => removeMember(m.id)} title="Retirer du projet">✕</button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {/* Ajouter un membre */}
-                <form onSubmit={addMemberByEmail} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <label className="form-label">Email du membre
-                      <input
-                        className="field-input"
-                        type="email"
-                        placeholder="prenom@exemple.com"
-                        value={addMemberEmail}
-                        onChange={e => { setAddMemberEmail(e.target.value); setMemberError(null) }}
-                        required
-                      />
-                    </label>
-                  </div>
-                  <button className="btn btn-primary" type="submit" disabled={addingMember}>
-                    {addingMember ? '…' : '+ Ajouter'}
-                  </button>
-                </form>
-                {memberError && <p style={{ color: 'var(--red)', fontSize: 12 }}>{memberError}</p>}
-              </div>
-            </div>
+        <div className="row gap8 wrap">
+          {project.status === 'completed' ? (
+            <button className="btn btn-bordered tint-blue" disabled={busy} onClick={() => setConfirm('reactivate')}>↺ Remettre en cours</button>
+          ) : (
+            <button className="btn btn-bordered tint-green" disabled={busy} onClick={() => setConfirm('complete')}>✓ Terminer</button>
           )}
-        </section>
+          <button className="btn btn-bordered" onClick={() => setShowEdit(true)}>✎ Modifier</button>
+          <button className="btn btn-bordered tint-red" onClick={() => setConfirm('delete')}>🗑 Supprimer</button>
+        </div>
+      </div>
+      {error && <p className="error">{error}</p>}
+
+      <ProjectBudgetSection branches={branches} taux={taux} />
+
+      <Card>
+        <div className="stack16">
+          <div className="row align-start">
+            <div className="stack4">
+              <SectionLabel>Budget total</SectionLabel>
+              <div className="row baseline gap6">
+                <span className="big-number">{formatDuration(totalLogged)}</span>
+                <span className="muted medium">/ {formatDuration(totalAllocated)}</span>
+              </div>
+            </div>
+            <div className="spacer" />
+            <div className="stack2 align-end">
+              <span className="pct-number">{totalPct}%</span>
+              <span className="muted tiny-11">consommé · {formatDuration(Math.max(0, totalAllocated - totalLogged))} restantes</span>
+            </div>
+          </div>
+          <BudgetBar pct={totalPct} height={9} />
+          {summary && (
+            <>
+              <div className="divider" />
+              <div className="row">
+                <div className="stack2"><span className="mini-label">Alloué</span><strong>{formatDuration(summary.allocated_seconds)}</strong></div>
+                <div className="spacer" />
+                <div className="stack2 align-center"><span className="mini-label">Réel</span><strong>{formatDuration(summary.actual_seconds)}</strong></div>
+                <div className="spacer" />
+                <div className="stack2 align-end">
+                  <span className="mini-label">Delta</span>
+                  <strong className={summary.delta_seconds >= 0 ? 'text-green' : 'text-red'}>
+                    {summary.delta_seconds >= 0 ? '+' : '-'}{formatDuration(Math.abs(summary.delta_seconds))}
+                  </strong>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
+
+      {(members.length > 0 || allUsers.length > 0) && (
+        <MembersSection projectId={project.id} members={members} allUsers={allUsers} onChanged={load} />
       )}
 
-      {/* Historique */}
-      {history.length > 0 && (
-        <section>
-          <h3 className="section-title">Historique</h3>
-          <div className="history-card">
-            {history.map(e => (
-              <div key={e.id} className="history-row">
-                <div className="history-info">
-                  <p className="history-task">{e.branch_name}</p>
-                  <p className="history-meta">
-                    {e.user_name} · {new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' }).format(new Date(e.started_at))}
-                  </p>
-                </div>
-                <span className="history-duration">{formatSeconds(e.duration_seconds ?? 0)}</span>
-              </div>
+      {!loading && branches.length === 0 && (
+        <div className="warning">⚠ Ce projet n'a pas encore de tâche. Créez-en une ci-dessous.</div>
+      )}
+
+      {branches.length > 0 && (
+        <section className="stack12">
+          <SectionLabel>Tâches</SectionLabel>
+          <div className="stack10">
+            {branches.map((b, idx) => (
+              <BranchCard key={b.id} branch={b} colorIndex={idx} taux={taux} onChanged={load} onDetail={() => setDetailBranch(b)} />
             ))}
           </div>
         </section>
+      )}
+
+      <CreateBranchSection projectId={project.id} members={members} onCreated={load} />
+
+      <section className="stack10">
+        <SectionLabel>Calendrier d'activité</SectionLabel>
+        <ActivityCalendar projectId={project.id} />
+      </section>
+
+      <AssignMemberSection branches={branches} members={members} onAssigned={load} />
+
+      <section className="stack12">
+        <SectionLabel>Historique</SectionLabel>
+        {history.length === 0 ? (
+          <p className="muted">Aucune session enregistrée</p>
+        ) : (
+          <Card>
+            <table className="history-table">
+              <thead>
+                <tr><th style={{ width: 110 }}>Date</th><th>Tâche</th><th style={{ width: 140 }}>Membre</th><th className="right" style={{ width: 80 }}>Durée</th></tr>
+              </thead>
+              <tbody>
+                {history.map(h => (
+                  <tr key={h.id}>
+                    <td className="muted">{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(h.started_at))}</td>
+                    <td className="medium-weight">{h.branch_name}</td>
+                    <td className="muted">{h.user_name}</td>
+                    <td className="right strong mono">{formatDuration(h.duration_seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={confirm === 'complete'}
+        title="Terminer ce projet ?"
+        message="Le projet sera marqué comme terminé. Le delta entre le temps alloué et le temps réel sera calculé."
+        confirmLabel="Terminer le projet"
+        onConfirm={() => runAction('complete')}
+        onCancel={() => setConfirm(null)}
+      />
+      <ConfirmDialog
+        open={confirm === 'reactivate'}
+        title="Remettre en cours ?"
+        message={'Le statut "Terminé" et la date de complétion seront effacés.'}
+        confirmLabel="Remettre en cours"
+        onConfirm={() => runAction('reactivate')}
+        onCancel={() => setConfirm(null)}
+      />
+      <ConfirmDialog
+        open={confirm === 'delete'}
+        title="Supprimer ce projet ?"
+        message="Toutes les tâches et entrées de temps seront supprimées. Cette action est irréversible."
+        confirmLabel="Supprimer"
+        danger
+        onConfirm={() => runAction('delete')}
+        onCancel={() => setConfirm(null)}
+      />
+
+      <EditProjectModal open={showEdit} project={project} onClose={() => { setShowEdit(false); load() }} onSaved={onExit} />
+
+      {detailBranch && (
+        <BranchDetailModal
+          branch={detailBranch}
+          projectId={project.id}
+          projectName={project.name}
+          members={members}
+          onClose={() => { setDetailBranch(null); load() }}
+          onDeleted={() => { setDetailBranch(null); load() }}
+        />
       )}
     </div>
   )
 }
 
-function BranchCard({
-  branch, elapsed, canEdit, currentUserId: _currentUserId, onStart, onStop, onPause, onResume: _onResume,
-  onComplete, onReactivate, onDetail, onManualSave
-}: {
-  branch: Branch
-  elapsed: number
-  canEdit: boolean
-  currentUserId: string | null
-  onStart: () => void
-  onStop: () => void
-  onPause: () => void
-  onResume: () => void
-  onComplete: () => void
-  onReactivate: () => void
-  onDetail: () => void
-  onManualSave: (h: string, m: string, d: string) => Promise<void>
-}) {
-  const [showManual, setShowManual] = useState(false)
-  const [manualHours, setManualHours] = useState('0')
-  const [manualMinutes, setManualMinutes] = useState('0')
-  const [manualDate, setManualDate] = useState(new Date().toISOString().split('T')[0])
-  const [savingManual, setSavingManual] = useState(false)
+// ── Budget devis ──────────────────────────────────────────────────────────────
 
-  const { consumed_pct, remaining_seconds } = computeBranchStats(branch)
-  const isActive = branch.active_entries.length > 0
-  const isDone = branch.status === 'completed'
+function ProjectBudgetSection({ branches, taux }: { branches: Branch[]; taux: number | null }) {
+  const totalHt = branches.reduce((s, b) => s + (b.budget_ht ?? 0), 0)
+  const hasBudget = branches.some(b => b.budget_ht != null)
+  const allocatedH = branches.reduce((s, b) => s + b.allocated_hours, 0)
+  const tauxCible = taux ?? (allocatedH > 0 && totalHt > 0 ? totalHt / allocatedH : 0)
+
+  return (
+    <Card>
+      <div className="stack10">
+        <SectionLabel>Budget devis</SectionLabel>
+        {hasBudget ? (
+          <div className="row gap20">
+            <div className="stack2"><span className="mini-label">HT</span><span className="budget-number">{formatEur(totalHt)}</span></div>
+            <div className="stack2"><span className="mini-label">TTC (20%)</span><span className="budget-number muted">{formatEur(totalHt * 1.2)}</span></div>
+            {tauxCible > 0 && (
+              <div className="stack2"><span className="mini-label">Taux cible</span><span className="budget-number">{formatEur(tauxCible)}/h</span></div>
+            )}
+          </div>
+        ) : (
+          <p className="muted">Ajoutez un budget sur chaque tâche pour voir le total ici.</p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+// ── Membres ───────────────────────────────────────────────────────────────────
+
+function MembersSection({ projectId, members, allUsers, onChanged }: { projectId: string; members: Member[]; allUsers: Member[]; onChanged: () => Promise<void> }) {
+  const [selected, setSelected] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const memberIds = new Set(members.map(m => m.id))
+  const available = allUsers.filter(u => !memberIds.has(u.id))
+
+  async function add() {
+    setAdding(true)
+    setError(null)
+    try {
+      await api.addProjectMember(projectId, selected)
+      setSelected('')
+      await onChanged()
+    } catch {
+      setError("Impossible d'ajouter ce membre")
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  return (
+    <section className="stack10">
+      <SectionLabel>Membres</SectionLabel>
+      <Card>
+        <div className="stack10">
+          <div className="chips">
+            {members.map((m, idx) => (
+              <span key={m.id} className="chip">
+                <Avatar name={displayName(m)} size={22} colorIndex={idx} />
+                {displayName(m)}
+              </span>
+            ))}
+          </div>
+          {available.length > 0 && (
+            <>
+              <div className="divider" />
+              <div className="row gap8">
+                <select className="input" value={selected} onChange={e => setSelected(e.target.value)}>
+                  <option value="">Ajouter un membre…</option>
+                  {available.map(u => <option key={u.id} value={u.id}>{displayName(u)}</option>)}
+                </select>
+                <button className="btn btn-accent" disabled={adding || !selected} onClick={add}>{adding ? '…' : 'Ajouter'}</button>
+              </div>
+              {error && <p className="error">{error}</p>}
+            </>
+          )}
+        </div>
+      </Card>
+    </section>
+  )
+}
+
+// ── Carte de tâche ────────────────────────────────────────────────────────────
+
+function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
+  branch: Branch
+  colorIndex: number
+  taux: number | null
+  onChanged: () => Promise<void>
+  onDetail: () => void
+}) {
+  const timer = useTimer()
+  const [showManual, setShowManual] = useState(false)
+  const [hours, setHours] = useState('0')
+  const [minutes, setMinutes] = useState('0')
+  const [date, setDate] = useState(toDateInput(new Date()))
+  const [savingManual, setSavingManual] = useState(false)
+  const [manualError, setManualError] = useState<string | null>(null)
+  const [toggling, setToggling] = useState(false)
+
+  const pct = consumedPct(branch.logged_seconds, branch.allocated_hours)
+  const allocated = branch.allocated_hours * 3600
+  const firstAssignee = branch.branch_assignments[0]
+  const isActive = timer.active?.branch_id === branch.id
+  const isPausedHere = !timer.active && timer.paused?.branchId === branch.id
+  const isStarting = timer.busyBranchId === branch.id
+  const anyBusy = timer.busyBranchId != null
+
+  async function saveManual() {
+    const total = (parseNum(hours) ?? 0) * 3600 + (parseNum(minutes) ?? 0) * 60
+    if (total <= 0) { setShowManual(false); return }
+    setSavingManual(true)
+    setManualError(null)
+    try {
+      const start = combineDateTime(date, '09:00')
+      await api.createManualEntry(branch.id, start, new Date(start.getTime() + total * 1000))
+      setShowManual(false)
+      setHours('0')
+      setMinutes('0')
+      await onChanged()
+      timer.bump()
+    } catch (e) {
+      setManualError(manualEntryError(e instanceof Error ? e.message : String(e)))
+    } finally {
+      setSavingManual(false)
+    }
+  }
+
+  async function toggleStatus() {
+    setToggling(true)
+    try {
+      if (branch.status === 'completed') await api.reactivateBranch(branch.id)
+      else await api.completeBranch(branch.id)
+      await onChanged()
+    } finally {
+      setToggling(false)
+    }
+  }
+
+  return (
+    <div className="branch-card-wrap">
+      <Card>
+        <div className="stack12">
+          <div className="row gap12">
+            <div className="row gap11 grow min0">
+              <Avatar name={firstAssignee ? assigneeName(firstAssignee) : branch.name} size={34} colorIndex={colorIndex} hex={branch.color} />
+              <div className="stack2 min0">
+                <span className="branch-name">{branch.name}</span>
+                <span className="muted small">{firstAssignee ? assigneeName(firstAssignee) : 'Non assigné'}</span>
+              </div>
+            </div>
+            <div className="row gap16">
+              <div className="stack2 align-end">
+                <div className="row baseline gap4">
+                  <span className="mono strong">{formatDuration(branch.logged_seconds)}</span>
+                  <span className="muted small">/ {formatDuration(allocated)}</span>
+                </div>
+                <span className="muted tiny-11">{pct}% · {formatDuration(Math.max(0, allocated - branch.logged_seconds))} restant</span>
+              </div>
+              <button className="btn btn-grey btn-small" onClick={onDetail}>Détails</button>
+            </div>
+          </div>
+
+          <BudgetBar pct={pct} height={6} />
+
+          <BranchBudgetRow branch={branch} taux={taux} onChanged={onChanged} />
+
+          <div className="divider" />
+
+          <div className="row gap8 timer-row">
+            {isActive ? (
+              <>
+                <span className="pulse-dot" />
+                <span className="mono strong accent">{formatElapsed(timer.elapsed)}</span>
+                <div className="spacer" />
+                <button className="timer-btn timer-btn-accent" onClick={timer.pause}>❚❚ Pause</button>
+                <button className="timer-btn timer-btn-red" onClick={timer.stop}>■ Arrêter</button>
+              </>
+            ) : isPausedHere ? (
+              <>
+                <span className="muted">❚❚</span>
+                <span className="mono muted">En pause · {formatElapsed(timer.elapsed)}</span>
+                <div className="spacer" />
+                <button className="timer-btn timer-btn-accent" disabled={anyBusy} onClick={timer.resume}>▶ Reprendre</button>
+                <button className="timer-btn timer-btn-red" onClick={timer.stop}>■ Arrêter</button>
+              </>
+            ) : (
+              <>
+                <span className="muted small">Timer</span>
+                <div className="spacer" />
+                <button className="btn-launch" disabled={anyBusy} onClick={() => timer.start(branch.id)}>
+                  {isStarting ? '…' : '▶'} Lancer
+                </button>
+              </>
+            )}
+          </div>
+          {timer.error && (isActive || isPausedHere || isStarting) && <p className="error">{timer.error}</p>}
+
+          <div className="divider" />
+
+          {showManual ? (
+            <div className="stack8">
+              <div className="row gap8 align-end">
+                <label className="field"><span className="field-label-sm">Heures</span><input className="input input-narrow" value={hours} onChange={e => setHours(e.target.value)} /></label>
+                <label className="field"><span className="field-label-sm">Minutes</span><input className="input input-narrow" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
+                <label className="field"><span className="field-label-sm">Date</span><input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+              </div>
+              {manualError && <p className="error">{manualError}</p>}
+              <div className="row gap6">
+                <button className="btn btn-accent btn-small" disabled={savingManual} onClick={saveManual}>{savingManual ? '…' : 'Ajouter'}</button>
+                <button className="btn btn-bordered btn-small" onClick={() => { setShowManual(false); setManualError(null) }}>Annuler</button>
+              </div>
+            </div>
+          ) : (
+            <div className="row gap6">
+              <button className="btn btn-bordered btn-small" onClick={() => setShowManual(true)}>+ Temps manuel</button>
+              <div className="spacer" />
+              {branch.status !== 'completed' && (
+                <button className="btn btn-bordered btn-small text-green" disabled={toggling} onClick={toggleStatus}>{toggling ? '…' : '✓ Terminer'}</button>
+              )}
+            </div>
+          )}
+        </div>
+      </Card>
+      {branch.status === 'completed' && (
+        <div className="branch-done-overlay">
+          <span>✓ Terminée</span>
+          <button className="btn btn-bordered btn-small" disabled={toggling} onClick={toggleStatus}>{toggling ? '…' : 'Reprendre'}</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function BranchBudgetRow({ branch, taux, onChanged }: { branch: Branch; taux: number | null; onChanged: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false)
+  const [input, setInput] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const ht = branch.budget_ht ?? 0
   const loggedH = branch.logged_seconds / 3600
   const allocatedH = branch.allocated_hours
-  const tauxCible = allocatedH > 0 && ht > 0 ? ht / allocatedH : 0
+  const tauxCible = taux ?? (allocatedH > 0 && ht > 0 ? ht / allocatedH : 0)
   const tauxEffectif = ht > 0 && loggedH > 0 ? ht / loggedH : null
-  const tauxEffectifBetter = tauxEffectif !== null && tauxCible > 0 && tauxEffectif > tauxCible
+  const better = tauxEffectif != null && tauxCible > 0 && tauxEffectif > tauxCible
   const hasRenta = tauxCible > 0 && loggedH > 0 && ht > 0
   const coutReel = tauxCible * loggedH
   const marge = ht - coutReel
-  const rentaPct = hasRenta ? Math.round((marge / ht) * 100) : 0
   const isOver = hasRenta && coutReel > ht
-  const barPct = hasRenta ? Math.min((coutReel / ht) * 100, 100) : 0
-  const barWidth = Math.min(consumed_pct, 100)
+  const barPct = hasRenta ? Math.min(coutReel / ht, 1) * 100 : 0
+  const rentaPct = hasRenta ? Math.round((marge / ht) * 100) : 0
 
-  const assignees = branch.branch_assignments
-    .map(a => [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id)
+  async function save() {
+    setSaving(true)
+    try {
+      await api.updateBranchBudget(branch.id, parseNum(input))
+      await onChanged()
+      setEditing(false)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
-    <div className={`branch-card${isDone ? ' branch-done' : ''}`}>
-      {isDone && (
-        <div className="done-overlay">
-          <span>✓ Terminée</span>
-          <button onClick={onReactivate}>Reprendre</button>
-        </div>
-      )}
-
-      <div className="branch-header">
-        {branch.color && <span className="branch-dot" style={{ background: branch.color }} />}
-        <span className="branch-name">{branch.name}</span>
-        <button className="detail-link" onClick={onDetail}>Détails →</button>
+    <div className="stack6">
+      <div className="divider" />
+      <div className="row">
+        <span className="muted strong tiny-11">Budget devis</span>
+        <div className="spacer" />
+        {!editing && (
+          <button className="link-muted" onClick={() => { setInput(branch.budget_ht != null ? String(branch.budget_ht) : ''); setEditing(true) }}>
+            {branch.budget_ht != null ? 'Modifier' : '+ Ajouter'}
+          </button>
+        )}
       </div>
-
-      {/* Progress heures */}
-      <div className="progress-sm-wrap">
-        <div className="progress-sm-labels">
-          <span>{consumed_pct}% consommé</span>
-          <span className="mono">{formatSeconds(remaining_seconds)} restant</span>
+      {editing ? (
+        <div className="row gap6">
+          <input className="input" placeholder="Budget HT (€)" value={input} onChange={e => setInput(e.target.value)} autoFocus />
+          <button className="link-accent" disabled={saving} onClick={save}>OK</button>
+          <button className="link-muted" onClick={() => setEditing(false)}>✕</button>
         </div>
-        <div className="progress-track-sm">
-          <div className={`progress-fill-sm${consumed_pct > 100 ? ' progress-over' : ''}`} style={{ width: `${barWidth}%` }} />
-        </div>
-      </div>
-
-      {/* Budget */}
-      {ht > 0 && (
-        <div className="budget-section">
-          <div className="budget-row">
-            <div><p className="stat-mini-label">HT</p><p className="stat-mini">{formatEur(ht)}</p></div>
-            <div><p className="stat-mini-label">TTC</p><p className="stat-mini muted">{formatEur(ht * 1.2)}</p></div>
-            {tauxEffectif !== null && (
-              <div>
-                <p className="stat-mini-label">Taux effectif</p>
-                <p className={`stat-mini ${tauxEffectifBetter ? 'text-green' : 'text-red'}`}>{formatEur(tauxEffectif)}/h</p>
-              </div>
+      ) : branch.budget_ht != null ? (
+        <>
+          <div className="row gap12">
+            <div className="stack1"><span className="muted tiny">HT</span><span className="strong">{formatEur(branch.budget_ht)}</span></div>
+            <div className="stack1"><span className="muted tiny">TTC</span><span className="muted">{formatEur(branch.budget_ht * 1.2)}</span></div>
+            {tauxEffectif != null && (
+              <div className="stack1"><span className="muted tiny">Taux effectif</span><span className={`strong small ${better ? 'text-green' : 'text-red'}`}>{formatEur(tauxEffectif)}/h</span></div>
             )}
           </div>
           {hasRenta && (
-            <div className="renta-wrap">
-              <div className="renta-labels">
-                <span className="muted-xs">Rentabilité</span>
-                <span className={`renta-val ${isOver ? 'text-red' : 'text-green'}`}>
+            <div className="stack3">
+              <div className="row">
+                <span className="muted tiny">Rentabilité</span>
+                <div className="spacer" />
+                <span className={`strong tiny-11 ${isOver ? 'text-red' : 'text-green'}`}>
                   {isOver ? '−' : '+'}{formatEur(Math.abs(marge))} ({isOver ? '−' : '+'}{Math.abs(rentaPct)}%)
                 </span>
               </div>
-              <div className="progress-track-sm">
-                <div className={`progress-fill-sm ${isOver ? 'progress-over' : 'progress-green'}`} style={{ width: `${barPct}%` }} />
-              </div>
+              <div className="renta-track"><div className={`renta-fill ${isOver ? 'over' : ''}`} style={{ width: `${barPct}%` }} /></div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Assignés */}
-      {assignees.length > 0 ? (
-        <p className="assignees">{assignees.join(', ')}</p>
+        </>
       ) : (
-        <p className="assignees muted-xs">Aucun membre assigné</p>
-      )}
-
-      {/* Timer */}
-      {!isDone && (
-        <div className="branch-actions">
-          {isActive ? (
-            <>
-              <p className="timer-running">● En cours · {formatSeconds(elapsed)}</p>
-              <div className="btn-row">
-                <button className="btn btn-sm btn-outline" onClick={onPause}>⏸ Pause</button>
-                <button className="btn btn-sm btn-outline-red" onClick={onStop}>■ Arrêter</button>
-              </div>
-            </>
-          ) : (
-            <div className="btn-row">
-              <button className="btn btn-sm btn-outline-primary" onClick={onStart}>▶ Lancer</button>
-              <button className="btn btn-sm btn-outline" onClick={() => setShowManual(!showManual)}>+ Manuel</button>
-              {canEdit && <button className="btn btn-sm btn-outline-green" onClick={onComplete}>✓ Terminer</button>}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Saisie manuelle */}
-      {showManual && !isDone && (
-        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <label className="form-label" style={{ flex: 1 }}>H
-              <input className="field-input" type="number" min="0" value={manualHours} onChange={e => setManualHours(e.target.value)} />
-            </label>
-            <label className="form-label" style={{ flex: 1 }}>Min
-              <input className="field-input" type="number" min="0" max="59" value={manualMinutes} onChange={e => setManualMinutes(e.target.value)} />
-            </label>
-            <label className="form-label" style={{ flex: 2 }}>Date
-              <input className="field-input" type="date" value={manualDate} onChange={e => setManualDate(e.target.value)} />
-            </label>
-          </div>
-          <div className="btn-row">
-            <button className="btn btn-sm btn-primary" disabled={savingManual} onClick={async () => {
-              setSavingManual(true)
-              await onManualSave(manualHours, manualMinutes, manualDate)
-              setSavingManual(false)
-              setShowManual(false)
-              setManualHours('0'); setManualMinutes('0')
-            }}>{savingManual ? '…' : 'Ajouter'}</button>
-            <button className="btn btn-sm btn-outline" onClick={() => setShowManual(false)}>Annuler</button>
-          </div>
-        </div>
+        <span className="muted tiny-11">Aucun budget défini</span>
       )}
     </div>
+  )
+}
+
+// ── Créer une tâche ───────────────────────────────────────────────────────────
+
+function CreateBranchSection({ projectId, members, onCreated }: { projectId: string; members: Member[]; onCreated: () => Promise<void> }) {
+  const [expanded, setExpanded] = useState(false)
+  const [name, setName] = useState('')
+  const [hours, setHours] = useState('')
+  const [budget, setBudget] = useState('')
+  const [assignee, setAssignee] = useState('')
+  const [color, setColor] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
+
+  async function create() {
+    const h = parseNum(hours)
+    if (!name.trim() || h == null) { setError('Nom et heures requis'); return }
+    setSaving(true)
+    setError(null)
+    setSuccess(false)
+    try {
+      const id = await api.createBranch(projectId, name.trim(), h, color, parseNum(budget))
+      if (assignee) await api.assignUserToBranch(id, assignee).catch(() => undefined)
+      setName(''); setHours(''); setBudget(''); setAssignee(''); setColor(null)
+      setSuccess(true)
+      await onCreated()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="stack12">
+      <button className="link-section" onClick={() => setExpanded(x => !x)}>
+        <span>{expanded ? '⊖' : '⊕'}</span> Nouvelle tâche
+      </button>
+      {expanded && (
+        <Card>
+          <div className="stack12">
+            <div className="row gap12 align-end">
+              <Field label="Nom" style={{ flex: 1 }}>
+                <input className="input" placeholder="Nom de la tâche" value={name} onChange={e => setName(e.target.value)} />
+              </Field>
+              <Field label="Heures allouées" style={{ width: 120 }}>
+                <input className="input" placeholder="ex. 10" value={hours} onChange={e => setHours(e.target.value)} />
+              </Field>
+              <Field label="Budget HT (€)" style={{ width: 120 }}>
+                <input className="input" placeholder="ex. 1500" value={budget} onChange={e => setBudget(e.target.value)} />
+              </Field>
+            </div>
+            <Field label="Assigner à">
+              <select className="input" value={assignee} onChange={e => setAssignee(e.target.value)}>
+                <option value="">Sélectionner un membre…</option>
+                {members.map(m => <option key={m.id} value={m.id}>{displayName(m)}</option>)}
+              </select>
+            </Field>
+            <ColorPalette value={color} onChange={setColor} label="Couleur (optionnel)" />
+            {error && <p className="error">{error}</p>}
+            {success && <p className="accent small">✓ Tâche créée !</p>}
+            <div>
+              <button className="btn btn-accent" disabled={saving || !name.trim() || !hours.trim() || !assignee} onClick={create}>
+                {saving ? '…' : 'Créer la tâche'}
+              </button>
+            </div>
+          </div>
+        </Card>
+      )}
+    </section>
+  )
+}
+
+// ── Assigner un membre ────────────────────────────────────────────────────────
+
+function AssignMemberSection({ branches, members, onAssigned }: { branches: Branch[]; members: Member[]; onAssigned: () => Promise<void> }) {
+  const [branchId, setBranchId] = useState('')
+  const [memberId, setMemberId] = useState('')
+  const [assigning, setAssigning] = useState(false)
+  const [success, setSuccess] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function assign() {
+    setAssigning(true)
+    setSuccess(false)
+    setError(null)
+    try {
+      await api.assignUserToBranch(branchId, memberId)
+      setSuccess(true)
+      setBranchId('')
+      setMemberId('')
+      await onAssigned()
+    } catch {
+      setError("Impossible d'assigner ce membre")
+    } finally {
+      setAssigning(false)
+    }
+  }
+
+  return (
+    <section className="stack12">
+      <SectionLabel>Assigner un membre à une tâche</SectionLabel>
+      <Card>
+        <div className="stack12">
+          <div className="row gap12 align-end wrap">
+            <Field label="Tâche">
+              <select className="input" value={branchId} onChange={e => setBranchId(e.target.value)}>
+                <option value="">Choisir une tâche</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Membre">
+              <select className="input" value={memberId} onChange={e => setMemberId(e.target.value)}>
+                <option value="">Choisir un membre</option>
+                {members.map(m => <option key={m.id} value={m.id}>{displayName(m)}</option>)}
+              </select>
+            </Field>
+            <button className="btn btn-accent" disabled={assigning || !branchId || !memberId} onClick={assign}>{assigning ? '…' : 'Assigner'}</button>
+          </div>
+          {error && <p className="error">{error}</p>}
+          {success && <p className="accent small">✓ Membre assigné !</p>}
+        </div>
+      </Card>
+    </section>
+  )
+}
+
+// ── Modifier le projet ────────────────────────────────────────────────────────
+
+function EditProjectModal({ open, project, onClose, onSaved }: { open: boolean; project: Project; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(project.name)
+  const [color, setColor] = useState<string | null>(project.color)
+  const [members, setMembers] = useState<Member[]>([])
+  const [allUsers, setAllUsers] = useState<Member[]>([])
+  const [selected, setSelected] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [memberError, setMemberError] = useState<string | null>(null)
+
+  const loadMembers = useCallback(async () => {
+    const [m, u] = await Promise.all([api.getProjectMembers(project.id).catch(() => []), api.getAllUsers().catch(() => [])])
+    setMembers(m)
+    setAllUsers(u)
+  }, [project.id])
+
+  useEffect(() => {
+    if (!open) return
+    setName(project.name)
+    setColor(project.color)
+    loadMembers()
+  }, [open, project, loadMembers])
+
+  const ids = new Set(members.map(m => m.id))
+  const available = allUsers.filter(u => !ids.has(u.id))
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    try {
+      await api.updateProject(project.id, name.trim(), color)
+      onClose()
+      onSaved()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function add() {
+    setAdding(true)
+    setMemberError(null)
+    try {
+      await api.addProjectMember(project.id, selected)
+      setSelected('')
+      await loadMembers()
+    } catch {
+      setMemberError("Impossible d'ajouter ce membre")
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  async function remove(userId: string) {
+    setMemberError(null)
+    try {
+      await api.removeProjectMember(project.id, userId)
+      await loadMembers()
+    } catch {
+      setMemberError('Impossible de retirer ce membre')
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} width={420}>
+      <div className="modal-body stack20">
+        <h2>Modifier le projet</h2>
+        <Field label="Nom">
+          <input className="input" placeholder="Nom du projet" value={name} onChange={e => setName(e.target.value)} />
+        </Field>
+        <ColorPalette value={color} onChange={setColor} label="Couleur" />
+        <div className="stack8">
+          <span className="field-label">Membres</span>
+          <div>
+            {members.map(m => (
+              <div key={m.id} className="member-line">
+                <span>{displayName(m)}</span>
+                <div className="spacer" />
+                <button className="link-red" onClick={() => remove(m.id)}>Retirer</button>
+              </div>
+            ))}
+          </div>
+          {available.length > 0 && (
+            <div className="row gap8">
+              <select className="input" value={selected} onChange={e => setSelected(e.target.value)}>
+                <option value="">Ajouter un membre…</option>
+                {available.map(u => <option key={u.id} value={u.id}>{displayName(u)}</option>)}
+              </select>
+              <button className="btn btn-accent" disabled={adding || !selected} onClick={add}>{adding ? '…' : 'Ajouter'}</button>
+            </div>
+          )}
+          {memberError && <p className="error">{memberError}</p>}
+        </div>
+        {error && <p className="error">{error}</p>}
+        <div className="row gap8">
+          <button className="btn btn-accent" disabled={saving || !name.trim()} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
+          <button className="btn btn-plain" onClick={onClose}>Annuler</button>
+        </div>
+      </div>
+    </Modal>
   )
 }

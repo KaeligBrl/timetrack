@@ -1,20 +1,8 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
-
-interface Preferences {
-  week_start: string
-  week_end: string
-  day_start: string
-  day_end: string
-  taux_horaire: number | null
-}
-
-interface ProjectRow {
-  id: string
-  name: string
-  status: string
-  color: string | null
-}
+import { useCallback, useEffect, useState } from 'react'
+import * as api from '../lib/api'
+import type { Member, Preferences, Project } from '../lib/types'
+import { displayName, initials, parseNum, slugify } from '../lib/types'
+import { ConfirmDialog, Spinner } from '../components/ui'
 
 const WEEKDAYS = [
   { value: 'monday', label: 'Lundi' },
@@ -26,275 +14,269 @@ const WEEKDAYS = [
   { value: 'sunday', label: 'Dimanche' },
 ]
 
-export default function SettingsPage() {
-  const [tab, setTab] = useState<'prefs' | 'projets'>('prefs')
+type Tab = 'prefs' | 'team' | 'projects'
+
+export default function SettingsPage({ onProjectsChanged }: { onProjectsChanged: () => Promise<void> }) {
+  const [tab, setTab] = useState<Tab>('prefs')
 
   return (
     <div className="page">
-      <div>
-        <h2>Paramètres</h2>
-        <p className="muted">Configuration de votre espace de travail.</p>
+      <div className="stack4">
+        <h1 className="title-large">Paramètres</h1>
+        <p className="muted">Configuration de votre espace SheTime.</p>
       </div>
-
-      <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--border)', marginBottom: 24 }}>
-        {(['prefs', 'projets'] as const).map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: '8px 16px', fontSize: 13, fontWeight: 600,
-              color: tab === t ? 'var(--accent)' : 'var(--muted)',
-              borderBottom: tab === t ? '2px solid var(--accent)' : '2px solid transparent',
-              marginBottom: -1,
-            }}
-          >
-            {t === 'prefs' ? 'Préférences' : 'Projets'}
-          </button>
-        ))}
+      <div className="tabs">
+        <button className={tab === 'prefs' ? 'on' : ''} onClick={() => setTab('prefs')}>⚙ Préférences</button>
+        <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>👥 Équipe</button>
+        <button className={tab === 'projects' ? 'on' : ''} onClick={() => setTab('projects')}>📁 Projets</button>
       </div>
-
-      {tab === 'prefs' && <PreferencesTab />}
-      {tab === 'projets' && <ProjectsTab />}
+      <div className="tab-panel">
+        {tab === 'prefs' && <PreferencesTab />}
+        {tab === 'team' && <TeamTab />}
+        {tab === 'projects' && <ProjectsTab onProjectsChanged={onProjectsChanged} />}
+      </div>
     </div>
   )
 }
 
-// ── Onglet Préférences ────────────────────────────────────────────────────────
-
 function PreferencesTab() {
-  const [prefs, setPrefs] = useState<Preferences>({
-    week_start: 'monday',
-    week_end: 'friday',
-    day_start: '08:30',
-    day_end: '17:00',
-    taux_horaire: null,
-  })
-  const [tauxStr, setTauxStr] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [prefs, setPrefs] = useState<Preferences>(api.DEFAULT_PREFS)
+  const [taux, setTaux] = useState('')
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    supabase.rpc('get_preferences').then(({ data }) => {
-      if (data) {
-        setPrefs({
-          week_start: data.week_start ?? 'monday',
-          week_end: data.week_end ?? 'friday',
-          day_start: data.day_start ?? '08:30',
-          day_end: data.day_end ?? '17:00',
-          taux_horaire: data.taux_horaire ?? null,
-        })
-        setTauxStr(data.taux_horaire != null ? String(data.taux_horaire) : '')
-      }
-      setLoading(false)
+    api.getPreferences().then(p => {
+      setPrefs(p)
+      setTaux(p.taux_horaire != null ? String(p.taux_horaire) : '')
     })
   }, [])
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
+  async function save() {
     setSaving(true)
     setError(null)
-    const taux = tauxStr ? parseFloat(tauxStr.replace(',', '.')) : null
-    const { error: err } = await supabase.rpc('save_preferences', {
-      p_week_start: prefs.week_start,
-      p_week_end: prefs.week_end,
-      p_day_start: prefs.day_start,
-      p_day_end: prefs.day_end,
-      p_taux_horaire: taux,
-    })
-    setSaving(false)
-    if (err) {
-      setError('Impossible d\'enregistrer les préférences.')
-    } else {
-      setStatus('Préférences enregistrées ✓')
-      setTimeout(() => setStatus(null), 2500)
+    try {
+      await api.savePreferences({ ...prefs, taux_horaire: parseNum(taux) })
+      setStatus('Préférences enregistrées')
+      setTimeout(() => setStatus(null), 2000)
+    } catch {
+      setError("Impossible d'enregistrer")
+    } finally {
+      setSaving(false)
     }
   }
 
-  if (loading) return <p className="muted">Chargement…</p>
-
   return (
-    <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 560 }}>
-      {/* Calendrier */}
-      <div className="card">
-        <div className="card-header"><h3 className="card-title">Calendrier et horaires</h3></div>
-        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <label className="form-label" style={{ flex: 1, minWidth: 160 }}>Début de semaine
-              <select className="field-select" value={prefs.week_start} onChange={e => setPrefs(p => ({ ...p, week_start: e.target.value }))}>
-                {WEEKDAYS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
-            </label>
-            <label className="form-label" style={{ flex: 1, minWidth: 160 }}>Fin de semaine
-              <select className="field-select" value={prefs.week_end} onChange={e => setPrefs(p => ({ ...p, week_end: e.target.value }))}>
-                {WEEKDAYS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
-            </label>
-          </div>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <label className="form-label" style={{ flex: 1, minWidth: 120 }}>Début de journée
-              <input className="field-input" type="time" value={prefs.day_start} onChange={e => setPrefs(p => ({ ...p, day_start: e.target.value }))} />
-            </label>
-            <label className="form-label" style={{ flex: 1, minWidth: 120 }}>Fin de journée
-              <input className="field-input" type="time" value={prefs.day_end} onChange={e => setPrefs(p => ({ ...p, day_end: e.target.value }))} />
-            </label>
-          </div>
-        </div>
-      </div>
-
-      {/* Facturation */}
-      <div className="card">
-        <div className="card-header"><h3 className="card-title">Facturation</h3></div>
-        <div className="card-body">
-          <label className="form-label">Taux horaire par défaut
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <input
-                className="field-input"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="ex : 85"
-                value={tauxStr}
-                onChange={e => setTauxStr(e.target.value)}
-                style={{ maxWidth: 120 }}
-              />
-              <span className="muted" style={{ fontSize: 13 }}>€/h HT</span>
-            </div>
-            <span className="muted-xs">Utilisé pour calculer la rentabilité des projets.</span>
+    <div className="stack20">
+      <fieldset className="group">
+        <h3>Calendrier et horaires</h3>
+        <div className="row gap16">
+          <label className="field" style={{ maxWidth: 200 }}>
+            <span className="field-label">Début de semaine</span>
+            <select className="input" value={prefs.week_start} onChange={e => setPrefs(p => ({ ...p, week_start: e.target.value }))}>
+              {WEEKDAYS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+            </select>
+          </label>
+          <label className="field" style={{ maxWidth: 200 }}>
+            <span className="field-label">Fin de semaine</span>
+            <select className="input" value={prefs.week_end} onChange={e => setPrefs(p => ({ ...p, week_end: e.target.value }))}>
+              {WEEKDAYS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+            </select>
           </label>
         </div>
-      </div>
+        <div className="row gap16">
+          <label className="field"><span className="field-label">Début de journée</span><input className="input input-time" placeholder="08:30" value={prefs.day_start} onChange={e => setPrefs(p => ({ ...p, day_start: e.target.value }))} /></label>
+          <label className="field"><span className="field-label">Fin de journée</span><input className="input input-time" placeholder="17:00" value={prefs.day_end} onChange={e => setPrefs(p => ({ ...p, day_end: e.target.value }))} /></label>
+        </div>
+        <span className="muted tiny-11">Format horaire HH:MM (ex: 08:30, 17:00)</span>
+      </fieldset>
 
-      {error && <p style={{ color: 'var(--red)', fontSize: 13 }}>{error}</p>}
-      {status && <p style={{ color: 'var(--accent)', fontSize: 13 }}>{status}</p>}
+      <fieldset className="group">
+        <h3>Facturation</h3>
+        <label className="field">
+          <span className="field-label">Taux horaire par défaut</span>
+          <div className="row gap6">
+            <input className="input input-time" placeholder="ex : 85" value={taux} onChange={e => setTaux(e.target.value)} />
+            <span className="muted small">€/h HT</span>
+          </div>
+          <span className="muted tiny-11">Utilisé pour calculer la rentabilité des projets.</span>
+        </label>
+      </fieldset>
 
-      <div>
-        <button className="btn btn-primary" type="submit" disabled={saving}>
-          {saving ? 'Enregistrement…' : 'Enregistrer'}
-        </button>
-      </div>
-    </form>
+      {status && <p className="accent small">{status}</p>}
+      {error && <p className="error">{error}</p>}
+      <div><button className="btn btn-accent" disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button></div>
+    </div>
   )
 }
 
-// ── Onglet Projets ────────────────────────────────────────────────────────────
+function TeamTab() {
+  const [users, setUsers] = useState<Member[]>([])
+  const [me, setMe] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<Member | null>(null)
 
-function ProjectsTab() {
-  const [projects, setProjects] = useState<ProjectRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [showCreate, setShowCreate] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-
-  useEffect(() => { loadProjects() }, [])
-
-  async function loadProjects() {
+  const load = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase
-      .from('projects')
-      .select('id, name, status, color')
-      .order('name')
-    if (data) setProjects(data as ProjectRow[])
-    setLoading(false)
-  }
+    setError(null)
+    try {
+      setUsers(await api.getAllUsers())
+      setMe(await api.getUserId())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
-  async function createProject(e: React.FormEvent) {
-    e.preventDefault()
-    setCreateError(null)
-    setCreating(true)
-    const slug = newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    const { error } = await supabase.from('projects').insert({ name: newName, slug })
-    setCreating(false)
-    if (error) {
-      setCreateError('Erreur lors de la création.')
-    } else {
-      setNewName('')
-      setShowCreate(false)
-      await loadProjects()
+  useEffect(() => { load() }, [load])
+
+  async function remove(u: Member) {
+    setConfirm(null)
+    setDeletingId(u.id)
+    try {
+      await api.deleteUser(u.id)
+      setUsers(list => list.filter(x => x.id !== u.id))
+    } catch (e) {
+      setError(`Impossible de supprimer : ${e instanceof Error ? e.message : e}`)
+    } finally {
+      setDeletingId(null)
     }
   }
 
-  async function setStatus(id: string, status: string) {
-    setActionError(null)
-    const { error } = await supabase.from('projects').update({ status }).eq('id', id)
-    if (error) setActionError('Erreur lors de la mise à jour.')
-    else await loadProjects()
+  return (
+    <div className="team">
+      <div className="team-head">
+        <strong className="small">Equipe</strong>
+        <div className="spacer" />
+        {loading ? <Spinner /> : <button className="icon-btn" title="Rafraîchir" onClick={load}>↻</button>}
+      </div>
+      {error ? (
+        <p className="error pad16">{error}</p>
+      ) : users.length === 0 && !loading ? (
+        <p className="muted small pad16">Aucun membre</p>
+      ) : (
+        <div>
+          {users.map(u => (
+            <div key={u.id} className="team-row">
+              <span className="team-avatar">{initials(displayName(u))}</span>
+              <div className="stack1 grow">
+                <span className="small medium-weight">
+                  {displayName(u)} {u.id === me && <span className="muted">(vous)</span>}
+                </span>
+                {u.email && <span className="muted tiny-11">{u.email}</span>}
+              </div>
+              {u.id !== me && (
+                deletingId === u.id ? <Spinner /> : (
+                  <button className="icon-btn" title="Supprimer ce compte" onClick={() => setConfirm(u)}>🗑</button>
+                )
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirm != null}
+        title="Supprimer ce compte ?"
+        message={confirm ? `Le compte de ${displayName(confirm)} sera définitivement supprimé.` : ''}
+        confirmLabel={confirm ? `Supprimer ${displayName(confirm)}` : 'Supprimer'}
+        danger
+        onConfirm={() => confirm && remove(confirm)}
+        onCancel={() => setConfirm(null)}
+      />
+    </div>
+  )
+}
+
+function ProjectsTab({ onProjectsChanged }: { onProjectsChanged: () => Promise<void> }) {
+  const [projects, setProjects] = useState<Project[]>([])
+  const [loading, setLoading] = useState(true)
+  const [showCreate, setShowCreate] = useState(false)
+  const [name, setName] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      setProjects(await api.getAllProjects())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  async function create() {
+    setCreating(true)
+    setCreateError(null)
+    try {
+      await api.createProject(name.trim(), slugify(name), null, null)
+      setName('')
+      setShowCreate(false)
+      await Promise.all([load(), onProjectsChanged()])
+    } catch (e) {
+      setCreateError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCreating(false)
+    }
   }
 
-  const active = projects.filter(p => p.status === 'active')
-  const others = projects.filter(p => p.status !== 'active')
+  async function setStatus(p: Project, status: 'archived' | 'active') {
+    setError(null)
+    try {
+      await api.setProjectStatus(p.id, status)
+      await Promise.all([load(), onProjectsChanged()])
+    } catch {
+      setError(status === 'archived' ? "Erreur lors de l'archivage" : 'Erreur lors de la réactivation')
+    }
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0 }}>Tous les projets</h3>
-        <button className="btn btn-primary btn-sm" onClick={() => setShowCreate(!showCreate)}>
-          {showCreate ? 'Annuler' : '+ Nouveau projet'}
-        </button>
+    <div className="stack16">
+      <div className="row">
+        <h3>Tous les projets</h3>
+        <div className="spacer" />
+        <button className="btn btn-accent btn-small" onClick={() => setShowCreate(s => !s)}>+ Nouveau projet</button>
       </div>
 
       {showCreate && (
-        <div className="card">
-          <div className="card-body">
-            <form onSubmit={createProject} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <input
-                className="field-input"
-                placeholder="Nom du projet"
-                value={newName}
-                onChange={e => { setNewName(e.target.value); setCreateError(null) }}
-                required
-                style={{ flex: 1, minWidth: 200 }}
-              />
-              <button className="btn btn-primary" type="submit" disabled={creating || !newName}>
-                {creating ? '…' : 'Créer'}
-              </button>
-            </form>
-            {createError && <p style={{ color: 'var(--red)', fontSize: 12, marginTop: 8 }}>{createError}</p>}
+        <fieldset className="group">
+          <strong className="small">Créer un projet</strong>
+          <input className="input" placeholder="Nom du projet" value={name} onChange={e => setName(e.target.value)} />
+          {createError && <p className="error">{createError}</p>}
+          <div className="row gap8">
+            <button className="btn btn-accent" disabled={!name.trim() || !slugify(name) || creating} onClick={create}>{creating ? '…' : 'Créer'}</button>
+            <button className="btn btn-bordered" onClick={() => setShowCreate(false)}>Annuler</button>
           </div>
+        </fieldset>
+      )}
+
+      {loading ? <Spinner /> : (
+        <div className="stack1">
+          {projects.map(p => (
+            <div key={p.id} className="project-line">
+              <span className={`dot${p.status === 'active' ? '' : ' dot-muted'}`} />
+              <span className="small grow">{p.name}</span>
+              {p.status === 'active' ? (
+                <button className="btn btn-bordered btn-small text-orange" onClick={() => setStatus(p, 'archived')}>Archiver</button>
+              ) : (
+                <>
+                  <span className="pill-muted">Archivé</span>
+                  <button className="btn btn-bordered btn-small accent" onClick={() => setStatus(p, 'active')}>Réactiver</button>
+                </>
+              )}
+            </div>
+          ))}
         </div>
       )}
-
-      {actionError && <p style={{ color: 'var(--red)', fontSize: 13 }}>{actionError}</p>}
-
-      {loading ? <p className="muted">Chargement…</p> : (
-        <>
-          {active.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {active.map(p => (
-                <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'var(--card-bg)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: p.color ?? 'var(--accent)', flexShrink: 0 }} />
-                  <span style={{ flex: 1, fontSize: 13, fontWeight: 500 }}>{p.name}</span>
-                  <button className="btn btn-xs btn-outline" style={{ color: 'var(--muted)' }} onClick={() => setStatus(p.id, 'archived')}>Archiver</button>
-                </div>
-              ))}
-            </div>
-          )}
-          {others.length > 0 && (
-            <>
-              <p className="muted-xs" style={{ marginTop: 8 }}>Archivés / Terminés</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {others.map(p => (
-                  <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'var(--card-bg)', borderRadius: 8, border: '1px solid var(--border)', opacity: 0.7 }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--muted)', flexShrink: 0 }} />
-                    <span style={{ flex: 1, fontSize: 13 }}>{p.name}</span>
-                    <span style={{ fontSize: 11, color: 'var(--muted)', padding: '2px 8px', background: 'var(--border)', borderRadius: 10 }}>
-                      {p.status === 'archived' ? 'Archivé' : 'Terminé'}
-                    </span>
-                    <button className="btn btn-xs btn-outline" onClick={() => setStatus(p.id, 'active')}>Réactiver</button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          {projects.length === 0 && (
-            <div className="empty-state"><p className="empty-title">Aucun projet</p></div>
-          )}
-        </>
-      )}
+      {error && <p className="error">{error}</p>}
     </div>
   )
 }

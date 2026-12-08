@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { supabase } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
-import type { Project, Branch } from './lib/types'
+import { supabase } from './lib/supabase'
+import * as api from './lib/api'
+import { TimerProvider } from './lib/timer'
+import type { Project } from './lib/types'
+import { displayName } from './lib/types'
+import { Avatar } from './components/ui'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
-import TacheDetail from './pages/TacheDetail'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
 import ProfilePage from './pages/ProfilePage'
@@ -15,134 +18,140 @@ import './App.css'
 type View =
   | { type: 'dashboard' }
   | { type: 'timer' }
-  | { type: 'settings' }
   | { type: 'profile' }
+  | { type: 'settings' }
   | { type: 'project'; project: Project }
-  | { type: 'tache'; branch: Branch; project: Project }
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState<View>({ type: 'dashboard' })
-  const [updateVersion, setUpdateVersion] = useState<string | null>(null)
-  const [updating, setUpdating] = useState(false)
 
   useEffect(() => {
-    // Check for updates silently on startup
-    invoke<string | null>('check_for_update').then(v => { if (v) setUpdateVersion(v) }).catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
       setLoading(false)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-      if (!session) setView({ type: 'dashboard' })
-    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
     return () => subscription.unsubscribe()
   }, [])
 
   if (loading) return <div className="splash">Chargement…</div>
   if (!session) return <Login />
 
-  const userId = session.user?.id ?? null
+  return (
+    <TimerProvider key={session.user.id}>
+      <MainWindow />
+    </TimerProvider>
+  )
+}
 
-  const navLabel = () => {
-    if (view.type === 'tache') return view.project.name
-    if (view.type === 'project') return view.project.name
-    return 'Projets'
+function MainWindow() {
+  const [view, setView] = useState<View>({ type: 'dashboard' })
+  const [projects, setProjects] = useState<Project[]>([])
+  const [loadingProjects, setLoadingProjects] = useState(true)
+  const [userName, setUserName] = useState('Mon profil')
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null)
+  const [updating, setUpdating] = useState(false)
+
+  const loadProjects = useCallback(async () => {
+    try {
+      setProjects(await api.getProjects())
+    } catch (e) {
+      console.error('Projects load error:', e)
+    } finally {
+      setLoadingProjects(false)
+    }
+  }, [])
+
+  const loadProfile = useCallback(async () => {
+    const p = await api.getProfile().catch(() => null)
+    if (p) setUserName(displayName(p, 'Mon profil'))
+  }, [])
+
+  useEffect(() => {
+    loadProjects()
+    loadProfile()
+    invoke<string | null>('check_for_update').then(v => { if (v) setUpdateVersion(v) }).catch(() => undefined)
+  }, [loadProjects, loadProfile])
+
+  async function exitProject() {
+    setView({ type: 'dashboard' })
+    await loadProjects()
   }
+
+  const isProject = (id: string) => view.type === 'project' && view.project.id === id
 
   return (
     <div className="app-layout">
       <aside className="sidebar">
-        <div className="sidebar-logo">
-          <span className="logo-dot" />
-          <span className="logo-text">TimeTrack</span>
-        </div>
-        <nav>
-          <button
-            className={`nav-item ${view.type === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setView({ type: 'dashboard' })}
-          >
-            Projets
-          </button>
-          <button
-            className={`nav-item ${view.type === 'timer' ? 'active' : ''}`}
-            onClick={() => setView({ type: 'timer' })}
-          >
-            Timer
-          </button>
-          <button
-            className={`nav-item ${view.type === 'settings' ? 'active' : ''}`}
-            onClick={() => setView({ type: 'settings' })}
-          >
-            Paramètres
-          </button>
-          {view.type !== 'dashboard' && view.type !== 'timer' && view.type !== 'settings' && view.type !== 'profile' && (
-            <button className="nav-item nav-item-sub active" onClick={() => {
-              if (view.type === 'tache') setView({ type: 'project', project: view.project })
-            }}>
-              {navLabel()}
-            </button>
-          )}
+        <nav className="sidebar-nav">
+          <div className="nav-section">
+            <NavItem icon="▦" label="Dashboard" active={view.type === 'dashboard'} onClick={() => setView({ type: 'dashboard' })} />
+            {projects.length > 0 && (
+              <NavItem icon="◷" label="Timer" active={view.type === 'timer'} onClick={() => setView({ type: 'timer' })} />
+            )}
+          </div>
+
+          <div className="nav-section">
+            <div className="nav-section-title">Projets</div>
+            {loadingProjects ? (
+              <div className="nav-hint">Chargement…</div>
+            ) : projects.length === 0 ? (
+              <div className="nav-hint">Aucun projet</div>
+            ) : projects.map(p => (
+              <NavItem key={p.id} icon="▰" iconColor={p.color} label={p.name} active={isProject(p.id)} onClick={() => setView({ type: 'project', project: p })} />
+            ))}
+          </div>
+
+          <div className="nav-section">
+            <NavItem icon="◉" label="Mon profil" active={view.type === 'profile'} onClick={() => setView({ type: 'profile' })} />
+            <NavItem icon="⚙" label="Paramètres" active={view.type === 'settings'} onClick={() => setView({ type: 'settings' })} />
+          </div>
         </nav>
-        <div className="sidebar-bottom">
-          {updateVersion && (
-            <button
-              className="btn-update"
-              disabled={updating}
-              onClick={async () => {
-                setUpdating(true)
-                await invoke('install_update').catch(() => setUpdating(false))
-              }}
-            >
-              {updating ? 'Installation…' : `↑ Mise à jour v${updateVersion}`}
-            </button>
-          )}
+
+        {updateVersion && (
           <button
-            className={`nav-item ${view.type === 'profile' ? 'active' : ''}`}
-            style={{ textAlign: 'left', fontSize: 12 }}
-            onClick={() => setView({ type: 'profile' })}
+            className="btn-update"
+            disabled={updating}
+            onClick={async () => {
+              setUpdating(true)
+              await invoke('install_update').catch(() => setUpdating(false))
+            }}
           >
-            <span style={{ display: 'block', fontWeight: 600 }}>Mon profil</span>
-            <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{session.user?.email}</span>
+            {updating ? 'Installation…' : `↑ Mise à jour v${updateVersion}`}
           </button>
+        )}
+
+        <div className="sidebar-footer">
+          <Avatar name={userName} size={28} colorIndex={0} />
+          <span className="sidebar-user">{userName}</span>
+          <button className="icon-btn" title="Se déconnecter" onClick={() => supabase.auth.signOut()}>⇥</button>
         </div>
       </aside>
+
       <main className="main-content">
         {view.type === 'dashboard' && (
-          <Dashboard onSelectProject={p => setView({ type: 'project', project: p })} />
-        )}
-        {view.type === 'project' && (
-          <ProjectDetail
-            project={view.project}
-            onBack={() => setView({ type: 'dashboard' })}
-            onSelectBranch={b => setView({ type: 'tache', branch: b, project: view.project })}
-            currentUserId={userId}
+          <Dashboard
+            projects={projects}
+            loadingProjects={loadingProjects}
+            onSelectProject={p => setView({ type: 'project', project: p })}
+            onProjectsChanged={loadProjects}
           />
         )}
-        {view.type === 'timer' && <TimerPage />}
-        {view.type === 'settings' && <SettingsPage />}
-        {view.type === 'profile' && (
-          <ProfilePage
-            userEmail={session.user?.email}
-            onSignOut={() => supabase.auth.signOut()}
-          />
-        )}
-        {view.type === 'tache' && (
-          <TacheDetail
-            branch={view.branch}
-            projectName={view.project.name}
-            projectId={view.project.id}
-            onBack={() => setView({ type: 'project', project: view.project })}
-            currentUserId={userId}
-            projectCreatedBy={view.project.created_by}
-          />
-        )}
+        {view.type === 'project' && <ProjectDetail key={view.project.id} project={view.project} onExit={exitProject} />}
+        {view.type === 'timer' && <TimerPage projects={projects} loadingProjects={loadingProjects} />}
+        {view.type === 'profile' && <ProfilePage onSignOut={() => supabase.auth.signOut()} onProfileSaved={loadProfile} />}
+        {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} />}
       </main>
     </div>
+  )
+}
+
+function NavItem({ icon, iconColor, label, active, onClick }: { icon: string; iconColor?: string | null; label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button className={`nav-item${active ? ' active' : ''}`} onClick={onClick}>
+      <span className="nav-icon" style={iconColor && !active ? { color: iconColor } : undefined}>{icon}</span>
+      <span className="nav-label">{label}</span>
+    </button>
   )
 }

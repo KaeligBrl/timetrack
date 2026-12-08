@@ -1,143 +1,66 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import * as api from '../lib/api'
 
-interface Props {
-  onSignOut: () => void
-  userEmail: string | undefined
-}
-
-export default function ProfilePage({ onSignOut, userEmail }: Props) {
+export default function ProfilePage({ onSignOut, onProfileSaved }: { onSignOut: () => void; onProfileSaved: () => void }) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [email, setEmail] = useState('')
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return setLoading(false)
-      const { data } = await supabase
-        .from('profiles')
-        .select('first_name, last_name')
-        .eq('id', user.id)
-        .single()
-      if (data) {
-        setFirstName(data.first_name ?? '')
-        setLastName(data.last_name ?? '')
-      }
-      setLoading(false)
-    })
+    api.getProfile().then(p => {
+      if (!p) return
+      setFirstName(p.first_name ?? '')
+      setLastName(p.last_name ?? '')
+      setEmail(p.email ?? '')
+    }).catch(() => undefined)
   }, [])
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
+  async function save() {
     setSaving(true)
     setSuccess(false)
     setError(null)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return setSaving(false)
-    const fullName = [firstName, lastName].filter(Boolean).join(' ')
-    const { error: err } = await supabase
-      .from('profiles')
-      .update({ first_name: firstName, last_name: lastName, full_name: fullName })
-      .eq('id', user.id)
-    setSaving(false)
-    if (err) {
-      setError('Impossible de sauvegarder les modifications.')
-    } else {
+    try {
+      await api.updateProfile(firstName, lastName)
       setSuccess(true)
-      setTimeout(() => setSuccess(false), 2500)
+      onProfileSaved()
+    } catch {
+      setError('Impossible de sauvegarder')
+    } finally {
+      setSaving(false)
     }
   }
 
-  const initials = [firstName[0], lastName[0]].filter(Boolean).join('').toUpperCase() || (userEmail?.[0] ?? '?').toUpperCase()
-
   return (
     <div className="page">
-      <div>
-        <h2>Mon profil</h2>
-        <p className="muted">Gérez les informations associées à votre compte.</p>
+      <div className="stack4">
+        <h1 className="title-large">Mon profil</h1>
+        <p className="muted">Gérez les informations associées à votre compte SheTime.</p>
       </div>
 
-      {loading ? <p className="muted">Chargement…</p> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 480 }}>
-
-          {/* Avatar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div style={{
-              width: 64, height: 64, borderRadius: '50%',
-              background: 'var(--accent)', display: 'flex', alignItems: 'center',
-              justifyContent: 'center', fontSize: 24, fontWeight: 700, color: '#fff', flexShrink: 0
-            }}>
-              {initials}
-            </div>
-            <div>
-              <p style={{ fontWeight: 600, fontSize: 15 }}>
-                {[firstName, lastName].filter(Boolean).join(' ') || userEmail || 'Utilisateur'}
-              </p>
-              <p className="muted">{userEmail}</p>
-            </div>
-          </div>
-
-          {/* Informations personnelles */}
-          <div className="card">
-            <div className="card-header"><h3 className="card-title">Informations personnelles</h3></div>
-            <div className="card-body">
-              <p className="muted-xs" style={{ marginBottom: 16 }}>
-                Votre prénom et nom seront affichés dans les tâches et l'historique.
-              </p>
-              <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <label className="form-label" style={{ flex: 1, minWidth: 160 }}>Prénom
-                    <input
-                      className="field-input"
-                      placeholder="Prénom"
-                      value={firstName}
-                      onChange={e => setFirstName(e.target.value)}
-                    />
-                  </label>
-                  <label className="form-label" style={{ flex: 1, minWidth: 160 }}>Nom
-                    <input
-                      className="field-input"
-                      placeholder="Nom"
-                      value={lastName}
-                      onChange={e => setLastName(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <label className="form-label">Adresse e-mail
-                  <input
-                    className="field-input"
-                    value={userEmail ?? ''}
-                    disabled
-                    style={{ opacity: 0.6, cursor: 'not-allowed' }}
-                  />
-                  <span className="muted-xs">L'adresse e-mail est gérée par votre compte de connexion.</span>
-                </label>
-                {error && <p style={{ color: 'var(--red)', fontSize: 13 }}>{error}</p>}
-                {success && <p style={{ color: 'var(--accent)', fontSize: 13 }}>Modifications enregistrées ✓</p>}
-                <div>
-                  <button className="btn btn-primary" type="submit" disabled={saving}>
-                    {saving ? 'Enregistrement…' : 'Enregistrer les modifications'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-
-          {/* Compte */}
-          <div className="card">
-            <div className="card-header"><h3 className="card-title">Compte</h3></div>
-            <div className="card-body">
-              <button className="btn btn-outline-red" onClick={onSignOut}>
-                Déconnexion
-              </button>
-            </div>
-          </div>
-
+      <fieldset className="group">
+        <h3>Informations personnelles</h3>
+        <span className="muted small">Votre prénom et nom seront affichés dans les branches et l'historique.</span>
+        <div className="stack12 narrow">
+          <label className="field"><span className="field-label">Prénom</span><input className="input" placeholder="Prénom" value={firstName} onChange={e => setFirstName(e.target.value)} /></label>
+          <label className="field"><span className="field-label">Nom</span><input className="input" placeholder="Nom" value={lastName} onChange={e => setLastName(e.target.value)} /></label>
+          <label className="field">
+            <span className="field-label">Adresse e-mail</span>
+            <input className="input" value={email} disabled />
+            <span className="muted tiny-11">L'adresse e-mail est gérée par votre compte de connexion.</span>
+          </label>
         </div>
-      )}
+        {error && <p className="error">{error}</p>}
+        {success && <p className="accent small">Modifications enregistrées !</p>}
+        <div><button className="btn btn-accent" disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les modifications'}</button></div>
+      </fieldset>
+
+      <fieldset className="group">
+        <h3>Compte</h3>
+        <div><button className="btn btn-bordered tint-red" onClick={onSignOut}>⇥ Se déconnecter</button></div>
+      </fieldset>
     </div>
   )
 }

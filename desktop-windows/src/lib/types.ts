@@ -3,12 +3,9 @@ export interface Project {
   name: string
   slug: string
   status: 'active' | 'completed' | 'archived'
-  created_by: string
-  created_at: string
   color: string | null
   completed_at: string | null
   budget_ht: number | null
-  member_count?: number
 }
 
 export interface BranchAssignment {
@@ -18,12 +15,6 @@ export interface BranchAssignment {
     last_name: string | null
     full_name: string | null
   } | null
-}
-
-export interface ActiveEntry {
-  id: string
-  started_at: string
-  user_id: string
 }
 
 export interface Branch {
@@ -37,19 +28,9 @@ export interface Branch {
   completed_at: string | null
   logged_seconds: number
   branch_assignments: BranchAssignment[]
-  active_entries: ActiveEntry[]
 }
 
-export interface TimeEntry {
-  id: string
-  branch_id: string
-  user_id: string
-  started_at: string
-  ended_at: string | null
-  duration_seconds: number | null
-}
-
-export interface Profile {
+export interface Member {
   id: string
   first_name: string | null
   last_name: string | null
@@ -57,39 +38,142 @@ export interface Profile {
   email: string | null
 }
 
-export interface HistoryEntry {
+export interface ActiveTimer {
+  id: string
+  branch_id: string
+  started_at: string
+  branch_name: string
+  project_name: string
+}
+
+export interface HistoryRow {
+  id: string
+  started_at: string
+  duration_seconds: number
+  branch_name: string
+  user_name: string
+}
+
+export interface BranchEntry {
   id: string
   started_at: string
   ended_at: string | null
-  duration_seconds: number | null
-  user_full_name: string | null
-  user_email: string | null
+  duration_seconds: number
+  user_name: string
 }
 
-export interface HistorySession {
+export interface CalendarEntry {
+  id: string
   branch_id: string
+  started_at: Date
+  ended_at: Date
+  duration_seconds: number
   branch_name: string
-  total_seconds: number
-  entries: HistoryEntry[]
+  branch_color: string | null
+  project_name: string
 }
 
-export function formatSeconds(s: number): string {
-  if (!s || s < 0) return '0 min'
+export interface Preferences {
+  week_start: string
+  week_end: string
+  day_start: string
+  day_end: string
+  taux_horaire: number | null
+}
+
+export interface ProjectTimeSummary {
+  allocated_seconds: number
+  actual_seconds: number
+  delta_seconds: number
+}
+
+export function displayName(m: { first_name?: string | null; last_name?: string | null; full_name?: string | null; email?: string | null } | null | undefined, fallback = 'Utilisateur'): string {
+  if (!m) return fallback
+  const parts = [m.first_name, m.last_name].filter(Boolean)
+  if (parts.length) return parts.join(' ')
+  return m.full_name || m.email || fallback
+}
+
+export function assigneeName(a: BranchAssignment): string {
+  return displayName(a.profiles, a.user_id)
+}
+
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/)
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase()
+  return name.slice(0, 2).toUpperCase()
+}
+
+// "1h 05m" / "12m" — format des vues projet/tâche
+export function formatDuration(s: number): string {
+  const sec = Math.max(0, Math.floor(s || 0))
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`
+  return `${m}m`
+}
+
+// "1h 05m" / "4m 12s" — format des KPI du dashboard
+export function formatKpi(s: number): string {
+  const sec = Math.max(0, Math.floor(s || 0))
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`
+  return `${m}m ${String(sec % 60).padStart(2, '0')}s`
+}
+
+// "1h05" / "12m" — format compact du calendrier
+export function formatCompact(s: number): string {
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`
-  return `${m} min`
+  if (h > 0) return `${h}h${String(m).padStart(2, '0')}`
+  return `${m}m`
+}
+
+export function formatElapsed(s: number): string {
+  const sec = Math.max(0, Math.floor(s))
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(Math.floor(sec / 3600))}:${p(Math.floor((sec % 3600) / 60))}:${p(sec % 60)}`
 }
 
 export function formatEur(n: number): string {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n)
 }
 
-export function computeBranchStats(branch: { allocated_hours: number; logged_seconds: number }) {
-  const allocated_seconds = branch.allocated_hours * 3600
-  const consumed_pct = allocated_seconds > 0
-    ? Math.round((branch.logged_seconds / allocated_seconds) * 100)
-    : 0
-  const remaining_seconds = Math.max(0, allocated_seconds - branch.logged_seconds)
-  return { consumed_pct, remaining_seconds }
+export function parseNum(v: string): number | null {
+  if (!v.trim()) return null
+  const n = parseFloat(v.replace(',', '.'))
+  return Number.isFinite(n) ? n : null
+}
+
+export function slugify(name: string): string {
+  return name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
+export function consumedPct(loggedSeconds: number, allocatedHours: number): number {
+  const alloc = allocatedHours * 3600
+  return alloc > 0 ? Math.floor((loggedSeconds / alloc) * 100) : 0
+}
+
+export function toDateInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+export function toTimeInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+export function combineDateTime(date: string, time: string): Date {
+  const [y, mo, d] = date.split('-').map(Number)
+  const [h, mi] = time.split(':').map(Number)
+  return new Date(y, mo - 1, d, h, mi, 0, 0)
+}
+
+export function manualEntryError(msg: string): string {
+  if (msg.includes('time_overlap')) return 'Ce créneau chevauche une entrée existante. Modifie les horaires.'
+  if (msg.includes('not_assigned')) return "Tu n'es pas assigné à cette tâche."
+  if (msg.includes('invalid_time_range')) return 'Plage horaire invalide.'
+  return msg
 }
