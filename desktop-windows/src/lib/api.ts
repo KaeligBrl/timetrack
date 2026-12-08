@@ -201,11 +201,11 @@ export async function updateBranchBudget(branchId: string, budgetHt: number | nu
 }
 
 export async function completeBranch(branchId: string) {
-  check(await supabase.from('branches').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', branchId))
+  await rpcFetch('set_branch_status', { p_branch_id: branchId, p_status: 'completed' })
 }
 
 export async function reactivateBranch(branchId: string) {
-  check(await supabase.from('branches').update({ status: 'active', completed_at: null }).eq('id', branchId))
+  await rpcFetch('set_branch_status', { p_branch_id: branchId, p_status: 'active' })
 }
 
 export async function deleteBranch(branchId: string) {

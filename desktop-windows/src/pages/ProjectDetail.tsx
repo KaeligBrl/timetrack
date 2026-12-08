@@ -366,6 +366,8 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
       if (branch.status === 'completed') await api.reactivateBranch(branch.id)
       else await api.completeBranch(branch.id)
       await onChanged()
+    } catch (e) {
+      alert(`Impossible de changer le statut de la tâche : ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setToggling(false)
     }

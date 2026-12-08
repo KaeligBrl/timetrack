@@ -175,10 +175,8 @@ export async function completeBranchAction(formData: FormData): Promise<void> {
   const project_slug = formData.get('project_slug') as string
   if (!branch_id) return
   const supabase = await createServerClient()
-  const { error } = await supabase.from('branches')
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .update({ status: 'completed', completed_at: new Date().toISOString() } as any)
-    .eq('id', branch_id)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).rpc('set_branch_status', { p_branch_id: branch_id, p_status: 'completed' })
   if (error) throw new Error(error.message)
   if (project_slug) revalidatePath(`/projects/${project_slug}`)
   else revalidatePath('/projects/[id]', 'page')
@@ -189,10 +187,8 @@ export async function reactivateBranchAction(formData: FormData): Promise<void> 
   const project_slug = formData.get('project_slug') as string
   if (!branch_id) return
   const supabase = await createServerClient()
-  const { error } = await supabase.from('branches')
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .update({ status: 'active', completed_at: null } as any)
-    .eq('id', branch_id)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).rpc('set_branch_status', { p_branch_id: branch_id, p_status: 'active' })
   if (error) throw new Error(error.message)
   if (project_slug) revalidatePath(`/projects/${project_slug}`)
   else revalidatePath('/projects/[id]', 'page')
