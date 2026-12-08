@@ -13,8 +13,7 @@ import { getRegisteredProjectMembers, type ProjectMemberOption } from '@/lib/pro
 import { getCalendarEntries } from '@/lib/calendar'
 import { autoStopOverdueTimer } from '@/lib/timer'
 import { ActivityCalendar } from '@/components/activity-calendar'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { CreateProjectDialog } from '@/components/create-project-dialog'
+import { Card, CardContent } from '@/components/ui/card'
 import { FirstProjectDialog } from '@/components/first-project-dialog'
 import { DashboardTimer } from '@/components/dashboard-timer'
 import { ManualTimeEntryForm } from '@/components/manual-time-entry-form'
@@ -101,43 +100,6 @@ export default async function DashboardPage() {
       {projects.length === 0 && (
         <FirstProjectDialog availableUsers={availableUsers} />
       )}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Mes projets</h2>
-            <p className="text-sm text-muted-foreground">
-              Accédez rapidement à vos projets actifs.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">
-              {projects.length} {projects.length === 1 ? 'projet' : 'projets'}
-            </span>
-            <CreateProjectDialog availableUsers={availableUsers} />
-          </div>
-        </div>
-
-        {projects.length === 0 ? (
-          <Card>
-            <CardContent className="py-10 text-center space-y-3">
-              <p className="text-sm font-medium">Vous n&apos;avez pas encore de projet.</p>
-              <p className="text-sm text-muted-foreground">
-                Créez votre premier projet pour commencer à suivre votre temps.
-              </p>
-              <div className="flex justify-center pt-1">
-                <CreateProjectDialog availableUsers={availableUsers} />
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </section>
-        )}
-      </section>
-
       {projects.length > 0 && (
         <>
           <div>
@@ -222,38 +184,5 @@ export default async function DashboardPage() {
 
 
     </div>
-  )
-}
-
-function ProjectCard({ project }: { project: ProjectWithMemberCount }) {
-  return (
-    <Link href={`/projects/${project.slug}`} className="block">
-      <Card className="h-full cursor-pointer transition-shadow hover:shadow-md">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            {project.color && (
-              <span className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: project.color }} />
-            )}
-            {project.name}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex items-center justify-between gap-2">
-          <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-              project.status === 'active'
-                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                : project.status === 'completed'
-                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
-                  : 'bg-muted text-muted-foreground'
-            }`}
-          >
-            {project.status === 'active' ? 'Actif' : project.status === 'completed' ? 'Terminé' : 'Archivé'}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {project.member_count} {project.member_count === 1 ? 'membre' : 'membres'}
-          </span>
-        </CardContent>
-      </Card>
-    </Link>
   )
 }

@@ -59,6 +59,7 @@ struct SidebarView: View {
     @ObservedObject var vm: DashboardViewModel
     @Binding var selection: SidebarItem?
     @StateObject private var profileVm = ProfileViewModel()
+    @State private var showNewProject = false
 
     var body: some View {
         List(selection: $selection) {
@@ -71,7 +72,7 @@ struct SidebarView: View {
                 }
             }
 
-            Section("Projets") {
+            Section {
                 if vm.isLoading {
                     ProgressView().controlSize(.small)
                 } else if vm.projects.isEmpty {
@@ -81,6 +82,16 @@ struct SidebarView: View {
                         Label(project.name, systemImage: "folder.fill")
                             .tag(SidebarItem.project(project))
                     }
+                }
+            } header: {
+                HStack {
+                    Text("Projets")
+                    Spacer()
+                    Button(action: { showNewProject = true }) {
+                        Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Nouveau projet")
                 }
             }
 
@@ -113,6 +124,99 @@ struct SidebarView: View {
             }
         }
         .task { await profileVm.load() }
+        .sheet(isPresented: $showNewProject) {
+            NewProjectSheet(vm: vm)
+        }
+    }
+}
+
+// ── Nouveau projet (popup) ────────────────────────────────────────────────────
+
+struct NewProjectSheet: View {
+    @ObservedObject var vm: DashboardViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var budget = ""
+    @State private var color: String? = nil
+    @State private var users: [ProjectMember] = []
+    @State private var selected: Set<String> = []
+    @State private var isCreating = false
+    @State private var error: String?
+
+    private var slug: String {
+        name.lowercased()
+            .replacing(/[^a-z0-9]+/, with: "-")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+    }
+    private var me: String? { SupabaseService.shared.getUserId() }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Nouveau projet").font(.system(size: 16, weight: .bold))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nom du projet").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                TextField("Ex. Planet Motorsport", text: $name).textFieldStyle(.roundedBorder)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Budget HT (€) — optionnel").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                TextField("Ex. 5000", text: $budget).textFieldStyle(.roundedBorder)
+            }
+            ColorPaletteView(selectedColor: $color, label: "Couleur (optionnel)")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Membres").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(Array(users.enumerated()), id: \.element.id) { idx, user in
+                            let isMe = user.id == me
+                            Toggle(isOn: Binding(
+                                get: { isMe || selected.contains(user.id) },
+                                set: { on in if on { selected.insert(user.id) } else { selected.remove(user.id) } }
+                            )) {
+                                HStack(spacing: 8) {
+                                    AvatarView(name: user.displayName, size: 22, colorIndex: idx)
+                                    Text(user.displayName).font(.system(size: 13))
+                                    if isMe { Text("(vous)").font(.system(size: 12)).foregroundStyle(Color.ttMuted) }
+                                    Spacer()
+                                }
+                            }
+                            .toggleStyle(.checkbox)
+                            .disabled(isMe)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                        }
+                    }
+                }
+                .frame(maxHeight: 180)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.ttBorder, lineWidth: 1))
+            }
+
+            if let err = error {
+                Text(err).font(.system(size: 11)).foregroundStyle(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button("Annuler") { dismiss() }.buttonStyle(.bordered)
+                Button(isCreating ? "…" : "Créer") {
+                    Task {
+                        isCreating = true; defer { isCreating = false }
+                        do {
+                            let b = Double(budget.replacingOccurrences(of: ",", with: "."))
+                            try await SupabaseService.shared.createProject(name: name, slug: slug, color: color, budgetHt: b, memberIds: Array(selected))
+                            await vm.load()
+                            dismiss()
+                        } catch { self.error = error.localizedDescription }
+                    }
+                }
+                .buttonStyle(.borderedProminent).tint(Color.ttAccent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || slug.isEmpty || isCreating)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+        .task { users = (try? await SupabaseService.shared.getAllUsers()) ?? [] }
     }
 }
 
@@ -122,13 +226,6 @@ struct DashboardHomeView: View {
     @ObservedObject var vm: DashboardViewModel
     let onSelectProject: (Project) -> Void
     @State private var showManualEntry = false
-    @State private var showCreateProject = false
-    @State private var newProjectName = ""
-    @State private var newProjectSlug = ""
-    @State private var newProjectColor: String? = nil
-    @State private var newProjectBudget = ""
-    @State private var isCreating = false
-    @State private var createError: String?
 
     var body: some View {
         ScrollView {
@@ -171,110 +268,6 @@ struct DashboardHomeView: View {
                     TTSectionLabel("Mon activité")
                     ActivityCalendarView()
                         .frame(minHeight: 350)
-                }
-
-                // ── Mes projets ───────────────────────────────────────────────
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        TTSectionLabel("Mes projets")
-                        Spacer()
-                        Button(action: { withAnimation { showCreateProject.toggle() } }) {
-                            HStack(spacing: 5) {
-                                Image(systemName: showCreateProject ? "minus" : "plus").font(.system(size: 10, weight: .bold))
-                                Text("Nouveau").font(.system(size: 11, weight: .semibold))
-                            }
-                            .foregroundStyle(Color.ttAccent)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Color.ttAccentBg)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    if showCreateProject {
-                        TTCard {
-                            VStack(alignment: .leading, spacing: 10) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Nom du projet").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                                    TextField("Nom du projet", text: $newProjectName)
-                                        .textFieldStyle(.roundedBorder)
-                                        .onChange(of: newProjectName) {
-                                            newProjectSlug = newProjectName.lowercased()
-                                                .replacing(/[^a-z0-9]+/, with: "-")
-                                                .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-                                        }
-                                }
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Budget HT (€) — optionnel").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ttMuted)
-                                    TextField("Ex. 5000", text: $newProjectBudget)
-                                        .textFieldStyle(.roundedBorder)
-                                }
-                                ColorPaletteView(selectedColor: $newProjectColor, label: "Couleur (optionnel)")
-                                if let err = createError {
-                                    Text(err).font(.system(size: 11)).foregroundStyle(.red)
-                                }
-                                HStack(spacing: 8) {
-                                    Button("Créer") {
-                                        Task {
-                                            isCreating = true; defer { isCreating = false }
-                                            do {
-                                                let budget = Double(newProjectBudget.replacingOccurrences(of: ",", with: "."))
-                                        try await SupabaseService.shared.createProject(name: newProjectName, slug: newProjectSlug, color: newProjectColor, budgetHt: budget)
-                                                newProjectName = ""; newProjectSlug = ""; newProjectColor = nil; newProjectBudget = ""
-                                                withAnimation { showCreateProject = false }
-                                                await vm.load()
-                                            } catch { createError = error.localizedDescription }
-                                        }
-                                    }
-                                    .buttonStyle(.borderedProminent).tint(Color.ttAccent)
-                                    .disabled(newProjectName.isEmpty || newProjectSlug.isEmpty || isCreating)
-                                    Button("Annuler") {
-                                        withAnimation { showCreateProject = false }
-                                        newProjectName = ""; newProjectSlug = ""; newProjectColor = nil
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
-                            }
-                        }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-
-                    if vm.projects.isEmpty && !vm.isLoading {
-                        TTCard {
-                            VStack(spacing: 12) {
-                                Image(systemName: "folder.badge.plus")
-                                    .font(.system(size: 32))
-                                    .foregroundStyle(Color.ttAccent)
-                                Text("Vous n'avez pas encore de projet")
-                                    .font(.system(size: 14, weight: .semibold))
-                                Text("Créez votre premier projet pour commencer à suivre votre temps.")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(Color.ttMuted)
-                                    .multilineTextAlignment(.center)
-                                Button(action: { withAnimation { showCreateProject = true } }) {
-                                    Text("Créer un projet")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 16).padding(.vertical, 8)
-                                        .background(Color.ttAccent)
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                        }
-                    } else {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                            ForEach(Array(vm.projects.enumerated()), id: \.element.id) { idx, project in
-                                Button { onSelectProject(project) } label: {
-                                    ProjectCardView(project: project, colorIndex: idx,
-                                                   summary: vm.completedProjectSummaries[project.id])
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
                 }
 
             }

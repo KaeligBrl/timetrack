@@ -9,6 +9,8 @@ import { createProjectAction } from '@/app/(app)/dashboard/actions'
 
 type Props = {
   availableUsers: ProjectMemberOption[]
+  /** Affiche un simple « + » (barre latérale) au lieu du bouton complet. */
+  compact?: boolean
 }
 
 function displayName(member: ProjectMemberOption) {
@@ -18,7 +20,7 @@ function displayName(member: ProjectMemberOption) {
     || 'Utilisateur sans nom'
 }
 
-export function CreateProjectDialog({ availableUsers }: Props) {
+export function CreateProjectDialog({ availableUsers, compact = false }: Props) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -40,9 +42,21 @@ export function CreateProjectDialog({ availableUsers }: Props) {
 
   return (
     <>
-      <Button type="button" onClick={() => setOpen(true)}>
-        + Nouveau projet
-      </Button>
+      {compact ? (
+        <button
+          type="button"
+          title="Nouveau projet"
+          aria-label="Nouveau projet"
+          onClick={() => setOpen(true)}
+          className="flex h-6 w-6 items-center justify-center rounded-md text-base text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          +
+        </button>
+      ) : (
+        <Button type="button" onClick={() => setOpen(true)}>
+          + Nouveau projet
+        </Button>
+      )}
 
       {open && (
         <div

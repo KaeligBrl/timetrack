@@ -5,6 +5,8 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getProjects } from '@/lib/queries'
 import { SidebarTimerButton } from '@/components/sidebar-timer-button'
 import { ActiveTimerBadge } from '@/components/active-timer-badge'
+import { CreateProjectDialog } from '@/components/create-project-dialog'
+import { getRegisteredProjectMembers } from '@/lib/project-members'
 import type { TimeEntry } from '@/types/database'
 
 interface SidebarProps {
@@ -20,6 +22,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   const projects = await getProjects(supabase)
+  const availableUsers = await getRegisteredProjectMembers(supabase).catch(() => [])
   const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle() : { data: null }
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
@@ -32,7 +35,28 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
       </div>
 
       <nav className="flex-1 space-y-2">
-        <Link href="/dashboard" className={linkClass}>Projets</Link>
+        <Link href="/dashboard" className={linkClass}>Dashboard</Link>
+
+        <div className="pt-2">
+          <div className="flex items-center justify-between px-3 pb-1">
+            <span className="text-xs font-semibold text-muted-foreground">Projets</span>
+            <CreateProjectDialog availableUsers={availableUsers} compact />
+          </div>
+          {projects.length === 0 ? (
+            <p className="px-3 py-1 text-xs text-muted-foreground">Aucun projet</p>
+          ) : (
+            projects.map((project) => (
+              <Link key={project.id} href={`/projects/${project.slug}`} className={`${linkClass} gap-2`}>
+                <span
+                  className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary"
+                  style={project.color ? { background: project.color } : undefined}
+                />
+                <span className="truncate">{project.name}</span>
+              </Link>
+            ))
+          )}
+        </div>
+
         <Link href="/profile" className={linkClass}>Mon profil</Link>
         <Link href="/settings" className={linkClass}>Paramètres</Link>
 

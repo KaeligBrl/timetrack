@@ -485,7 +485,7 @@ class SupabaseService: ObservableObject {
         }
     }
 
-    func createProject(name: String, slug: String, color: String? = nil, budgetHt: Double? = nil) async throws {
+    func createProject(name: String, slug: String, color: String? = nil, budgetHt: Double? = nil, memberIds: [String] = []) async throws {
         var req = URLRequest(url: URL(string: "\(baseURL)/rest/v1/projects")!)
         req.httpMethod = "POST"
         authHeaders().forEach { req.setValue($1, forHTTPHeaderField: $0) }
@@ -514,6 +514,9 @@ class SupabaseService: ObservableObject {
             memberReq.setValue("return=minimal", forHTTPHeaderField: "Prefer")
             memberReq.httpBody = try? JSONSerialization.data(withJSONObject: ["project_id": projectId, "user_id": userId])
             _ = try? await URLSession.shared.data(for: memberReq)
+            for memberId in Set(memberIds) where memberId != userId {
+                try await addProjectMember(projectId: projectId, userId: memberId)
+            }
         }
     }
 
