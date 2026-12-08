@@ -201,12 +201,10 @@ export default function Dashboard({ onSelectProject }: Props) {
     if (totalSeconds <= 0) { setSavingManual(false); return }
     const start = new Date(`${manualDate}T09:00:00`)
     const end = new Date(start.getTime() + totalSeconds * 1000)
-    await supabase.from('time_entries').insert({
-      branch_id: manualBranchId,
-      started_at: start.toISOString(),
-      ended_at: end.toISOString(),
-      duration_seconds: totalSeconds,
-      user_id: userId,
+    await supabase.rpc('create_manual_time_entry', {
+      p_branch_id: manualBranchId,
+      p_started_at: start.toISOString(),
+      p_ended_at: end.toISOString(),
     })
     setSavingManual(false)
     setShowManual(false)

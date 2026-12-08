@@ -181,14 +181,15 @@ export default function ProjectDetail({ project, onBack, onSelectBranch, current
     await loadHistory()
   }
 
-  async function saveManualEntry(branchId: string, hours: string, minutes: string, date: string, userId: string) {
+  async function saveManualEntry(branchId: string, hours: string, minutes: string, date: string, _userId: string) {
     const totalSeconds = (parseFloat(hours) || 0) * 3600 + (parseFloat(minutes) || 0) * 60
     if (totalSeconds <= 0) return
     const start = new Date(`${date}T09:00:00`)
     const end = new Date(start.getTime() + totalSeconds * 1000)
-    await supabase.from('time_entries').insert({
-      branch_id: branchId, started_at: start.toISOString(), ended_at: end.toISOString(),
-      duration_seconds: totalSeconds, user_id: userId,
+    await supabase.rpc('create_manual_time_entry', {
+      p_branch_id: branchId,
+      p_started_at: start.toISOString(),
+      p_ended_at: end.toISOString(),
     })
     await loadBranches()
     await loadHistory()
