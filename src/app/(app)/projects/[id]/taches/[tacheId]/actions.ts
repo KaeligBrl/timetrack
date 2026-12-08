@@ -131,3 +131,50 @@ export async function deleteBranchAction(formData: FormData): Promise<void> {
   revalidatePath(`/projects/${project_slug}`)
   redirect(`/projects/${project_slug}`)
 }
+
+type AnyRpc = (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>
+
+export async function setDueDateAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const due = ((formData.get('due_date') as string) || '').trim() || null
+  if (!branch_id) return
+  const supabase = await createServerClient()
+  await (supabase.rpc as unknown as AnyRpc).call(supabase, 'set_branch_due_date', { p_branch_id: branch_id, p_due_date: due })
+  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
+  revalidatePath('/dashboard')
+}
+
+export async function setEntryNoteAction(formData: FormData): Promise<void> {
+  const entry_id = formData.get('entry_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  const note = (formData.get('note') as string) ?? ''
+  if (!entry_id) return
+  const supabase = await createServerClient()
+  await (supabase.rpc as unknown as AnyRpc).call(supabase, 'set_entry_note', { p_entry_id: entry_id, p_note: note })
+  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+}
+
+export async function addCommentAction(formData: FormData): Promise<void> {
+  const branch_id = formData.get('branch_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const body = ((formData.get('body') as string) || '').trim()
+  if (!branch_id || !body) return
+  const supabase = await createServerClient()
+  const from = supabase.from as unknown as (t: string) => { insert: (v: Record<string, unknown>) => Promise<unknown> }
+  await from.call(supabase, 'branch_comments').insert({ branch_id, body })
+  revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
+}
+
+export async function deleteCommentAction(formData: FormData): Promise<void> {
+  const id = formData.get('comment_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  if (!id) return
+  const supabase = await createServerClient()
+  const from = supabase.from as unknown as (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<unknown> } }
+  await from.call(supabase, 'branch_comments').delete().eq('id', id)
+  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+}

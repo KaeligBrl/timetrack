@@ -1,3 +1,4 @@
+import { ProjectClientBar } from '@/components/project-client-bar'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
@@ -90,7 +91,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     }))
     const { data: entryRows } = await supabase
       .from('time_entries')
-      .select('branch_id, user_id, started_at, ended_at, duration_seconds, profiles(first_name, last_name, full_name, email)')
+      .select('branch_id, user_id, started_at, ended_at, duration_seconds, note, profiles(first_name, last_name, full_name, email)')
       .in('branch_id', branches.map((b) => b.id))
       .not('ended_at', 'is', null)
       .order('started_at', { ascending: true })
@@ -100,6 +101,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       started_at: string
       ended_at: string | null
       duration_seconds: number | null
+      note: string | null
       profiles: { first_name: string | null; last_name: string | null; full_name: string | null; email: string | null } | null
     }
     pdfEntries = ((entryRows ?? []) as unknown as EntryRow[]).map((e) => ({
@@ -107,6 +109,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       user_id: e.user_id,
       user_name: personName(e.profiles),
       started_at: e.started_at,
+      note: e.note,
       duration_seconds: e.duration_seconds && e.duration_seconds > 0
         ? e.duration_seconds
         : e.ended_at ? Math.max(0, Math.floor((new Date(e.ended_at).getTime() - new Date(e.started_at).getTime()) / 1000)) : 0,
@@ -201,6 +204,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           </div>
         </div>
       </div>
+
+      <ProjectClientBar projectId={project.id} projectSlug={project.slug} />
 
       <ProjectBudgetCard
         projectId={project.id}

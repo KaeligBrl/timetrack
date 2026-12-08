@@ -2,9 +2,9 @@ import { daysHoursToHours, formatAlloc, splitHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
-import type { Branch, BranchEntry, Member } from '../lib/types'
+import type { Branch, BranchComment, BranchEntry, Member } from '../lib/types'
 import { combineDateTime, displayName, formatDuration, manualEntryError, parseNum, toDateInput } from '../lib/types'
-import { BudgetBar, ColorPalette, ConfirmDialog, Modal } from './ui'
+import { Avatar, BudgetBar, ColorPalette, ConfirmDialog, Modal } from './ui'
 
 interface Props {
   branch: Branch
@@ -34,6 +34,12 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
   const [editDays, setEditDays] = useState(String(splitHours(branch.allocated_hours).days))
   const [editHours, setEditHours] = useState(String(splitHours(branch.allocated_hours).hours))
   const [editColor, setEditColor] = useState<string | null>(branch.color)
+  const [editDue, setEditDue] = useState(branch.due_date ?? '')
+  const [me, setMe] = useState<string | null>(null)
+  const [comments, setComments] = useState<BranchComment[]>([])
+  const [newComment, setNewComment] = useState('')
+  const [posting, setPosting] = useState(false)
+  const [noteEditing, setNoteEditing] = useState<{ id: string; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -55,6 +61,42 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
   }, [branch.id])
 
   useEffect(() => { loadEntries() }, [loadEntries])
+
+  const loadComments = useCallback(async () => {
+    try { setComments(await api.getComments(branch.id)) } catch { setComments([]) }
+  }, [branch.id])
+  useEffect(() => { loadComments(); api.getUserId().then(setMe) }, [loadComments])
+
+  async function postComment() {
+    const body = newComment.trim()
+    if (!body) return
+    setPosting(true)
+    try {
+      await api.addComment(branch.id, body)
+      setNewComment('')
+      await loadComments()
+    } catch (e) {
+      setError(`Commentaire non envoyé : ${e instanceof Error ? e.message : e}`)
+    } finally {
+      setPosting(false)
+    }
+  }
+
+  async function removeComment(id: string) {
+    try { await api.deleteComment(id); setComments(cs => cs.filter(c => c.id !== id)) } catch { /* */ }
+  }
+
+  async function saveNote() {
+    if (!noteEditing) return
+    const { id, text } = noteEditing
+    try {
+      await api.setEntryNote(id, text)
+      setEntries(es => es.map(e => e.id === id ? { ...e, note: text.trim() || null } : e))
+      setNoteEditing(null)
+    } catch (e) {
+      setError(`Note non enregistrée : ${e instanceof Error ? e.message : e}`)
+    }
+  }
 
   const logged = entries.reduce((s, e) => s + e.duration_seconds, 0) || branch.logged_seconds
   const allocated = branch.allocated_hours * 3600
@@ -88,6 +130,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
     setSaveSuccess(false)
     try {
       await api.updateBranch(branch.id, editName.trim(), h, editColor)
+      if ((editDue || null) !== (branch.due_date ?? null)) await api.setBranchDueDate(branch.id, editDue || null)
       setSaveSuccess(true)
     } catch (e) {
       setError(`Impossible de modifier : ${e instanceof Error ? e.message : e}`)
@@ -233,6 +276,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
           <legend>Modifier la tâche</legend>
           <label className="field"><span className="field-label-sm">Nom</span><input className="input" value={editName} onChange={e => setEditName(e.target.value)} /></label>
           <label className="field"><span className="field-label-sm">Temps alloué</span><div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={editDays} onChange={e => setEditDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={editHours} onChange={e => setEditHours(e.target.value)} /><span className="muted small">h</span></div></label>
+          <label className="field"><span className="field-label-sm">Échéance</span><div className="row gap6 align-center"><input className="input" type="date" value={editDue} onChange={e => setEditDue(e.target.value)} />{editDue && <button className="btn btn-plain btn-small" onClick={() => setEditDue('')}>Retirer</button>}</div></label>
           <ColorPalette value={editColor} onChange={changeColor} label="Couleur (optionnel)" />
           {error && <p className="error">{error}</p>}
           {saveSuccess && <p className="accent small">✓ Modifications enregistrées</p>}
@@ -248,7 +292,8 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
           ) : (
             <div>
               {entries.map(e => (
-                <div key={e.id} className="entry-line">
+                <div key={e.id} className="stack4">
+                <div className="entry-line">
                   <div className="stack2">
                     <span className="muted tiny-11">{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(e.started_at))}</span>
                     <span className="mono small">{timeFmt(e.started_at)} → {e.ended_at ? timeFmt(e.ended_at) : '—'}</span>
@@ -260,9 +305,43 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
                     {deletingEntryId === e.id ? '…' : '🗑'}
                   </button>
                 </div>
+                {noteEditing?.id === e.id ? (
+                  <div className="row gap6">
+                    <input className="input grow" autoFocus placeholder="ex. retours client v2" value={noteEditing.text}
+                      onChange={ev => setNoteEditing({ id: e.id, text: ev.target.value })}
+                      onKeyDown={ev => { if (ev.key === 'Enter') saveNote(); if (ev.key === 'Escape') setNoteEditing(null) }} />
+                    <button className="btn btn-accent btn-small" onClick={saveNote}>OK</button>
+                  </div>
+                ) : e.note ? (
+                  <button className="entry-note" disabled={e.user_id !== me} onClick={() => setNoteEditing({ id: e.id, text: e.note ?? '' })}>📝 {e.note}</button>
+                ) : e.user_id === me ? (
+                  <button className="entry-note muted" onClick={() => setNoteEditing({ id: e.id, text: '' })}>+ note</button>
+                ) : null}
+                </div>
               ))}
             </div>
           )}
+        </fieldset>
+
+        <fieldset className="group">
+          <legend>Commentaires ({comments.length})</legend>
+          {comments.length === 0 && <span className="muted small">Aucun commentaire pour l'instant.</span>}
+          {comments.map(c => (
+            <div key={c.id} className="comment">
+              <Avatar name={c.user_name} size={24} hex={c.user_color} />
+              <div className="stack2 grow">
+                <span className="tiny-11"><strong>{c.user_name}</strong> <span className="muted">· {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(c.created_at))}</span></span>
+                <span className="small comment-body">{c.body}</span>
+              </div>
+              {c.user_id === me && <button className="icon-btn muted" title="Supprimer" onClick={() => removeComment(c.id)}>✕</button>}
+            </div>
+          ))}
+          <div className="row gap6">
+            <textarea className="input grow" rows={2} placeholder="Écrire un commentaire…" value={newComment}
+              onChange={e => setNewComment(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) postComment() }} />
+            <button className="btn btn-accent" disabled={posting || !newComment.trim()} onClick={postComment}>{posting ? '…' : 'Envoyer'}</button>
+          </div>
         </fieldset>
 
         {status !== 'completed' && (

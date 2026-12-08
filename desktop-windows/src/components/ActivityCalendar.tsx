@@ -87,6 +87,7 @@ export default function ActivityCalendar({ projectId }: { projectId?: string }) 
   const [dayEndHour, setDayEndHour] = useState(18)
   const [weekStartName, setWeekStartName] = useState('monday')
   const [weekEndName, setWeekEndName] = useState('friday')
+  const [dues, setDues] = useState<api.OverviewBranch[]>([])
   const [editing, setEditing] = useState<{ block: Block; day: Date; x: number; y: number } | null>(null)
 
   useEffect(() => {
@@ -119,6 +120,17 @@ export default function ActivityCalendar({ projectId }: { projectId?: string }) 
   }, [mode, weekStart, monthDate, ownOnly, projectId])
 
   useEffect(() => { load() }, [load, version])
+
+  useEffect(() => {
+    api.getOverviewBranches()
+      .then(bs => setDues(bs.filter(b => b.due_date && b.status !== 'completed' && (!projectId || b.project_id === projectId))))
+      .catch(() => setDues([]))
+  }, [projectId, version])
+
+  const dueFor = useCallback((day: Date) => {
+    const k = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+    return dues.filter(b => b.due_date === k)
+  }, [dues])
 
   const weekDays = useMemo(() => {
     const s = DAY_ORDER[weekStartName] ?? 1
@@ -189,11 +201,12 @@ export default function ActivityCalendar({ projectId }: { projectId?: string }) 
           dayStartHour={dayStartHour}
           dayEndHour={dayEndHour}
           blocksFor={blocksFor}
+          dueFor={dueFor}
           onEdit={(block, day, x, y) => setEditing({ block, day, x, y })}
           onExtend={extendBlock}
         />
       ) : (
-        <MonthView monthDate={monthDate} blocksFor={blocksFor} />
+        <MonthView monthDate={monthDate} blocksFor={blocksFor} dueFor={dueFor} />
       )}
 
       {editing && (
@@ -209,7 +222,8 @@ export default function ActivityCalendar({ projectId }: { projectId?: string }) 
 
 // ── Semaine ───────────────────────────────────────────────────────────────────
 
-function WeekView({ days, dayStartHour, dayEndHour, blocksFor, onEdit, onExtend }: {
+function WeekView({ days, dayStartHour, dayEndHour, blocksFor, dueFor, onEdit, onExtend }: {
+  dueFor: (d: Date) => api.OverviewBranch[]
   days: Date[]
   dayStartHour: number
   dayEndHour: number
@@ -232,6 +246,11 @@ function WeekView({ days, dayStartHour, dayEndHour, blocksFor, onEdit, onExtend 
           return (
             <div key={d.toISOString()} className={`week-head-day${sameDay(d, today) ? ' today' : ''}`}>
               {s.charAt(0).toUpperCase() + s.slice(1)}
+              {dueFor(d).length > 0 && (
+                <div className="week-due">
+                  {dueFor(d).map(b => <span key={b.id} className={`due-chip${d < new Date(new Date().toDateString()) ? ' late' : ''}`} title={`Échéance : ${b.name} · ${b.project_name}`}>⚑ {b.name}</span>)}
+                </div>
+              )}
             </div>
           )
         })}
@@ -442,7 +461,7 @@ function BlockEditPopover({ block, day, x, y, onClose, onSaved }: {
 
 // ── Mois ──────────────────────────────────────────────────────────────────────
 
-function MonthView({ monthDate, blocksFor }: { monthDate: Date; blocksFor: (d: Date) => Block[] }) {
+function MonthView({ monthDate, blocksFor, dueFor }: { monthDate: Date; blocksFor: (d: Date) => Block[]; dueFor: (d: Date) => api.OverviewBranch[] }) {
   const first = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1)
   const offset = (first.getDay() + 6) % 7
   const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate()
@@ -468,6 +487,7 @@ function MonthView({ monthDate, blocksFor }: { monthDate: Date; blocksFor: (d: D
                 <span className={`month-num${isToday ? ' today' : ''}`}>{day.getDate()}</span>
                 {total > 0 && <span className="mono muted tiny">{formatCompact(total)}</span>}
               </div>
+              {dueFor(day).map(b => <span key={b.id} className="due-chip" title={`Échéance : ${b.name} · ${b.project_name}`}>⚑ {b.name}</span>)}
               {blocks.slice(0, 3).map(b => {
                 const c = resolvedColor(b.branchColor, b.branchName)
                 return (

@@ -19,6 +19,7 @@ export interface PdfEntry {
   user_name: string
   started_at: string
   duration_seconds: number
+  note?: string | null
 }
 type Project = PdfProject
 type Branch = PdfBranch
@@ -250,7 +251,24 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
       columnStyles: { 1: { cellWidth: 22 }, 2: { cellWidth: 26 }, 3: { cellWidth: 18 } },
       didParseCell: data => { if (data.column.index >= 1) data.cell.styles.halign = 'right' },
     })
-    y = ((doc as WithTable).lastAutoTable?.finalY ?? y) + 10
+    y = ((doc as WithTable).lastAutoTable?.finalY ?? y) + 4
+
+    const notes = entries.filter(e => e.branch_id === t.branch.id && e.note)
+    if (notes.length) {
+      if (y > pageH - 30) { doc.addPage(); y = 20 }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...MUTED)
+      doc.text('NOTES', M + 4, y + 3)
+      doc.setFont('helvetica', 'normal')
+      y += 7
+      for (const n of notes) {
+        const line = doc.splitTextToSize(`${date(n.started_at)} · ${clean(n.user_name)} — ${clean(n.note ?? '')}`, W - 2 * M - 8) as string[]
+        if (y + line.length * 4 > pageH - 16) { doc.addPage(); y = 20 }
+        doc.setFontSize(8.5); doc.setTextColor(...TEXT)
+        doc.text(line, M + 4, y)
+        y += line.length * 4 + 1
+      }
+    }
+    y += 6
   })
 
   // ── Pied de page ───────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { dueInfo } from '../lib/due'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
@@ -14,12 +15,20 @@ interface Props {
   onProjectsChanged: () => Promise<void>
 }
 
-export default function Dashboard({ projects, loadingProjects, onProjectsChanged }: Props) {
+export default function Dashboard({ projects, loadingProjects, onSelectProject, onProjectsChanged }: Props) {
   const { version } = useTimer()
   const [todaySeconds, setTodaySeconds] = useState(0)
   const [weekSeconds, setWeekSeconds] = useState(0)
   const [showManual, setShowManual] = useState(false)
   const [dismissedOnboarding, setDismissedOnboarding] = useState(false)
+  const [dues, setDues] = useState<api.OverviewBranch[]>([])
+
+  useEffect(() => {
+    api.getOverviewBranches().then(bs => setDues(
+      bs.filter(b => b.status !== 'completed' && b.due_date && (dueInfo(b.due_date)?.days ?? 99) <= 7)
+        .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? '')),
+    )).catch(() => setDues([]))
+  }, [version])
 
   const loadKpis = useCallback(async () => {
     try {
@@ -56,6 +65,31 @@ export default function Dashboard({ projects, loadingProjects, onProjectsChanged
         <KpiCard label="Cette semaine" value={formatKpi(weekSeconds)} icon="▦" />
         <KpiCard label="Projets actifs" value={String(projects.length)} icon="▰" />
       </div>
+
+      {dues.length > 0 && (
+        <section className="stack10">
+          <SectionLabel>Échéances · en retard et 7 prochains jours</SectionLabel>
+          <Card>
+            <div className="stack8">
+              {dues.map(b => {
+                const d = dueInfo(b.due_date)!
+                const p = projects.find(x => x.id === b.project_id)
+                const pct = b.allocated_hours > 0 ? Math.round((b.logged_seconds / 3600 / b.allocated_hours) * 100) : 0
+                return (
+                  <button key={b.id} className="due-row" onClick={() => p && onSelectProject(p)}>
+                    <span className={`due-chip${d.late ? ' late' : ''}`}>⚑ {d.label}</span>
+                    <span className="strong small ellipsis">{b.name}</span>
+                    <span className="muted small ellipsis">{b.project_name}</span>
+                    <div className="spacer" />
+                    {b.assignees.map(a => <span key={a.id} className="cal-dot" title={a.name} style={{ background: a.color ?? '#999' }} />)}
+                    <span className="mono tiny-11 muted">{pct}%</span>
+                  </button>
+                )
+              })}
+            </div>
+          </Card>
+        </section>
+      )}
 
       <section className="stack10">
         <SectionLabel>Mon activité</SectionLabel>

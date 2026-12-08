@@ -1,3 +1,4 @@
+import { DueList } from '@/components/due-list'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
@@ -122,6 +123,8 @@ export default async function DashboardPage() {
           </div>
         </>
       )}
+
+      <DueList />
 
       <ActivityCalendar entries={calendarEntries} currentUserId={user?.id ?? ''} />
 

@@ -17,7 +17,7 @@ import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction, assignToBranchAction } from './actions'
+import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction, assignToBranchAction, setDueDateAction, setEntryNoteAction, addCommentAction, deleteCommentAction } from './actions'
 import { reactivateBranchAction } from '@/app/(app)/projects/[id]/actions'
 import { getProjectMembers } from '@/lib/project-members'
 import { ColorPaletteAutoSave } from '@/components/color-palette-autosave'
@@ -59,6 +59,24 @@ export default async function TacheDetailPage({ params }: Props) {
   ])
   const canEdit = user?.id === branch.project.created_by
 
+  // Échéance, notes de session, commentaires (colonnes hors types générés)
+  const untyped = supabase as unknown as { from: (t: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [{ data: dueRow }, { data: noteRows }, { data: commentRows }] = await Promise.all([
+    untyped.from('branches').select('due_date').eq('id', tacheId).maybeSingle(),
+    untyped.from('time_entries').select('id, note').eq('branch_id', tacheId),
+    untyped.from('branch_comments').select('id, user_id, body, created_at').eq('branch_id', tacheId).order('created_at'),
+  ])
+  const dueDate: string | null = dueRow?.due_date ?? null
+  const notes = new Map<string, string | null>(((noteRows ?? []) as { id: string; note: string | null }[]).map((n) => [n.id, n.note]))
+  const comments = (commentRows ?? []) as { id: string; user_id: string; body: string; created_at: string }[]
+  const authorIds = [...new Set(comments.map((c) => c.user_id))]
+  const { data: authorRows } = authorIds.length
+    ? await untyped.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', authorIds)
+    : { data: [] }
+  const authors = new Map<string, { name: string; color: string | null }>(((authorRows ?? []) as { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null; color: string | null }[])
+    .map((p) => [p.id, { name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Membre', color: p.color }]))
+  const today = new Date().toISOString().slice(0, 10)
+
   const assignedIds = new Set(branch.branch_assignments.map((a) => a.user_id))
   const unassignedMembers = projectMembers.filter((m) => !assignedIds.has(m.id))
 
@@ -71,6 +89,14 @@ export default async function TacheDetailPage({ params }: Props) {
         </Link>
         <h1 className="text-2xl font-semibold">{branch.name}</h1>
         <p className="text-sm text-muted-foreground">Tâche · {branch.project.name}</p>
+        <form action={setDueDateAction} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <input type="hidden" name="branch_id" value={tacheId} />
+          <input type="hidden" name="project_slug" value={projectSlug} />
+          <span className="text-muted-foreground">⚑ Échéance</span>
+          <Input type="date" name="due_date" defaultValue={dueDate ?? ''} className="h-8 w-40" />
+          <Button type="submit" size="sm" variant="outline">Enregistrer</Button>
+          {dueDate && dueDate < today && branch.status !== 'completed' && <span className="rounded bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">En retard</span>}
+        </form>
       </div>
 
       {/* Budget */}
@@ -216,6 +242,7 @@ export default async function TacheDetailPage({ params }: Props) {
                   <th className="px-4 py-2 text-left font-medium text-muted-foreground">Fin</th>
                   <th className="px-4 py-2 text-left font-medium text-muted-foreground">Membre</th>
                   <th className="px-4 py-2 text-right font-medium text-muted-foreground">Durée</th>
+                  <th className="px-4 py-2 text-left font-medium text-muted-foreground">Note</th>
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
@@ -234,6 +261,19 @@ export default async function TacheDetailPage({ params }: Props) {
                         <td className="px-4 py-2 font-mono">{end ? fmt(end) : '—'}</td>
                         <td className="px-4 py-2">{session.user.full_name ?? session.user.email ?? '—'}</td>
                         <td className="px-4 py-2 text-right font-mono">{formatSeconds(entry.duration_seconds ?? 0)}</td>
+                        <td className="px-4 py-2">
+                          {session.user.id === user?.id ? (
+                            <form action={setEntryNoteAction} className="flex gap-1">
+                              <input type="hidden" name="entry_id" value={entry.id} />
+                              <input type="hidden" name="project_slug" value={projectSlug} />
+                              <input type="hidden" name="tache_id" value={tacheId} />
+                              <Input name="note" defaultValue={notes.get(entry.id) ?? ''} placeholder="+ note" className="h-7 min-w-32 text-xs" />
+                              <Button type="submit" variant="ghost" size="sm" className="h-7 px-2 text-xs">OK</Button>
+                            </form>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">{notes.get(entry.id) ?? ''}</span>
+                          )}
+                        </td>
                         <td className="px-4 py-2 text-right">
                           <form action={deleteTimeEntryAction}>
                             <input type="hidden" name="entry_id" value={entry.id} />
@@ -253,6 +293,42 @@ export default async function TacheDetailPage({ params }: Props) {
           </div>
         </section>
       )}
+
+      {/* Commentaires */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Commentaires ({comments.length})</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {comments.length === 0 && <p className="text-sm text-muted-foreground">Aucun commentaire pour l&apos;instant.</p>}
+          {comments.map((c) => {
+            const a = authors.get(c.user_id)
+            return (
+              <div key={c.id} className="flex items-start gap-2">
+                <span className="mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a?.color ?? '#94a3b8' }} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs"><span className="font-semibold">{a?.name ?? 'Membre'}</span> <span className="text-muted-foreground">· {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(c.created_at))}</span></p>
+                  <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
+                </div>
+                {c.user_id === user?.id && (
+                  <form action={deleteCommentAction}>
+                    <input type="hidden" name="comment_id" value={c.id} />
+                    <input type="hidden" name="project_slug" value={projectSlug} />
+                    <input type="hidden" name="tache_id" value={tacheId} />
+                    <Button type="submit" variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground">✕</Button>
+                  </form>
+                )}
+              </div>
+            )
+          })}
+          <form action={addCommentAction} className="flex gap-2">
+            <input type="hidden" name="branch_id" value={tacheId} />
+            <input type="hidden" name="project_slug" value={projectSlug} />
+            <textarea name="body" required rows={2} placeholder="Écrire un commentaire…" className="flex-1 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm" />
+            <Button type="submit" size="sm">Envoyer</Button>
+          </form>
+        </CardContent>
+      </Card>
 
       {/* Supprimer */}
       {canEdit && (

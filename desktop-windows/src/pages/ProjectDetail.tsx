@@ -1,3 +1,6 @@
+import { dueInfo } from '../lib/due'
+import { WEB_URL } from '../lib/config'
+import type { Client } from '../lib/types'
 import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
@@ -119,6 +122,8 @@ export default function ProjectDetail({ project, onExit }: Props) {
       </div>
       {error && <p className="error">{error}</p>}
       {exportedPath && <p className="small text-green">PDF enregistré : {exportedPath}</p>}
+
+      <ProjectClientBar project={project} />
 
       <ProjectBudgetSection branches={branches} taux={taux} />
 
@@ -404,7 +409,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
             <div className="row gap11 grow min0">
               <Avatar name={firstAssignee ? assigneeName(firstAssignee) : branch.name} size={34} colorIndex={colorIndex} hex={firstAssignee?.profiles?.color ?? branch.color} />
               <div className="stack2 min0">
-                <span className="branch-name">{branch.name}</span>
+                <span className="row gap6 align-center"><span className="branch-name">{branch.name}</span>{(() => { const d = dueInfo(branch.due_date, branch.status === 'completed'); return d ? <span className={`due-chip${d.late ? ' late' : ''}`}>⚑ {d.label}</span> : null })()}</span>
                 <span className="muted small">{firstAssignee ? assigneeName(firstAssignee) : 'Non assigné'}</span>
               </div>
             </div>
@@ -798,5 +803,60 @@ function EditProjectModal({ open, project, onClose, onSaved }: { open: boolean; 
         </div>
       </div>
     </Modal>
+  )
+}
+
+// ── Client & lien de suivi ────────────────────────────────────────────────────
+
+function ProjectClientBar({ project }: { project: Project }) {
+  const [clients, setClients] = useState<Client[]>([])
+  const [clientId, setClientId] = useState<string>(project.client_id ?? '')
+  const [token, setToken] = useState<string | null>(project.share_token ?? null)
+  const [copied, setCopied] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => { api.getClients().then(setClients).catch(() => setClients([])) }, [])
+
+  async function changeClient(id: string) {
+    setClientId(id)
+    setErr(null)
+    try { await api.setProjectClient(project.id, id || null) } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
+  }
+
+  async function toggleShare() {
+    setErr(null)
+    try { setToken(await api.setProjectShare(project.id, !token)) } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
+  }
+
+  const link = token ? `${WEB_URL}/suivi/${token}` : ''
+  async function copy() {
+    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* */ }
+  }
+
+  const client = clients.find(c => c.id === clientId)
+  return (
+    <Card>
+      <div className="row gap16 wrap align-center">
+        <label className="row gap8 align-center">
+          <span className="mini-label">Client</span>
+          <select className="input" value={clientId} onChange={e => changeClient(e.target.value)}>
+            <option value="">— Aucun —</option>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        {client?.tjm != null && <span className="pill-muted">TJM {client.tjm.toLocaleString('fr-FR')} €/j</span>}
+        <div className="spacer" />
+        {token ? (
+          <div className="row gap6 align-center">
+            <input className="input share-input" readOnly value={link} onFocus={e => e.currentTarget.select()} />
+            <button className="btn btn-soft btn-small" onClick={copy}>{copied ? '✓ Copié' : 'Copier'}</button>
+            <button className="btn btn-bordered btn-small tint-red" onClick={toggleShare}>Couper</button>
+          </div>
+        ) : (
+          <button className="btn btn-bordered btn-small" onClick={toggleShare}>🔗 Créer un lien de suivi client</button>
+        )}
+      </div>
+      {err && <p className="error">{err}</p>}
+    </Card>
   )
 }

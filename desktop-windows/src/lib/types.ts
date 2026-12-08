@@ -6,6 +6,27 @@ export interface Project {
   color: string | null
   completed_at: string | null
   budget_ht: number | null
+  client_id?: string | null
+  share_token?: string | null
+}
+
+export interface Client {
+  id: string
+  name: string
+  contact_name: string | null
+  email: string | null
+  phone: string | null
+  tjm: number | null
+  notes: string | null
+}
+
+export interface BranchComment {
+  id: string
+  user_id: string
+  user_name: string
+  user_color: string | null
+  body: string
+  created_at: string
 }
 
 export interface BranchAssignment {
@@ -27,6 +48,7 @@ export interface Branch {
   budget_ht: number | null
   status: string
   completed_at: string | null
+  due_date?: string | null
   logged_seconds: number
   branch_assignments: BranchAssignment[]
 }
@@ -63,6 +85,8 @@ export interface BranchEntry {
   ended_at: string | null
   duration_seconds: number
   user_name: string
+  user_id?: string
+  note?: string | null
 }
 
 export interface CalendarEntry {

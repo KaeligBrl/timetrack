@@ -226,3 +226,25 @@ export async function deleteProjectAction(formData: FormData): Promise<void> {
   revalidatePath('/dashboard')
   redirect('/dashboard')
 }
+
+type AnyRpc2 = (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>
+
+export async function setProjectClientAction(formData: FormData): Promise<void> {
+  const project_id = formData.get('project_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const client_id = (formData.get('client_id') as string) || null
+  if (!project_id) return
+  const supabase = await createServerClient()
+  await (supabase.rpc as unknown as AnyRpc2).call(supabase, 'set_project_client', { p_project_id: project_id, p_client_id: client_id })
+  revalidatePath(`/projects/${project_slug}`)
+}
+
+export async function setProjectShareAction(formData: FormData): Promise<void> {
+  const project_id = formData.get('project_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const enable = formData.get('enable') === '1'
+  if (!project_id) return
+  const supabase = await createServerClient()
+  await (supabase.rpc as unknown as AnyRpc2).call(supabase, 'set_project_share', { p_project_id: project_id, p_enable: enable })
+  revalidatePath(`/projects/${project_slug}`)
+}

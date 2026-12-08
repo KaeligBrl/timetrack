@@ -15,6 +15,8 @@ import ProjectDetail from './pages/ProjectDetail'
 import ProjectsPage from './pages/ProjectsPage'
 import ChangelogModal from './components/ChangelogModal'
 import TrayTimer from './components/TrayTimer'
+import Assistant from './components/Assistant'
+import ReportsPage from './pages/ReportsPage'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
 import ProfilePage from './pages/ProfilePage'
@@ -26,6 +28,7 @@ type View =
   | { type: 'profile' }
   | { type: 'settings' }
   | { type: 'projects' }
+  | { type: 'reports' }
   | { type: 'project'; project: Project }
 
 export default function App() {
@@ -148,6 +151,7 @@ function MainWindow() {
           </div>
 
           <div className="nav-section">
+            <NavItem icon="▤" label="Rapports" active={view.type === 'reports'} onClick={() => setView({ type: 'reports' })} />
             <NavItem icon="◉" label="Mon profil" active={view.type === 'profile'} onClick={() => setView({ type: 'profile' })} />
             <NavItem icon="⚙" label="Paramètres" active={view.type === 'settings'} onClick={() => setView({ type: 'settings' })} />
           </div>
@@ -199,12 +203,14 @@ function MainWindow() {
             onNewProject={() => setShowNewProject(true)}
           />
         )}
+        {view.type === 'reports' && <ReportsPage />}
         {view.type === 'timer' && <TimerPage projects={projects} loadingProjects={loadingProjects} />}
         {view.type === 'profile' && <ProfilePage onSignOut={() => supabase.auth.signOut()} onProfileSaved={loadProfile} />}
         {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} onProfileSaved={loadProfile} />}
       </main>
 
       <TrayTimer />
+      <Assistant />
 
       <ChangelogModal
         open={showChangelog}
