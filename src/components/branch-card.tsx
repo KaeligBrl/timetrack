@@ -1,4 +1,5 @@
 'use client'
+import { HOURS_PER_DAY } from '@/lib/days'
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, useTransition } from 'react'
@@ -314,7 +315,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
                   <div>
                     <p className="text-[10px] text-muted-foreground">Taux effectif</p>
                     <p className={`text-sm font-semibold ${tauxEffectifBetter ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
-                      {formatEur(tauxEffectif)}/h
+                      {formatEur(tauxEffectif)}/h · {formatEur(tauxEffectif * HOURS_PER_DAY)}/j
                     </p>
                   </div>
                 )}

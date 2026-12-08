@@ -1,4 +1,5 @@
 'use client'
+import { HOURS_PER_DAY } from '@/lib/days'
 
 import { useState, useTransition } from 'react'
 import { Button } from '@/components/ui/button'
@@ -91,7 +92,7 @@ export function ProjectBudgetCard({
           {tauxCible > 0 && (
             <div>
               <p className="text-xs text-muted-foreground">Taux cible</p>
-              <p className="text-xl font-bold">{formatEur(tauxCible)}/h</p>
+              <p className="text-xl font-bold">{formatEur(tauxCible)}/h · {formatEur(tauxCible * HOURS_PER_DAY)}/j</p>
             </div>
           )}
         </div>

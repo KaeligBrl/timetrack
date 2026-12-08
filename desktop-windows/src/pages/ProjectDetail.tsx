@@ -1,3 +1,4 @@
+import { HOURS_PER_DAY, toHours, type AllocUnit } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
@@ -270,7 +271,7 @@ function ProjectBudgetSection({ branches, taux }: { branches: Branch[]; taux: nu
             <div className="stack2"><span className="mini-label">HT</span><span className="budget-number">{formatEur(totalHt)}</span></div>
             <div className="stack2"><span className="mini-label">TTC (20%)</span><span className="budget-number muted">{formatEur(totalHt * 1.2)}</span></div>
             {tauxCible > 0 && (
-              <div className="stack2"><span className="mini-label">Taux cible</span><span className="budget-number">{formatEur(tauxCible)}/h</span></div>
+              <div className="stack2"><span className="mini-label">Taux cible</span><span className="budget-number">{formatEur(tauxCible)}/h · {formatEur(tauxCible * HOURS_PER_DAY)}/j</span></div>
             )}
           </div>
         ) : (
@@ -543,7 +544,7 @@ function BranchBudgetRow({ branch, taux, onChanged }: { branch: Branch; taux: nu
             <div className="stack1"><span className="muted tiny">HT</span><span className="strong">{formatEur(branch.budget_ht)}</span></div>
             <div className="stack1"><span className="muted tiny">TTC</span><span className="muted">{formatEur(branch.budget_ht * 1.2)}</span></div>
             {tauxEffectif != null && (
-              <div className="stack1"><span className="muted tiny">Taux effectif</span><span className={`strong small ${better ? 'text-green' : 'text-red'}`}>{formatEur(tauxEffectif)}/h</span></div>
+              <div className="stack1"><span className="muted tiny">Taux effectif</span><span className={`strong small ${better ? 'text-green' : 'text-red'}`}>{formatEur(tauxEffectif)}/h · {formatEur(tauxEffectif * HOURS_PER_DAY)}/j</span></div>
             )}
           </div>
           {hasRenta && (
@@ -572,6 +573,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
   const [expanded, setExpanded] = useState(false)
   const [name, setName] = useState('')
   const [hours, setHours] = useState('')
+  const [unit, setUnit] = useState<AllocUnit>('h')
   const [budget, setBudget] = useState('')
   const [assignee, setAssignee] = useState('')
   const [color, setColor] = useState<string | null>(null)
@@ -586,7 +588,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
     setError(null)
     setSuccess(false)
     try {
-      const id = await api.createBranch(projectId, name.trim(), h, color, parseNum(budget))
+      const id = await api.createBranch(projectId, name.trim(), toHours(h, unit), color, parseNum(budget))
       if (assignee) await api.assignUserToBranch(id, assignee).catch(() => undefined)
       setName(''); setHours(''); setBudget(''); setAssignee(''); setColor(null)
       setSuccess(true)
@@ -610,8 +612,8 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
               <Field label="Nom" style={{ flex: 1 }}>
                 <input className="input" placeholder="Nom de la tâche" value={name} onChange={e => setName(e.target.value)} />
               </Field>
-              <Field label="Heures allouées" style={{ width: 120 }}>
-                <input className="input" placeholder="ex. 10" value={hours} onChange={e => setHours(e.target.value)} />
+              <Field label="Temps alloué" style={{ width: 190 }}>
+                <div className="row gap6"><input className="input" placeholder="ex. 10" value={hours} onChange={e => setHours(e.target.value)} /><select className="input" style={{ width: 80 }} value={unit} onChange={e => setUnit(e.target.value as AllocUnit)}><option value="h">heures</option><option value="j">jours</option></select></div>
               </Field>
               <Field label="Budget HT (€)" style={{ width: 120 }}>
                 <input className="input" placeholder="ex. 1500" value={budget} onChange={e => setBudget(e.target.value)} />

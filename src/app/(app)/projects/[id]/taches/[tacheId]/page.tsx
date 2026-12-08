@@ -1,3 +1,4 @@
+import { formatAlloc } from '@/lib/days'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -79,8 +80,8 @@ export default async function TacheDetailPage({ params }: Props) {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Heures allouées</span>
-            <span className="font-mono font-medium">{branch.allocated_hours ?? 0}h</span>
+            <span className="text-muted-foreground">Temps alloué</span>
+            <span className="font-mono font-medium">{formatAlloc(branch.allocated_hours ?? 0)}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Consommé</span>
@@ -185,8 +186,8 @@ export default async function TacheDetailPage({ params }: Props) {
                 <Input name="name" defaultValue={branch.name} required />
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">
-                Heures allouées
-                <Input name="allocated_hours" type="number" min="0" step="0.5" defaultValue={branch.allocated_hours ?? 0} required />
+                Temps alloué
+                <div className="flex gap-2"><Input name="allocated_hours" type="number" min="0" step="0.5" defaultValue={branch.allocated_hours ?? 0} required /><select name="allocated_unit" defaultValue="h" className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"><option value="h">heures</option><option value="j">jours</option></select></div>
               </label>
               <Button type="submit">Enregistrer</Button>
             </form>

@@ -257,7 +257,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               <form action={createBranchFormAction} className="flex flex-col gap-3">
                 <input type="hidden" name="project_id" value={projectWithStats.id} />
                 <Input name="name" placeholder="Nom de la tâche" required />
-                <Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Heures allouées" required />
+                <div className="flex gap-2"><Input name="allocated_hours" type="number" min="0" step="0.5" placeholder="Temps alloué" required /><select name="allocated_unit" defaultValue="h" className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"><option value="h">heures</option><option value="j">jours</option></select></div>
                 <Input name="budget_ht" type="number" min="0" step="0.01" placeholder="Budget HT (€) — optionnel" />
                 <select name="assigned_user_id" required defaultValue="" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
                   <option value="" disabled>Sélectionner un membre…</option>
