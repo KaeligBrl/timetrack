@@ -69,9 +69,13 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
       <div className="space-y-1">
         {user && <p className="truncate px-3 py-1 text-xs text-muted-foreground">{displayName}</p>}
-        <p className="px-3 text-[10px] text-muted-foreground" title={commitSha ?? undefined}>
-          SheTime web · {commitSha ? commitSha.slice(0, 7) : 'dev'}
-        </p>
+        <Link
+          href="/nouveautes"
+          className="block px-3 text-[10px] text-muted-foreground hover:text-foreground hover:underline"
+          title="Voir les nouveautés"
+        >
+          SheTime web · {commitSha ? commitSha.slice(0, 7) : 'dev'} — Nouveautés
+        </Link>
         <form action={signOut}>
           <Button type="submit" variant="ghost" className="w-full justify-start text-muted-foreground">
             Se déconnecter

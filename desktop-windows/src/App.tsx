@@ -13,6 +13,7 @@ import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
 import ProjectsPage from './pages/ProjectsPage'
+import ChangelogModal from './components/ChangelogModal'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
 import ProfilePage from './pages/ProfilePage'
@@ -58,6 +59,12 @@ function MainWindow() {
   const [updating, setUpdating] = useState(false)
   const [showNewProject, setShowNewProject] = useState(false)
   const [appVersion, setAppVersion] = useState<string | null>(null)
+  const [showChangelog, setShowChangelog] = useState(false)
+
+  async function installUpdate() {
+    setUpdating(true)
+    await invoke('install_update').catch(() => setUpdating(false))
+  }
 
   useEffect(() => { getVersion().then(setAppVersion).catch(() => undefined) }, [])
 
@@ -137,10 +144,7 @@ function MainWindow() {
           <button
             className="btn-update"
             disabled={updating}
-            onClick={async () => {
-              setUpdating(true)
-              await invoke('install_update').catch(() => setUpdating(false))
-            }}
+            onClick={installUpdate}
           >
             {updating ? 'Installation…' : `↑ Mise à jour v${updateVersion}`}
           </button>
@@ -151,7 +155,11 @@ function MainWindow() {
           <span className="sidebar-user">{userName}</span>
           <button className="icon-btn" title="Se déconnecter" onClick={() => supabase.auth.signOut()}>⇥</button>
         </div>
-        {appVersion && <div className="sidebar-version">SheTime v{appVersion}</div>}
+        {appVersion && (
+          <button className="sidebar-version" title="Voir les nouveautés" onClick={() => setShowChangelog(true)}>
+            SheTime v{appVersion}{updateVersion ? ' · mise à jour dispo' : ''} — Nouveautés
+          </button>
+        )}
       </aside>
 
       <main className="main-content">
@@ -176,6 +184,15 @@ function MainWindow() {
         {view.type === 'profile' && <ProfilePage onSignOut={() => supabase.auth.signOut()} onProfileSaved={loadProfile} />}
         {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} />}
       </main>
+
+      <ChangelogModal
+        open={showChangelog}
+        onClose={() => setShowChangelog(false)}
+        currentVersion={appVersion}
+        updateVersion={updateVersion}
+        updating={updating}
+        onInstall={installUpdate}
+      />
 
       <NewProjectModal
         open={showNewProject}

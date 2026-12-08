@@ -6,6 +6,7 @@ on:
     paths:
       - 'desktop-windows/**'
       - '.github/workflows/build-windows.yml'
+      - '.github/scripts/**'
   workflow_dispatch:
 
 permissions:
@@ -103,32 +104,46 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
 
-      - name: Generate latest.json
+      - name: Release notes (depuis les commits)
         shell: bash
         run: |
-          VERSION="${{ needs.version.outputs.version }}"
-          BASE="https://github.com/${{ github.repository }}/releases/download/v$VERSION"
-          NSIS_FILE=$(cd out && ls *.exe | head -1)
-          NSIS_SIG=$(cat out/*.exe.sig)
-          MAC_FILE=SheTime_universal.app.tar.gz
-          MAC_SIG=$(cat out/$MAC_FILE.sig)
-          cat > out/latest.json <<EOF
-          {
-            "version": "$VERSION",
-            "notes": "Mise à jour SheTime v$VERSION",
-            "pub_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
-            "platforms": {
-              "windows-x86_64": { "signature": "$NSIS_SIG", "url": "$BASE/$NSIS_FILE" },
-              "darwin-aarch64": { "signature": "$MAC_SIG", "url": "$BASE/$MAC_FILE" },
-              "darwin-x86_64": { "signature": "$MAC_SIG", "url": "$BASE/$MAC_FILE" }
-            }
+          PREV=$(git tag -l 'v*' --sort=-v:refname | grep -vx "v${{ needs.version.outputs.version }}" | head -1)
+          python3 .github/scripts/release_notes.py "$PREV" HEAD > notes.md
+          echo "Depuis $PREV :"; cat notes.md
+
+      - name: Generate latest.json
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BASE: https://github.com/${{ github.repository }}/releases/download/v${{ needs.version.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, datetime
+          base, version = os.environ["BASE"], os.environ["VERSION"]
+          exe = os.path.basename(sorted(glob.glob("out/*-setup.exe"))[0])
+          sig = lambda f: open(f).read().strip()
+          mac = "SheTime_universal.app.tar.gz"
+          data = {
+              "version": version,
+              "notes": open("notes.md").read().strip(),
+              "pub_date": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": {
+                  "windows-x86_64": {"signature": sig(f"out/{exe}.sig"), "url": f"{base}/{exe}"},
+                  "darwin-aarch64": {"signature": sig(f"out/{mac}.sig"), "url": f"{base}/{mac}"},
+                  "darwin-x86_64": {"signature": sig(f"out/{mac}.sig"), "url": f"{base}/{mac}"},
+              },
           }
-          EOF
+          json.dump(data, open("out/latest.json", "w"), ensure_ascii=False, indent=2)
+          PY
           cat out/latest.json
 
       - name: Create GitHub Release
@@ -136,10 +151,6 @@ jobs:
         with:
           tag_name: v${{ needs.version.outputs.version }}
           name: SheTime v${{ needs.version.outputs.version }}
-          body: |
-            Mise à jour automatique SheTime v${{ needs.version.outputs.version }}
-
-            - **Mac** : première installation avec le `.dmg`, glisser SheTime dans Applications.
-            - **Windows** : installer le `-setup.exe`.
+          body_path: notes.md
           files: out/*
           make_latest: true

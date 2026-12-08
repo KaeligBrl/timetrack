@@ -68,7 +68,18 @@ h3 { font-size: 15px; font-weight: 600; }
 .nav-item.active .nav-icon { color: #fff; }
 .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-footer { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid #DDE1E6; }
-.sidebar-version { padding: 0 12px 10px; font-size: 10px; color: var(--muted); }
+.sidebar-version { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0 12px 10px; font-size: 10px; color: var(--muted); cursor: pointer; }
+.sidebar-version:hover { color: var(--accent); text-decoration: underline; }
+.changelog-update { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--accent-bg); border-bottom: 1px solid var(--border); font-size: 13px; }
+.changelog { max-height: 60vh; gap: 0; padding-top: 4px; }
+.changelog-entry { padding: 14px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.changelog-entry:last-child { border-bottom: none; }
+.changelog-entry.installed { background: linear-gradient(90deg, var(--accent-bg), transparent); margin: 0 -16px; padding: 14px 16px; }
+.changelog-version { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.changelog-body { font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px; }
+.changelog-body h4 { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.changelog-body ul { padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.changelog-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--control); color: var(--muted); font-size: 10px; font-weight: 600; vertical-align: middle; }
 .sidebar-user { flex: 1; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .btn-update { margin: 0 10px 10px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent-bg); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; animation: pulse-border 2s ease-in-out infinite; }
