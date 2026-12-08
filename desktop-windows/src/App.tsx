@@ -73,8 +73,21 @@ function MainWindow() {
   useEffect(() => {
     loadProjects()
     loadProfile()
-    invoke<string | null>('check_for_update').then(v => { if (v) setUpdateVersion(v) }).catch(() => undefined)
   }, [loadProjects, loadProfile])
+
+  // Mises à jour : au lancement, toutes les 10 min, et au retour sur la fenêtre.
+  useEffect(() => {
+    let last = 0
+    const check = () => {
+      last = Date.now()
+      invoke<string | null>('check_for_update').then(v => { if (v) setUpdateVersion(v) }).catch(() => undefined)
+    }
+    check()
+    const id = window.setInterval(check, 10 * 60 * 1000)
+    const onFocus = () => { if (Date.now() - last > 60 * 1000) check() }
+    window.addEventListener('focus', onFocus)
+    return () => { window.clearInterval(id); window.removeEventListener('focus', onFocus) }
+  }, [])
 
   async function exitProject() {
     setView({ type: 'dashboard' })
