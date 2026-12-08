@@ -1,17 +1,40 @@
-name: Build Windows
+name: Build SheTime (Windows + Mac)
 
 on:
   push:
     branches: [main]
     paths:
       - 'desktop-windows/**'
+      - '.github/workflows/build-windows.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build-windows:
-    runs-on: windows-latest
-    permissions:
-      contents: write
+  # Numéro de version unique par build : 0.2.<n° de run> — toujours croissant,
+  # c'est ce que compare l'auto-updater pour proposer la mise à jour.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: echo "version=0.2.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            args: ''
+          - os: macos-latest
+            platform: macos
+            args: '--target universal-apple-darwin'
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +45,8 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Install dependencies
         working-directory: desktop-windows
@@ -29,61 +54,92 @@ jobs:
 
       - name: Create .env
         working-directory: desktop-windows
+        shell: bash
         run: |
           echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" > .env
           echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env
 
-      - name: Get version
-        id: version
+      - name: Set version
         working-directory: desktop-windows/src-tauri
         shell: bash
-        run: echo "version=$(grep '^version' Cargo.toml | head -1 | cut -d'"' -f2)" >> $GITHUB_OUTPUT
+        run: |
+          VERSION="${{ needs.version.outputs.version }}"
+          node -e "const fs=require('fs');const f='tauri.conf.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.version='$VERSION';fs.writeFileSync(f,JSON.stringify(c,null,2))"
+          perl -0pi -e "s/^version = \".*?\"/version = \"$VERSION\"/m" Cargo.toml
+          grep -m1 '^version' Cargo.toml
 
-      - name: Build Tauri app (signed)
+      - name: Build Tauri app (signed for updater)
         working-directory: desktop-windows
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run tauri build
+        run: npm run tauri build -- ${{ matrix.args }}
 
-      - name: Collect artifacts
+      - name: Collect artifacts (Windows)
+        if: matrix.platform == 'windows'
         shell: bash
         run: |
-          mkdir -p release-artifacts
-          cp desktop-windows/src-tauri/target/release/bundle/nsis/*.exe release-artifacts/ || true
-          cp desktop-windows/src-tauri/target/release/bundle/msi/*.msi release-artifacts/ || true
-          cp desktop-windows/src-tauri/target/release/bundle/nsis/*.exe.sig release-artifacts/ || true
-          cp desktop-windows/src-tauri/target/release/bundle/msi/*.msi.sig release-artifacts/ || true
+          mkdir -p out
+          cp desktop-windows/src-tauri/target/release/bundle/nsis/*.exe out/
+          cp desktop-windows/src-tauri/target/release/bundle/nsis/*.exe.sig out/
+          cp desktop-windows/src-tauri/target/release/bundle/msi/*.msi out/ || true
+
+      - name: Collect artifacts (Mac)
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          mkdir -p out
+          B=desktop-windows/src-tauri/target/universal-apple-darwin/release/bundle
+          cp $B/dmg/*.dmg out/
+          cp $B/macos/SheTime.app.tar.gz out/SheTime_universal.app.tar.gz
+          cp $B/macos/SheTime.app.tar.gz.sig out/SheTime_universal.app.tar.gz.sig
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.platform }}
+          path: out/*
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
 
       - name: Generate latest.json
         shell: bash
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          NSIS_FILE=$(ls release-artifacts/*.exe | head -1 | xargs basename)
-          NSIS_SIG=$(cat release-artifacts/*.exe.sig 2>/dev/null || echo "")
-          MSI_FILE=$(ls release-artifacts/*.msi | head -1 | xargs basename)
-          MSI_SIG=$(cat release-artifacts/*.msi.sig 2>/dev/null || echo "")
-          PUB_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          cat > release-artifacts/latest.json <<EOF
+          VERSION="${{ needs.version.outputs.version }}"
+          BASE="https://github.com/${{ github.repository }}/releases/download/v$VERSION"
+          NSIS_FILE=$(cd out && ls *.exe | head -1)
+          NSIS_SIG=$(cat out/*.exe.sig)
+          MAC_FILE=SheTime_universal.app.tar.gz
+          MAC_SIG=$(cat out/$MAC_FILE.sig)
+          cat > out/latest.json <<EOF
           {
             "version": "$VERSION",
             "notes": "Mise à jour SheTime v$VERSION",
-            "pub_date": "$PUB_DATE",
+            "pub_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
             "platforms": {
-              "windows-x86_64": {
-                "signature": "$NSIS_SIG",
-                "url": "https://github.com/KaeligBrl/timetrack/releases/download/v$VERSION/$NSIS_FILE"
-              }
+              "windows-x86_64": { "signature": "$NSIS_SIG", "url": "$BASE/$NSIS_FILE" },
+              "darwin-aarch64": { "signature": "$MAC_SIG", "url": "$BASE/$MAC_FILE" },
+              "darwin-x86_64": { "signature": "$MAC_SIG", "url": "$BASE/$MAC_FILE" }
             }
           }
           EOF
+          cat out/latest.json
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: SheTime v${{ steps.version.outputs.version }}
+          tag_name: v${{ needs.version.outputs.version }}
+          name: SheTime v${{ needs.version.outputs.version }}
           body: |
-            Mise à jour automatique SheTime v${{ steps.version.outputs.version }}
-          files: release-artifacts/*
+            Mise à jour automatique SheTime v${{ needs.version.outputs.version }}
+
+            - **Mac** : première installation avec le `.dmg`, glisser SheTime dans Applications.
+            - **Windows** : installer le `-setup.exe`.
+          files: out/*
           make_latest: true
