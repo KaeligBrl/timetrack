@@ -3,6 +3,7 @@ import type {
   ActiveTimer, Branch, BranchAssignment, BranchEntry, CalendarEntry, HistoryRow,
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
+import { displayName } from './types'
 
 type Row = Record<string, unknown>
 
@@ -352,4 +353,33 @@ function durationOf(e: Row): number {
     return Math.max(0, Math.floor((new Date(e.ended_at as string).getTime() - new Date(e.started_at as string).getTime()) / 1000))
   }
   return 0
+}
+
+export interface ProjectEntry {
+  branch_id: string
+  user_id: string | null
+  user_name: string
+  started_at: string
+  duration_seconds: number
+}
+
+/** Toutes les sessions terminées d'un projet (sans limite), pour l'export PDF. */
+export async function getProjectEntries(projectId: string): Promise<ProjectEntry[]> {
+  const rows = check(await supabase
+    .from('time_entries')
+    .select('started_at, ended_at, duration_seconds, user_id, branches!inner(id, project_id), profiles(first_name, last_name, full_name, email)')
+    .eq('branches.project_id', projectId)
+    .not('ended_at', 'is', null)
+    .order('started_at', { ascending: true })) as Row[]
+  return rows.map(e => {
+    const b = e.branches as Row
+    const p = e.profiles as { first_name?: string | null; last_name?: string | null; full_name?: string | null; email?: string | null } | null
+    return {
+      branch_id: b.id as string,
+      user_id: (e.user_id as string) ?? null,
+      user_name: displayName(p, 'Utilisateur'),
+      started_at: e.started_at as string,
+      duration_seconds: durationOf(e),
+    }
+  })
 }

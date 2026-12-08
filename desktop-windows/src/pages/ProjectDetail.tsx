@@ -8,6 +8,7 @@ import {
 } from '../lib/types'
 import ActivityCalendar from '../components/ActivityCalendar'
 import BranchDetailModal from '../components/BranchDetailModal'
+import { exportProjectPdf } from '../lib/pdf'
 import { Avatar, BudgetBar, Card, ColorPalette, ConfirmDialog, Field, Modal, SectionLabel, StatusBadge } from '../components/ui'
 
 interface Props {
@@ -29,6 +30,23 @@ export default function ProjectDetail({ project, onExit }: Props) {
   const [busy, setBusy] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const [detailBranch, setDetailBranch] = useState<Branch | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportedPath, setExportedPath] = useState<string | null>(null)
+
+  async function exportPdf() {
+    setExporting(true)
+    setError(null)
+    setExportedPath(null)
+    try {
+      const entries = await api.getProjectEntries(project.id)
+      const path = await exportProjectPdf({ project, branches, entries, taux })
+      if (path) setExportedPath(path)
+    } catch (e) {
+      setError(`Export PDF impossible : ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -87,7 +105,10 @@ export default function ProjectDetail({ project, onExit }: Props) {
         </div>
         <div className="row gap8 wrap">
           {project.status === 'completed' ? (
-            <button className="btn btn-bordered tint-blue" disabled={busy} onClick={() => setConfirm('reactivate')}>↺ Remettre en cours</button>
+            <>
+              <button className="btn btn-accent" disabled={exporting || loading} onClick={exportPdf}>{exporting ? 'Export…' : '⤓ Exporter en PDF'}</button>
+              <button className="btn btn-bordered tint-blue" disabled={busy} onClick={() => setConfirm('reactivate')}>↺ Remettre en cours</button>
+            </>
           ) : (
             <button className="btn btn-bordered tint-green" disabled={busy} onClick={() => setConfirm('complete')}>✓ Terminer</button>
           )}
@@ -96,6 +117,7 @@ export default function ProjectDetail({ project, onExit }: Props) {
         </div>
       </div>
       {error && <p className="error">{error}</p>}
+      {exportedPath && <p className="small text-green">PDF enregistré : {exportedPath}</p>}
 
       <ProjectBudgetSection branches={branches} taux={taux} />
 
