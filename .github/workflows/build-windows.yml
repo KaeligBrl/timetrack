@@ -67,7 +67,7 @@ jobs:
           cat > release-artifacts/latest.json <<EOF
           {
             "version": "$VERSION",
-            "notes": "Mise à jour TimeTrack v$VERSION",
+            "notes": "Mise à jour SheTime v$VERSION",
             "pub_date": "$PUB_DATE",
             "platforms": {
               "windows-x86_64": {
@@ -82,8 +82,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
-          name: TimeTrack v${{ steps.version.outputs.version }}
+          name: SheTime v${{ steps.version.outputs.version }}
           body: |
-            Mise à jour automatique TimeTrack v${{ steps.version.outputs.version }}
+            Mise à jour automatique SheTime v${{ steps.version.outputs.version }}
           files: release-artifacts/*
           make_latest: true
