@@ -12,6 +12,7 @@ import { parseNum, slugify } from './lib/types'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
+import ProjectsPage from './pages/ProjectsPage'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
 import ProfilePage from './pages/ProfilePage'
@@ -22,6 +23,7 @@ type View =
   | { type: 'timer' }
   | { type: 'profile' }
   | { type: 'settings' }
+  | { type: 'projects' }
   | { type: 'project'; project: Project }
 
 export default function App() {
@@ -113,7 +115,7 @@ function MainWindow() {
 
           <div className="nav-section">
             <div className="nav-section-title nav-section-title-row">
-              <span>Projets</span>
+              <button className={`nav-section-link${view.type === 'projects' ? ' active' : ''}`} onClick={() => setView({ type: 'projects' })}>Projets</button>
               <button className="nav-add" title="Nouveau projet" onClick={() => setShowNewProject(true)}>+</button>
             </div>
             {loadingProjects ? (
@@ -162,6 +164,14 @@ function MainWindow() {
           />
         )}
         {view.type === 'project' && <ProjectDetail key={view.project.id} project={view.project} onExit={exitProject} />}
+        {view.type === 'projects' && (
+          <ProjectsPage
+            projects={projects}
+            loadingProjects={loadingProjects}
+            onSelectProject={p => setView({ type: 'project', project: p })}
+            onNewProject={() => setShowNewProject(true)}
+          />
+        )}
         {view.type === 'timer' && <TimerPage projects={projects} loadingProjects={loadingProjects} />}
         {view.type === 'profile' && <ProfilePage onSignOut={() => supabase.auth.signOut()} onProfileSaved={loadProfile} />}
         {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} />}

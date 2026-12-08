@@ -47,6 +47,11 @@ h3 { font-size: 15px; font-weight: 600; }
 .nav-section { display: flex; flex-direction: column; gap: 1px; }
 .nav-section-title { font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 8px; }
 .nav-section-title-row { display: flex; align-items: center; justify-content: space-between; }
+.nav-section-link { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; }
+.nav-section-link:hover { color: var(--accent); }
+.nav-section-link.active { color: var(--accent); }
+.segmented-wide { width: auto; align-self: flex-start; }
+.segmented-wide button { padding: 4px 14px; }
 .nav-add { width: 20px; height: 20px; border: none; background: none; border-radius: 5px; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
 .nav-add:hover { background: rgba(15, 23, 42, 0.08); color: var(--accent); }
 .member-pick { display: flex; flex-direction: column; max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }

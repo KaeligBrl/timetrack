@@ -42,7 +42,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
         <div className="pt-2">
           <div className="flex items-center justify-between px-3 pb-1">
-            <span className="text-xs font-semibold text-muted-foreground">Projets</span>
+            <Link href="/projects" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Projets</Link>
             <CreateProjectDialog availableUsers={availableUsers} compact />
           </div>
           {projects.length === 0 ? (
