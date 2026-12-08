@@ -24,6 +24,8 @@ import { DeleteProjectButton } from '@/components/delete-project-button'
 import { EditProjectButton } from '@/components/edit-project-button'
 import { CompleteProjectButton } from '@/components/complete-project-button'
 import { ReactivateProjectButton } from '@/components/reactivate-project-button'
+import { ExportProjectPdfButton } from '@/components/export-project-pdf-button'
+import type { PdfBranch, PdfEntry } from '@/lib/project-pdf'
 import { ProjectBudgetCard } from '@/components/project-budget-card'
 import { ColorPalette } from '@/components/color-palette'
 import { createBranchFormAction, assignUserFormAction } from './actions'
@@ -70,6 +72,46 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       logged_seconds: b.logged_seconds,
     })),
   )
+
+  // Données du récapitulatif PDF (projets terminés uniquement)
+  let pdfBranches: PdfBranch[] = []
+  let pdfEntries: PdfEntry[] = []
+  if (project.status === 'completed') {
+    const personName = (p: { first_name?: string | null; last_name?: string | null; full_name?: string | null; email?: string | null } | null) =>
+      [p?.first_name, p?.last_name].filter(Boolean).join(' ') || p?.full_name || p?.email || 'Utilisateur'
+    pdfBranches = branches.map((b) => ({
+      id: b.id,
+      name: b.name,
+      allocated_hours: b.allocated_hours,
+      logged_seconds: b.logged_seconds,
+      budget_ht: b.budget_ht ?? null,
+      color: b.color ?? null,
+      assignees: b.branch_assignments.map((a) => personName(a.profiles)),
+    }))
+    const { data: entryRows } = await supabase
+      .from('time_entries')
+      .select('branch_id, user_id, started_at, ended_at, duration_seconds, profiles(first_name, last_name, full_name, email)')
+      .in('branch_id', branches.map((b) => b.id))
+      .not('ended_at', 'is', null)
+      .order('started_at', { ascending: true })
+    type EntryRow = {
+      branch_id: string
+      user_id: string | null
+      started_at: string
+      ended_at: string | null
+      duration_seconds: number | null
+      profiles: { first_name: string | null; last_name: string | null; full_name: string | null; email: string | null } | null
+    }
+    pdfEntries = ((entryRows ?? []) as unknown as EntryRow[]).map((e) => ({
+      branch_id: e.branch_id,
+      user_id: e.user_id,
+      user_name: personName(e.profiles),
+      started_at: e.started_at,
+      duration_seconds: e.duration_seconds && e.duration_seconds > 0
+        ? e.duration_seconds
+        : e.ended_at ? Math.max(0, Math.floor((new Date(e.ended_at).getTime() - new Date(e.started_at).getTime()) / 1000)) : 0,
+    }))
+  }
 
   // Budget global = somme des budgets de chaque tâche
   const totalBranchBudgetHt = branches.reduce((sum, b) => sum + (b.budget_ht ?? 0), 0) || null
@@ -142,6 +184,14 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               projectSlug={project.slug}
               allocatedSeconds={projectStats.total_allocated_seconds}
               loggedSeconds={projectStats.logged_seconds}
+            />
+          )}
+          {project.status === 'completed' && (
+            <ExportProjectPdfButton
+              project={{ name: project.name, completed_at: project.completed_at ?? null, budget_ht: project.budget_ht ?? null }}
+              branches={pdfBranches}
+              entries={pdfEntries}
+              taux={tauxHoraire}
             />
           )}
           {canManageMembers && project.status === 'completed' && (
