@@ -63,9 +63,17 @@ function MainWindow() {
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [showChangelog, setShowChangelog] = useState(false)
 
+  const [updateError, setUpdateError] = useState<string | null>(null)
+
   async function installUpdate() {
     setUpdating(true)
-    await invoke('install_update').catch(() => setUpdating(false))
+    setUpdateError(null)
+    try {
+      await invoke('install_update')
+    } catch (e) {
+      setUpdating(false)
+      setUpdateError(String(e))
+    }
   }
 
   useEffect(() => { getVersion().then(setAppVersion).catch(() => undefined) }, [])
@@ -153,6 +161,12 @@ function MainWindow() {
           >
             {updating ? 'Installation…' : `↑ Mise à jour v${updateVersion}`}
           </button>
+        )}
+        {updateError && (
+          <p className="update-error" title={updateError}>
+            La mise à jour a échoué. Fermez SheTime, glissez-la dans le dossier Applications si ce n'est pas déjà fait, puis réessayez.
+            <span>{updateError}</span>
+          </p>
         )}
 
         <div className="sidebar-footer">
