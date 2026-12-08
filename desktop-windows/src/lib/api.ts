@@ -87,7 +87,7 @@ export async function getProjectTimeSummary(projectId: string): Promise<ProjectT
   return (Array.isArray(data) ? data[0] : data) ?? null
 }
 
-export async function createProject(name: string, slug: string, color: string | null, budgetHt: number | null) {
+export async function createProject(name: string, slug: string, color: string | null, budgetHt: number | null, memberIds: string[] = []): Promise<string | null> {
   const uid = await getUserId()
   if (!uid) throw new Error('Non connecté')
   const body: Row = { name, slug, status: 'active', created_by: uid }
@@ -95,7 +95,11 @@ export async function createProject(name: string, slug: string, color: string | 
   if (budgetHt != null) body.budget_ht = budgetHt
   const rows = check(await supabase.from('projects').insert(body).select('id')) as { id: string }[]
   const id = rows[0]?.id
-  if (id) await supabase.from('project_members').insert({ project_id: id, user_id: uid })
+  if (id) {
+    const ids = Array.from(new Set([uid, ...memberIds]))
+    check(await supabase.from('project_members').insert(ids.map(user_id => ({ project_id: id, user_id }))))
+  }
+  return id ?? null
 }
 
 export async function updateProject(projectId: string, name: string, color: string | null) {

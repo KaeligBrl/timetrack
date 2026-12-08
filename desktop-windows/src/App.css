@@ -49,6 +49,12 @@ h3 { font-size: 15px; font-weight: 600; }
 .nav-section-title-row { display: flex; align-items: center; justify-content: space-between; }
 .nav-add { width: 20px; height: 20px; border: none; background: none; border-radius: 5px; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
 .nav-add:hover { background: rgba(15, 23, 42, 0.08); color: var(--accent); }
+.member-pick { display: flex; flex-direction: column; max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.member-pick-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; border-bottom: 1px solid var(--border); }
+.member-pick-row:last-child { border-bottom: none; }
+.member-pick-row:hover { background: var(--control); }
+.member-pick-row.on { background: var(--accent-bg); }
+.member-pick-row input { accent-color: var(--accent); }
 .nav-hint { font-size: 12px; color: var(--muted); padding: 4px 8px; }
 .nav-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: none; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--text); }
 .nav-item:hover { background: rgba(15, 23, 42, 0.06); }

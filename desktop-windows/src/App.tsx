@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import * as api from './lib/api'
 import { TimerProvider } from './lib/timer'
-import type { Project } from './lib/types'
+import type { Member, Project } from './lib/types'
 import { displayName } from './lib/types'
 import { Avatar, ColorPalette, Field, Modal } from './components/ui'
 import { parseNum, slugify } from './lib/types'
@@ -164,17 +164,31 @@ function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose:
   const [color, setColor] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [users, setUsers] = useState<Member[]>([])
+  const [me, setMe] = useState<string | null>(null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
 
   useEffect(() => {
-    if (open) { setName(''); setBudget(''); setColor(null); setError(null) }
+    if (!open) return
+    setName(''); setBudget(''); setColor(null); setError(null); setSelected(new Set())
+    api.getAllUsers().then(setUsers).catch(() => setUsers([]))
+    api.getUserId().then(setMe)
   }, [open])
+
+  function toggle(id: string) {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id); else next.add(id)
+      return next
+    })
+  }
 
   async function create() {
     if (!name.trim() || !slugify(name)) return
     setCreating(true)
     setError(null)
     try {
-      await api.createProject(name.trim(), slugify(name), color, parseNum(budget))
+      await api.createProject(name.trim(), slugify(name), color, parseNum(budget), Array.from(selected))
       await onCreated()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -195,6 +209,24 @@ function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose:
           <input className="input" placeholder="Ex. 5000" value={budget} onChange={e => setBudget(e.target.value)} />
         </Field>
         <ColorPalette value={color} onChange={setColor} label="Couleur (optionnel)" />
+        <div className="field">
+          <span className="field-label">Membres</span>
+          <div className="member-pick">
+            {users.map((u, i) => {
+              const isMe = u.id === me
+              const on = isMe || selected.has(u.id)
+              const label = displayName(u, u.email ?? '?')
+              return (
+                <label key={u.id} className={`member-pick-row${on ? ' on' : ''}`}>
+                  <input type="checkbox" checked={on} disabled={isMe} onChange={() => toggle(u.id)} />
+                  <Avatar name={label} size={22} colorIndex={i} />
+                  <span className="grow">{label}{isMe && <span className="muted"> (vous)</span>}</span>
+                </label>
+              )
+            })}
+            {users.length === 0 && <span className="muted small">Chargement…</span>}
+          </div>
+        </div>
         {error && <p className="error">{error}</p>}
       </div>
       <div className="modal-footer">
