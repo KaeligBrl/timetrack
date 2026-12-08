@@ -60,6 +60,7 @@ interface MergedEntry {
   project_name: string
   user_id: string
   user_name: string
+  user_color: string | null
   started_at: string
   ended_at: string | null
   total_duration: number
@@ -93,6 +94,7 @@ function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
       project_name: entry.project_name,
       user_id: entry.user_id,
       user_name: entry.user_name,
+      user_color: entry.user_color,
       started_at: entry.started_at,
       ended_at: entry.ended_at,
       total_duration: entry.duration_seconds ?? 0,
@@ -502,7 +504,7 @@ export function ActivityCalendar({
                         {block.branch_name}
                       </div>
                       <div className="truncate opacity-80">{block.project_name}</div>
-                      {showTeam && <div className="truncate opacity-70">{block.user_name}</div>}
+                      <div className="flex items-center gap-1 truncate opacity-80"><span className="inline-block h-2 w-2 shrink-0 rounded-full ring-1 ring-white/70" style={{ background: block.user_color ?? 'currentColor' }} />{block.user_name}</div>
                       <div className="truncate font-mono opacity-80">
                         {formatTime(start)} – {block.ended_at ? formatTime(end) : 'En cours'}
                       </div>

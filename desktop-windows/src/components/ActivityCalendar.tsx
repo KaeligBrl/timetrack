@@ -18,6 +18,8 @@ interface Block {
   branchName: string
   branchColor: string | null
   projectName: string
+  userName: string
+  userColor: string | null
   startedAt: Date
   endedAt: Date
   totalSeconds: number
@@ -55,16 +57,17 @@ function formatHour(h: number): string {
 function mergeByBranch(entries: CalendarEntry[]): Block[] {
   const byBranch = new Map<string, Block>()
   for (const e of entries) {
-    const existing = byBranch.get(e.branch_id)
+    const key = `${e.branch_id}|${e.user_id}`
+    const existing = byBranch.get(key)
     if (existing) {
       if (e.ended_at > existing.endedAt) existing.endedAt = e.ended_at
       existing.lastEntryId = e.id
       existing.totalSeconds += e.duration_seconds
       existing.count += 1
     } else {
-      byBranch.set(e.branch_id, {
+      byBranch.set(key, {
         id: e.id, lastEntryId: e.id, branchId: e.branch_id,
-        branchName: e.branch_name, branchColor: e.branch_color, projectName: e.project_name,
+        branchName: e.branch_name, branchColor: e.branch_color, projectName: e.project_name, userName: e.user_name, userColor: e.user_color,
         startedAt: e.started_at, endedAt: e.ended_at, totalSeconds: e.duration_seconds, count: 1,
       })
     }
@@ -321,7 +324,7 @@ function CalendarBlock({ block, day, dayStartHour, maxHeight, onEdit, onExtend }
     <div
       className={`cal-block${dragging ? ' dragging' : ''}`}
       style={{ top, height, background: color }}
-      title={`${block.branchName} · ${block.projectName}\n${formatCompact(block.totalSeconds)}${block.count > 1 ? ` (${block.count} sessions)` : ''}`}
+      title={`${block.branchName} · ${block.projectName} · ${block.userName}\n${formatCompact(block.totalSeconds)}${block.count > 1 ? ` (${block.count} sessions)` : ''}`}
       onClick={e => {
         if (draggedRef.current) { draggedRef.current = false; return }
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -329,6 +332,8 @@ function CalendarBlock({ block, day, dayStartHour, maxHeight, onEdit, onExtend }
       }}
     >
       <span className="cal-block-name">{block.branchName}</span>
+      {height > 28 && <span className="cal-block-sub">{block.projectName}</span>}
+      {height > 40 && <span className="cal-block-user"><span className="cal-dot" style={{ background: block.userColor ?? '#fff' }} />{block.userName}</span>}
       {height > 28 && <span className="cal-block-dur">{formatCompact(dragging ? liveSeconds : block.totalSeconds)}</span>}
       <span className="cal-block-handle" onPointerDown={onHandleDown} onClick={e => e.stopPropagation()} />
     </div>
@@ -395,6 +400,7 @@ function BlockEditPopover({ block, day, x, y, onClose, onSaved }: {
         <div className="popover-head">
           <strong>{block.branchName}</strong>
           <span className="muted">{block.projectName}</span>
+          <span className="cal-block-user muted"><span className="cal-dot" style={{ background: block.userColor ?? 'currentColor' }} />{block.userName}</span>
         </div>
         <div className="divider" />
         <div className="row gap16">
@@ -465,7 +471,7 @@ function MonthView({ monthDate, blocksFor }: { monthDate: Date; blocksFor: (d: D
               {blocks.slice(0, 3).map(b => {
                 const c = resolvedColor(b.branchColor, b.branchName)
                 return (
-                  <span key={b.id} className="month-chip" style={{ color: c, background: `${c}2E` }}>{b.branchName}</span>
+                  <span key={b.id} className="month-chip" style={{ color: c, background: `${c}2E` }} title={`${b.branchName} · ${b.projectName} · ${b.userName}`}>{b.userColor && <span className="cal-dot" style={{ background: b.userColor }} />}{b.branchName}</span>
                 )
               })}
               {blocks.length > 3 && <span className="muted tiny">+{blocks.length - 3}</span>}

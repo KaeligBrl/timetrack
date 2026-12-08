@@ -74,6 +74,9 @@ export interface CalendarEntry {
   branch_name: string
   branch_color: string | null
   project_name: string
+  user_id: string
+  user_name: string
+  user_color: string | null
 }
 
 export interface Preferences {

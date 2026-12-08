@@ -267,7 +267,7 @@ export async function getEntriesForBranch(branchId: string): Promise<BranchEntry
 export async function getCalendarEntries(from: Date, to: Date, ownOnly: boolean, projectId?: string): Promise<CalendarEntry[]> {
   let q = supabase
     .from('time_entries')
-    .select('id, branch_id, user_id, started_at, ended_at, duration_seconds, branches!inner(id, name, project_id, color, projects(id, name, slug))')
+    .select('id, branch_id, user_id, started_at, ended_at, duration_seconds, branches!inner(id, name, project_id, color, projects(id, name, slug)), profiles(first_name, last_name, full_name, email, color)')
     .gte('started_at', from.toISOString())
     .lte('started_at', to.toISOString())
     .not('ended_at', 'is', null)
@@ -290,6 +290,9 @@ export async function getCalendarEntries(from: Date, to: Date, ownOnly: boolean,
       branch_name: (b?.name as string) ?? '—',
       branch_color: (b?.color as string | null) ?? null,
       project_name: (p?.name as string) ?? '—',
+      user_id: e.user_id as string,
+      user_name: displayName(e.profiles as Row | null, 'Membre'),
+      user_color: ((e.profiles as Row | null)?.color as string | null) ?? null,
     }
   })
 }
