@@ -6,7 +6,8 @@ import * as api from './lib/api'
 import { TimerProvider } from './lib/timer'
 import type { Project } from './lib/types'
 import { displayName } from './lib/types'
-import { Avatar } from './components/ui'
+import { Avatar, ColorPalette, Field, Modal } from './components/ui'
+import { parseNum, slugify } from './lib/types'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
@@ -52,6 +53,7 @@ function MainWindow() {
   const [userName, setUserName] = useState('Mon profil')
   const [updateVersion, setUpdateVersion] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
+  const [showNewProject, setShowNewProject] = useState(false)
 
   const loadProjects = useCallback(async () => {
     try {
@@ -93,7 +95,10 @@ function MainWindow() {
           </div>
 
           <div className="nav-section">
-            <div className="nav-section-title">Projets</div>
+            <div className="nav-section-title nav-section-title-row">
+              <span>Projets</span>
+              <button className="nav-add" title="Nouveau projet" onClick={() => setShowNewProject(true)}>+</button>
+            </div>
             {loadingProjects ? (
               <div className="nav-hint">Chargement…</div>
             ) : projects.length === 0 ? (
@@ -143,7 +148,63 @@ function MainWindow() {
         {view.type === 'profile' && <ProfilePage onSignOut={() => supabase.auth.signOut()} onProfileSaved={loadProfile} />}
         {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} />}
       </main>
+
+      <NewProjectModal
+        open={showNewProject}
+        onClose={() => setShowNewProject(false)}
+        onCreated={async () => { setShowNewProject(false); await loadProjects() }}
+      />
     </div>
+  )
+}
+
+function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => Promise<void> }) {
+  const [name, setName] = useState('')
+  const [budget, setBudget] = useState('')
+  const [color, setColor] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) { setName(''); setBudget(''); setColor(null); setError(null) }
+  }, [open])
+
+  async function create() {
+    if (!name.trim() || !slugify(name)) return
+    setCreating(true)
+    setError(null)
+    try {
+      await api.createProject(name.trim(), slugify(name), color, parseNum(budget))
+      await onCreated()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} width={420}>
+      <div className="modal-header"><h3>Nouveau projet</h3></div>
+      <div className="modal-body">
+        <Field label="Nom du projet">
+          <input className="input" autoFocus placeholder="Ex. Planet Motorsport" value={name}
+            onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') create() }} />
+        </Field>
+        <Field label="Budget HT (€) — optionnel">
+          <input className="input" placeholder="Ex. 5000" value={budget} onChange={e => setBudget(e.target.value)} />
+        </Field>
+        <ColorPalette value={color} onChange={setColor} label="Couleur (optionnel)" />
+        {error && <p className="error">{error}</p>}
+      </div>
+      <div className="modal-footer">
+        <span className="spacer" />
+        <button className="btn btn-bordered" onClick={onClose}>Annuler</button>
+        <button className="btn btn-accent" disabled={!name.trim() || !slugify(name) || creating} onClick={create}>
+          {creating ? '…' : 'Créer'}
+        </button>
+      </div>
+    </Modal>
   )
 }
 
