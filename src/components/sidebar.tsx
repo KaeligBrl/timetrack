@@ -26,6 +26,9 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle() : { data: null }
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
+  // Version déployée : commit Git fourni par Vercel au build.
+  const commitSha = process.env.VERCEL_GIT_COMMIT_SHA ?? null
+
   const linkClass = 'flex items-center rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground'
 
   return (
@@ -66,6 +69,9 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
       <div className="space-y-1">
         {user && <p className="truncate px-3 py-1 text-xs text-muted-foreground">{displayName}</p>}
+        <p className="px-3 text-[10px] text-muted-foreground" title={commitSha ?? undefined}>
+          SheTime web · {commitSha ? commitSha.slice(0, 7) : 'dev'}
+        </p>
         <form action={signOut}>
           <Button type="submit" variant="ghost" className="w-full justify-start text-muted-foreground">
             Se déconnecter

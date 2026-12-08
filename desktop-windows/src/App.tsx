@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { getVersion } from '@tauri-apps/api/app'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import * as api from './lib/api'
@@ -54,6 +55,9 @@ function MainWindow() {
   const [updateVersion, setUpdateVersion] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
   const [showNewProject, setShowNewProject] = useState(false)
+  const [appVersion, setAppVersion] = useState<string | null>(null)
+
+  useEffect(() => { getVersion().then(setAppVersion).catch(() => undefined) }, [])
 
   const loadProjects = useCallback(async () => {
     try {
@@ -145,6 +149,7 @@ function MainWindow() {
           <span className="sidebar-user">{userName}</span>
           <button className="icon-btn" title="Se déconnecter" onClick={() => supabase.auth.signOut()}>⇥</button>
         </div>
+        {appVersion && <div className="sidebar-version">SheTime v{appVersion}</div>}
       </aside>
 
       <main className="main-content">

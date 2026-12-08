@@ -63,6 +63,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .nav-item.active .nav-icon { color: #fff; }
 .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-footer { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid #DDE1E6; }
+.sidebar-version { padding: 0 12px 10px; font-size: 10px; color: var(--muted); }
 .sidebar-user { flex: 1; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .btn-update { margin: 0 10px 10px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent-bg); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; animation: pulse-border 2s ease-in-out infinite; }
