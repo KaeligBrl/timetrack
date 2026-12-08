@@ -97,8 +97,11 @@ export async function createProject(name: string, slug: string, color: string | 
   const rows = check(await supabase.from('projects').insert(body).select('id')) as { id: string }[]
   const id = rows[0]?.id
   if (id) {
+    // La base peut déjà avoir ajouté le créateur (trigger) : on ignore les doublons.
     const ids = Array.from(new Set([uid, ...memberIds]))
-    check(await supabase.from('project_members').insert(ids.map(user_id => ({ project_id: id, user_id }))))
+    check(await supabase
+      .from('project_members')
+      .upsert(ids.map(user_id => ({ project_id: id, user_id })), { onConflict: 'project_id,user_id', ignoreDuplicates: true }))
   }
   return id ?? null
 }
