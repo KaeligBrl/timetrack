@@ -115,10 +115,12 @@ jobs:
 
       - name: Release notes (depuis les commits)
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          PREV=$(git tag -l 'v*' --sort=-v:refname | grep -vx "v${{ needs.version.outputs.version }}" | head -1)
-          python3 .github/scripts/release_notes.py "$PREV" HEAD > notes.md
-          echo "Depuis $PREV :"; cat notes.md
+          python3 .github/scripts/release_changelog.py
+          cat notes.md
 
       - name: Generate latest.json
         shell: bash
@@ -150,6 +152,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
           name: SheTime v${{ needs.version.outputs.version }}
           body_path: notes.md
           files: out/*
