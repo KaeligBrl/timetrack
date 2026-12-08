@@ -14,6 +14,7 @@ import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
 import ProjectsPage from './pages/ProjectsPage'
 import ChangelogModal from './components/ChangelogModal'
+import TrayTimer from './components/TrayTimer'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
 import ProfilePage from './pages/ProfilePage'
@@ -184,6 +185,8 @@ function MainWindow() {
         {view.type === 'profile' && <ProfilePage onSignOut={() => supabase.auth.signOut()} onProfileSaved={loadProfile} />}
         {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} />}
       </main>
+
+      <TrayTimer />
 
       <ChangelogModal
         open={showChangelog}
