@@ -136,6 +136,7 @@ export default function App() {
           <TacheDetail
             branch={view.branch}
             projectName={view.project.name}
+            projectId={view.project.id}
             onBack={() => setView({ type: 'project', project: view.project })}
             currentUserId={userId}
             projectCreatedBy={view.project.created_by}

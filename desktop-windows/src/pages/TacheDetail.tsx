@@ -6,9 +6,18 @@ import { formatSeconds, formatEur, computeBranchStats } from '../lib/types'
 interface Props {
   branch: Branch
   projectName: string
+  projectId: string
   onBack: () => void
   currentUserId: string | null
   projectCreatedBy: string
+}
+
+interface MemberRow {
+  id: string
+  first_name: string | null
+  last_name: string | null
+  full_name: string | null
+  email: string | null
 }
 
 interface EntryRow {
@@ -19,7 +28,7 @@ interface EntryRow {
   user_name: string
 }
 
-export default function TacheDetail({ branch, projectName, onBack, currentUserId, projectCreatedBy }: Props) {
+export default function TacheDetail({ branch, projectName, projectId, onBack, currentUserId, projectCreatedBy }: Props) {
   const [entries, setEntries] = useState<EntryRow[]>([])
   const [loggedSeconds, setLoggedSeconds] = useState(branch.logged_seconds)
   const [loading, setLoading] = useState(true)
@@ -31,8 +40,13 @@ export default function TacheDetail({ branch, projectName, onBack, currentUserId
   const [deleting, setDeleting] = useState(false)
   const canEdit = currentUserId === projectCreatedBy
 
+  // Members assignment
+  const [projectMembers, setProjectMembers] = useState<MemberRow[]>([])
+  const [assignedIds, setAssignedIds] = useState<string[]>([])
+
   useEffect(() => {
     loadEntries()
+    loadMembersAndAssignments()
   }, [branch.id])
 
   async function loadEntries() {
@@ -93,6 +107,34 @@ export default function TacheDetail({ branch, projectName, onBack, currentUserId
     await supabase.from('branches').update({ status: 'active', completed_at: null }).eq('id', branch.id)
     branch.status = 'active'
     branch.completed_at = null
+  }
+
+  async function loadMembersAndAssignments() {
+    const [{ data: pm }, { data: ba }] = await Promise.all([
+      supabase.from('project_members').select('user_id, profiles(id, first_name, last_name, full_name, email)').eq('project_id', projectId),
+      supabase.from('branch_assignments').select('user_id').eq('branch_id', branch.id),
+    ])
+    if (pm) {
+      setProjectMembers(pm.map((m: Record<string, unknown>) => {
+        const p = m.profiles as Record<string, unknown> | null
+        return { id: m.user_id as string, first_name: p?.first_name as string | null, last_name: p?.last_name as string | null, full_name: p?.full_name as string | null, email: p?.email as string | null }
+      }))
+    }
+    if (ba) setAssignedIds(ba.map((a: Record<string, unknown>) => a.user_id as string))
+  }
+
+  async function toggleAssignment(userId: string) {
+    if (assignedIds.includes(userId)) {
+      await supabase.from('branch_assignments').delete().eq('branch_id', branch.id).eq('user_id', userId)
+      setAssignedIds(prev => prev.filter(id => id !== userId))
+    } else {
+      await supabase.from('branch_assignments').upsert({ branch_id: branch.id, user_id: userId })
+      setAssignedIds(prev => [...prev, userId])
+    }
+  }
+
+  function memberName(m: MemberRow) {
+    return [m.first_name, m.last_name].filter(Boolean).join(' ') || m.full_name || m.email || 'Utilisateur'
   }
 
   const { consumed_pct, remaining_seconds } = computeBranchStats({ allocated_hours: branch.allocated_hours, logged_seconds: loggedSeconds })
@@ -160,6 +202,32 @@ export default function TacheDetail({ branch, projectName, onBack, currentUserId
               </form>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Membres assignés */}
+      {canEdit && projectMembers.length > 0 && (
+        <div className="card">
+          <div className="card-header"><h3 className="card-title">Membres assignés</h3></div>
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {projectMembers.map(m => {
+              const isAssigned = assignedIds.includes(m.id)
+              return (
+                <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: isAssigned ? 'var(--accent)' : 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: isAssigned ? '#fff' : 'var(--muted)', flexShrink: 0 }}>
+                    {memberName(m)[0]?.toUpperCase() ?? '?'}
+                  </div>
+                  <span style={{ flex: 1, fontSize: 13, fontWeight: isAssigned ? 600 : 400 }}>{memberName(m)}</span>
+                  <button
+                    className={`btn btn-xs ${isAssigned ? 'btn-outline-red' : 'btn-outline-primary'}`}
+                    onClick={() => toggleAssignment(m.id)}
+                  >
+                    {isAssigned ? 'Retirer' : 'Assigner'}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 
