@@ -40,7 +40,6 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
       <nav className="flex-1 space-y-2">
         <Link href="/dashboard" className={linkClass}>Dashboard</Link>
         <Link href="/rapports" className={linkClass}>Rapports</Link>
-        <Link href="/clients" className={linkClass}>Clients</Link>
 
         <div className="pt-2">
           <div className="flex items-center justify-between px-3 pb-1">

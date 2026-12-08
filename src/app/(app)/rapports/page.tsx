@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
-import { getClients, getOverviewBranches, getReportEntries, untypedClient } from '@/lib/reports'
+import { getOverviewBranches, getReportEntries, untypedClient } from '@/lib/reports'
 import { HOURS_PER_DAY } from '@/lib/days'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 export const metadata: Metadata = { title: 'Rapports' }
 
-type SP = { tab?: string; mois?: string; semaine?: string; client?: string }
+type SP = { tab?: string; mois?: string; semaine?: string; projet?: string }
 const eur = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
 const d1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString('fr-FR')
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -42,7 +42,7 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
       </div>
       {tab === 'rentabilite' && <Profitability month={parseMonth(sp.mois, new Date(now.getFullYear(), now.getMonth(), 1))} />}
       {tab === 'charge' && <Workload week={sp.semaine} />}
-      {tab === 'facturation' && <Billing month={parseMonth(sp.mois, new Date(now.getFullYear(), now.getMonth() - 1, 1))} client={sp.client ?? 'all'} />}
+      {tab === 'facturation' && <Billing month={parseMonth(sp.mois, new Date(now.getFullYear(), now.getMonth() - 1, 1))} project={sp.projet ?? 'all'} />}
     </div>
   )
 }
@@ -61,26 +61,31 @@ function MonthNav({ month, tab, extra = '' }: { month: Date; tab: string; extra?
 
 async function Profitability({ month }: { month: Date }) {
   const supabase = await createServerClient()
-  const [entries, branches, clients, { data: prefs }] = await Promise.all([
+  const [entries, branches, { data: prefs }] = await Promise.all([
     getReportEntries(month, new Date(month.getFullYear(), month.getMonth() + 1, 1)),
     getOverviewBranches(),
-    getClients(),
     supabase.rpc('get_preferences'),
   ])
   const taux = ((prefs as Record<string, unknown> | null)?.taux_horaire as number | null) ?? null
   const target = taux != null ? taux * HOURS_PER_DAY : null
-  const keys = new Set<string>([...entries.map((e) => e.client_id ?? ''), ...branches.map((b) => b.client_id ?? '')])
-  const rows = [...keys].map((cid) => {
-    const c = clients.find((x) => x.id === cid)
-    const monthH = entries.filter((e) => (e.client_id ?? '') === cid).reduce((s, e) => s + e.duration_seconds, 0) / 3600
-    const own = branches.filter((b) => (b.client_id ?? '') === cid)
+  const ids = new Set<string>([...entries.map((e) => e.project_id), ...branches.map((b) => b.project_id)])
+  const rows = [...ids].map((pid) => {
+    const own = branches.filter((b) => b.project_id === pid)
+    const ref = entries.find((e) => e.project_id === pid)
+    const name = own[0]?.project_name ?? ref?.project_name ?? '—'
+    const slug = own[0]?.project_slug ?? null
+    const tjm = own[0]?.project_tjm ?? ref?.project_tjm ?? null
+    const monthH = entries.filter((e) => e.project_id === pid).reduce((s, e) => s + e.duration_seconds, 0) / 3600
     const budget = own.reduce((s, b) => s + (b.budget_ht ?? 0), 0)
     const totalH = own.filter((b) => b.budget_ht != null).reduce((s, b) => s + b.logged_seconds, 0) / 3600
+    const alloc = own.reduce((s, b) => s + b.allocated_hours, 0)
+    const allH = own.reduce((s, b) => s + b.logged_seconds, 0) / 3600
     const monthJ = monthH / HOURS_PER_DAY
-    const value = c?.tjm != null ? monthJ * c.tjm : null
+    const value = tjm != null ? monthJ * tjm : null
     const cost = taux != null ? monthH * taux : null
-    return { cid, name: c?.name ?? 'Sans client', tjm: c?.tjm ?? null, monthJ, value, cost, margin: value != null && cost != null ? value - cost : null,
-      budget, totalJ: totalH / HOURS_PER_DAY, eff: budget > 0 && totalH > 0 ? budget / (totalH / HOURS_PER_DAY) : null }
+    return { pid, name, slug, tjm, monthJ, value, cost, margin: value != null && cost != null ? value - cost : null,
+      budget, totalJ: totalH / HOURS_PER_DAY, conso: alloc > 0 ? Math.round((allH / alloc) * 100) : null,
+      eff: budget > 0 && totalH > 0 ? budget / (totalH / HOURS_PER_DAY) : null }
   }).filter((r) => r.monthJ > 0 || r.budget > 0).sort((a, b) => b.monthJ - a.monthJ)
   const tone = (v: number | null, ref: number | null) => (v == null || ref == null ? '' : v >= ref ? 'text-green-600' : 'text-red-600')
 
@@ -91,21 +96,22 @@ async function Profitability({ month }: { month: Date }) {
         {taux == null && <span className="text-xs text-muted-foreground">Renseignez votre taux horaire dans Paramètres pour voir coût et marge.</span>}
       </div>
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Par client</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Par client (projet)</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
-            <thead className="border-b"><tr>{['Client', 'Jours (mois)', 'Facturable au TJM', 'Coût interne', 'Marge', 'Budget devis', 'Jours passés (total)', 'Taux effectif'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <thead className="border-b"><tr>{['Client', 'Jours (mois)', 'Facturable au TJM', 'Coût interne', 'Marge', 'Budget devis', 'Jours passés (total)', 'Consommé', 'Taux effectif'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-4 text-muted-foreground">Aucune donnée.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-4 text-muted-foreground">Aucune donnée.</td></tr>}
               {rows.map((r) => (
-                <tr key={r.cid} className="border-b last:border-0">
-                  <td className={`${td} font-medium`}>{r.name}{r.tjm != null && <span className="text-xs text-muted-foreground"> · TJM {eur(r.tjm)}</span>}</td>
+                <tr key={r.pid} className="border-b last:border-0">
+                  <td className={`${td} font-medium`}>{r.slug ? <Link href={`/projects/${r.slug}`} className="hover:underline">{r.name}</Link> : r.name}{r.tjm != null && <span className="text-xs text-muted-foreground"> · TJM {eur(r.tjm)}</span>}</td>
                   <td className={td}>{d1(r.monthJ)} j</td>
                   <td className={td}>{r.value != null ? eur(r.value) : '—'}</td>
                   <td className={td}>{r.cost != null ? eur(r.cost) : '—'}</td>
                   <td className={`${td} ${tone(r.margin, 0)}`}>{r.margin != null ? eur(r.margin) : '—'}</td>
                   <td className={td}>{r.budget > 0 ? eur(r.budget) : '—'}</td>
                   <td className={td}>{r.budget > 0 ? `${d1(r.totalJ)} j` : '—'}</td>
+                  <td className={td}>{r.conso != null ? `${r.conso} %` : '—'}</td>
                   <td className={`${td} ${tone(r.eff, target)}`}>{r.eff != null ? `${eur(r.eff)}/j` : '—'}</td>
                 </tr>
               ))}
@@ -113,7 +119,7 @@ async function Profitability({ month }: { month: Date }) {
           </table>
         </CardContent>
       </Card>
-      {target != null && <p className="text-xs text-muted-foreground">En vert : au-dessus de votre taux cible ({eur(target)}/j). Taux effectif = budget devis ÷ jours réellement passés.</p>}
+      <p className="text-xs text-muted-foreground">Facturable = jours du mois × TJM du projet. Taux effectif = budget devis ÷ jours réellement passés{target != null ? ` (vert : au-dessus de votre taux cible de ${eur(target)}/j)` : ''}.</p>
     </div>
   )
 }
@@ -193,12 +199,17 @@ async function Workload({ week }: { week?: string }) {
   )
 }
 
-async function Billing({ month, client }: { month: Date; client: string }) {
-  const [entries, clients] = await Promise.all([getReportEntries(month, new Date(month.getFullYear(), month.getMonth() + 1, 1)), getClients()])
-  const list = entries.filter((e) => client === 'all' || (e.client_id ?? '') === client)
-  const groups = new Map<string, number>()
-  for (const e of list) groups.set(e.client_id ?? '', (groups.get(e.client_id ?? '') ?? 0) + e.duration_seconds)
-  const extra = client !== 'all' ? `&client=${client}` : ''
+async function Billing({ month, project }: { month: Date; project: string }) {
+  const entries = await getReportEntries(month, new Date(month.getFullYear(), month.getMonth() + 1, 1))
+  const projects = [...new Map(entries.map((e) => [e.project_id, e.project_name])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  const list = entries.filter((e) => project === 'all' || e.project_id === project)
+  const groups = new Map<string, { name: string; tjm: number | null; s: number }>()
+  for (const e of list) {
+    const g = groups.get(e.project_id) ?? { name: e.project_name, tjm: e.project_tjm, s: 0 }
+    g.s += e.duration_seconds
+    groups.set(e.project_id, g)
+  }
+  const extra = project !== 'all' ? `&projet=${project}` : ''
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -206,14 +217,13 @@ async function Billing({ month, client }: { month: Date; client: string }) {
         <form className="flex items-center gap-2" action="/rapports">
           <input type="hidden" name="tab" value="facturation" />
           <input type="hidden" name="mois" value={ym(month)} />
-          <select name="client" defaultValue={client} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+          <select name="projet" defaultValue={project} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
             <option value="all">Tous les clients</option>
-            <option value="">Sans client</option>
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
           <button type="submit" className="text-sm font-medium hover:underline">Filtrer</button>
         </form>
-        <a href={`/api/facturation?mois=${ym(month)}&client=${encodeURIComponent(client)}`} className="ml-auto inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">⤓ Export CSV</a>
+        <a href={`/api/facturation?mois=${ym(month)}&projet=${encodeURIComponent(project)}`} className="ml-auto inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">⤓ Export CSV</a>
       </div>
       <Card>
         <CardContent className="overflow-x-auto p-0">
@@ -221,15 +231,14 @@ async function Billing({ month, client }: { month: Date; client: string }) {
             <thead className="border-b"><tr>{['Client', 'Heures', 'Jours', 'Montant HT (TJM)'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
             <tbody>
               {groups.size === 0 && <tr><td colSpan={4} className="px-3 py-4 text-muted-foreground">Aucune session ce mois-ci.</td></tr>}
-              {[...groups.entries()].map(([cid, s]) => {
-                const c = clients.find((x) => x.id === cid)
-                const j = s / 3600 / HOURS_PER_DAY
+              {[...groups.entries()].map(([pid, g]) => {
+                const j = g.s / 3600 / HOURS_PER_DAY
                 return (
-                  <tr key={cid} className="border-b last:border-0">
-                    <td className={`${td} font-medium`}>{c?.name ?? 'Sans client'}</td>
-                    <td className={td}>{d1(s / 3600)} h</td>
+                  <tr key={pid} className="border-b last:border-0">
+                    <td className={`${td} font-medium`}>{g.name}</td>
+                    <td className={td}>{d1(g.s / 3600)} h</td>
                     <td className={td}>{d1(j)} j</td>
-                    <td className={td}>{c?.tjm != null ? eur(j * c.tjm) : '— (TJM non renseigné)'}</td>
+                    <td className={td}>{g.tjm != null ? eur(j * g.tjm) : '— (TJM non renseigné)'}</td>
                   </tr>
                 )
               })}
@@ -237,7 +246,7 @@ async function Billing({ month, client }: { month: Date; client: string }) {
           </table>
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">{list.length} session(s) · le détail (date, tâche, personne, note) est dans l&apos;export CSV, prêt pour votre outil de facturation.</p>
+      <p className="text-xs text-muted-foreground">{list.length} session(s) · le détail (date, tâche, personne, note) est dans l&apos;export CSV. TJM : Fiche client sur la page du projet.</p>
     </div>
   )
 }

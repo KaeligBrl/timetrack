@@ -229,13 +229,18 @@ export async function deleteProjectAction(formData: FormData): Promise<void> {
 
 type AnyRpc2 = (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>
 
-export async function setProjectClientAction(formData: FormData): Promise<void> {
+export async function setProjectClientInfoAction(formData: FormData): Promise<void> {
   const project_id = formData.get('project_id') as string
   const project_slug = formData.get('project_slug') as string
-  const client_id = (formData.get('client_id') as string) || null
   if (!project_id) return
+  const str = (k: string) => ((formData.get(k) as string) ?? '').trim()
+  const tjmRaw = str('tjm').replace(',', '.')
+  const tjm = tjmRaw ? parseFloat(tjmRaw) : null
   const supabase = await createServerClient()
-  await (supabase.rpc as unknown as AnyRpc2).call(supabase, 'set_project_client', { p_project_id: project_id, p_client_id: client_id })
+  await (supabase.rpc as unknown as AnyRpc2).call(supabase, 'set_project_client_info', {
+    p_project_id: project_id, p_tjm: tjm != null && Number.isFinite(tjm) ? tjm : null,
+    p_contact_name: str('contact_name'), p_contact_email: str('contact_email'), p_contact_phone: str('contact_phone'), p_notes: str('client_notes'),
+  })
   revalidatePath(`/projects/${project_slug}`)
 }
 

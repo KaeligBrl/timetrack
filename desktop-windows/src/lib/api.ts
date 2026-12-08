@@ -1,6 +1,6 @@
 import { supabase, rpcFetch } from './supabase'
 import type {
-  ActiveTimer, Branch, BranchAssignment, BranchComment, BranchEntry, CalendarEntry, Client, HistoryRow,
+  ActiveTimer, Branch, BranchAssignment, BranchComment, BranchEntry, CalendarEntry, HistoryRow,
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
 import { displayName } from './types'
@@ -79,7 +79,7 @@ export async function savePreferences(p: Preferences) {
 
 // ── Projets ───────────────────────────────────────────────────────────────────
 
-const PROJECT_COLS = 'id, name, slug, status, color, completed_at, budget_ht, client_id, share_token'
+const PROJECT_COLS = 'id, name, slug, status, color, completed_at, budget_ht, share_token, tjm, contact_name, contact_email, contact_phone, client_notes'
 
 export async function getProjects(): Promise<Project[]> {
   return check(await supabase.from('projects').select(PROJECT_COLS).in('status', ['active', 'completed']).order('name')) as Project[]
@@ -401,25 +401,13 @@ export async function getProjectEntries(projectId: string): Promise<ProjectEntry
   })
 }
 
-// ── Clients ───────────────────────────────────────────────────────────────────
+// ── Fiche client du projet ────────────────────────────────────────────────────
 
-export async function getClients(): Promise<Client[]> {
-  const rows = check(await supabase.from('clients').select('id, name, contact_name, email, phone, tjm, notes').order('name')) as Row[]
-  return rows.map(c => ({ ...(c as unknown as Client), tjm: c.tjm == null ? null : Number(c.tjm) }))
-}
-
-export async function saveClient(c: Omit<Client, 'id'> & { id?: string }): Promise<void> {
-  const { id, ...body } = c
-  if (id) check(await supabase.from('clients').update(body).eq('id', id))
-  else check(await supabase.from('clients').insert(body))
-}
-
-export async function deleteClient(id: string): Promise<void> {
-  check(await supabase.from('clients').delete().eq('id', id))
-}
-
-export async function setProjectClient(projectId: string, clientId: string | null): Promise<void> {
-  await rpcFetch('set_project_client', { p_project_id: projectId, p_client_id: clientId })
+export async function setProjectClientInfo(projectId: string, info: { tjm: number | null; contact_name: string; contact_email: string; contact_phone: string; client_notes: string }): Promise<void> {
+  await rpcFetch('set_project_client_info', {
+    p_project_id: projectId, p_tjm: info.tjm, p_contact_name: info.contact_name,
+    p_contact_email: info.contact_email, p_contact_phone: info.contact_phone, p_notes: info.client_notes,
+  })
 }
 
 /** Active / coupe le lien de suivi client ; renvoie le jeton (null si coupé). */
@@ -467,7 +455,7 @@ export interface OverviewBranch {
   name: string
   project_id: string
   project_name: string
-  client_id: string | null
+  project_tjm: number | null
   allocated_hours: number
   budget_ht: number | null
   status: string
@@ -480,7 +468,7 @@ export interface OverviewBranch {
 export async function getOverviewBranches(): Promise<OverviewBranch[]> {
   const raw = check(await supabase
     .from('branches')
-    .select('id, name, project_id, allocated_hours, budget_ht, status, due_date, projects!inner(name, status, client_id), branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')) as Row[]
+    .select('id, name, project_id, allocated_hours, budget_ht, status, due_date, projects!inner(name, status, tjm), branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')) as Row[]
   const ids = raw.map(b => b.id as string)
   const secs: Record<string, number> = {}
   for (let i = 0; i < ids.length; i += 200) {
@@ -496,7 +484,7 @@ export async function getOverviewBranches(): Promise<OverviewBranch[]> {
     const asg = (b.branch_assignments as Row[] | null) ?? []
     return {
       id: b.id as string, name: b.name as string, project_id: b.project_id as string,
-      project_name: p.name as string, client_id: (p.client_id as string | null) ?? null,
+      project_name: p.name as string, project_tjm: p.tjm == null ? null : Number(p.tjm),
       allocated_hours: Number(b.allocated_hours ?? 0), budget_ht: b.budget_ht == null ? null : Number(b.budget_ht),
       status: (b.status as string) ?? 'active', due_date: (b.due_date as string | null) ?? null,
       logged_seconds: secs[b.id as string] ?? 0,
@@ -519,14 +507,14 @@ export interface ReportEntry {
   branch_name: string
   project_id: string
   project_name: string
-  client_id: string | null
+  project_tjm: number | null
 }
 
 /** Sessions terminées entre deux dates (toute l'équipe). */
 export async function getReportEntries(from: Date, to: Date): Promise<ReportEntry[]> {
   const rows = check(await supabase
     .from('time_entries')
-    .select('id, started_at, ended_at, duration_seconds, note, user_id, branches!inner(id, name, project_id, projects!inner(name, client_id)), profiles(first_name, last_name, full_name, email)')
+    .select('id, started_at, ended_at, duration_seconds, note, user_id, branches!inner(id, name, project_id, projects!inner(name, tjm)), profiles(first_name, last_name, full_name, email)')
     .gte('started_at', from.toISOString())
     .lt('started_at', to.toISOString())
     .not('ended_at', 'is', null)
@@ -540,7 +528,7 @@ export async function getReportEntries(from: Date, to: Date): Promise<ReportEntr
       user_name: displayName(e.profiles as Row | null, 'Membre'),
       branch_id: b.id as string, branch_name: b.name as string,
       project_id: b.project_id as string, project_name: p.name as string,
-      client_id: (p.client_id as string | null) ?? null,
+      project_tjm: p.tjm == null ? null : Number(p.tjm),
     }
   })
 }

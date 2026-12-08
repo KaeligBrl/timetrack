@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as api from '../lib/api'
-import type { Client, Member } from '../lib/types'
+import type { Member } from '../lib/types'
 import { displayName } from '../lib/types'
 import { HOURS_PER_DAY } from '../lib/days'
 import { billingCsv, billingPdf, monthLabel, saveFile } from '../lib/billing'
@@ -51,13 +51,12 @@ function Profitability() {
   const [month, setMonth] = useState(() => monthStart(new Date()))
   const [entries, setEntries] = useState<api.ReportEntry[]>([])
   const [branches, setBranches] = useState<api.OverviewBranch[]>([])
-  const [clients, setClients] = useState<Client[]>([])
   const [taux, setTaux] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([api.getOverviewBranches(), api.getClients(), api.getPreferences()]).then(([b, c, p]) => {
-      setBranches(b); setClients(c); setTaux(p.taux_horaire ?? null)
+    Promise.all([api.getOverviewBranches(), api.getPreferences()]).then(([b, p]) => {
+      setBranches(b); setTaux(p.taux_horaire ?? null)
     }).catch(() => undefined)
   }, [])
 
@@ -67,39 +66,29 @@ function Profitability() {
   }, [month])
 
   const rows = useMemo(() => {
-    const keys = new Set<string>([...entries.map(e => e.client_id ?? ''), ...branches.map(b => b.client_id ?? '')])
-    return [...keys].map(cid => {
-      const client = clients.find(c => c.id === cid)
-      const monthH = entries.filter(e => (e.client_id ?? '') === cid).reduce((s, e) => s + e.duration_seconds, 0) / 3600
-      const own = branches.filter(b => (b.client_id ?? '') === cid)
+    const ids = new Set<string>([...entries.map(e => e.project_id), ...branches.map(b => b.project_id)])
+    return [...ids].map(pid => {
+      const own = branches.filter(b => b.project_id === pid)
+      const name = own[0]?.project_name ?? entries.find(e => e.project_id === pid)?.project_name ?? '—'
+      const tjm = own[0]?.project_tjm ?? entries.find(e => e.project_id === pid)?.project_tjm ?? null
+      const monthH = entries.filter(e => e.project_id === pid).reduce((s, e) => s + e.duration_seconds, 0) / 3600
       const budget = own.reduce((s, b) => s + (b.budget_ht ?? 0), 0)
       const totalH = own.filter(b => b.budget_ht != null).reduce((s, b) => s + b.logged_seconds, 0) / 3600
+      const alloc = own.reduce((s, b) => s + b.allocated_hours, 0)
+      const allH = own.reduce((s, b) => s + b.logged_seconds, 0) / 3600
       const monthJ = monthH / HOURS_PER_DAY
-      const value = client?.tjm != null ? monthJ * client.tjm : null
+      const value = tjm != null ? monthJ * tjm : null
       const cost = taux != null ? monthH * taux : null
       return {
-        cid, name: client?.name ?? 'Sans client', tjm: client?.tjm ?? null,
-        monthJ, value, cost, margin: value != null && cost != null ? value - cost : null,
-        budget, totalJ: totalH / HOURS_PER_DAY,
+        pid, name, tjm, monthJ, value, cost, margin: value != null && cost != null ? value - cost : null,
+        budget, totalJ: totalH / HOURS_PER_DAY, conso: alloc > 0 ? Math.round((allH / alloc) * 100) : null,
         effective: budget > 0 && totalH > 0 ? budget / (totalH / HOURS_PER_DAY) : null,
       }
     }).filter(r => r.monthJ > 0 || r.budget > 0).sort((a, b) => b.monthJ - a.monthJ)
-  }, [entries, branches, clients, taux])
-
-  const projects = useMemo(() => {
-    const m = new Map<string, { name: string; client: string; budget: number; seconds: number; alloc: number }>()
-    for (const b of branches) {
-      const r = m.get(b.project_id) ?? { name: b.project_name, client: clients.find(c => c.id === b.client_id)?.name ?? '—', budget: 0, seconds: 0, alloc: 0 }
-      r.budget += b.budget_ht ?? 0
-      r.seconds += b.logged_seconds
-      r.alloc += b.allocated_hours
-      m.set(b.project_id, r)
-    }
-    return [...m.values()].filter(p => p.budget > 0).map(p => ({ ...p, days: p.seconds / 3600 / HOURS_PER_DAY, eff: p.seconds > 0 ? p.budget / (p.seconds / 3600 / HOURS_PER_DAY) : null }))
-      .sort((a, b) => (a.eff ?? Infinity) - (b.eff ?? Infinity))
-  }, [branches, clients])
+  }, [entries, branches, taux])
 
   const targetDay = taux != null ? taux * HOURS_PER_DAY : null
+  const tone = (v: number | null, ref: number | null) => v == null || ref == null ? '' : v >= ref ? 'text-green' : 'text-red'
 
   return (
     <div className="stack16">
@@ -108,51 +97,34 @@ function Profitability() {
       </div>
       {loading ? <Spinner /> : (
         <Card>
-          <SectionLabel>Par client</SectionLabel>
+          <SectionLabel>Par client (projet)</SectionLabel>
           <div className="table-wrap">
             <table className="report-table">
               <thead><tr>
                 <th>Client</th><th>Jours (mois)</th><th>Facturable au TJM</th><th>Coût interne</th><th>Marge</th>
-                <th>Budget devis</th><th>Jours passés (total)</th><th>Taux effectif</th>
+                <th>Budget devis</th><th>Jours passés (total)</th><th>Consommé</th><th>Taux effectif</th>
               </tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={8} className="muted">Aucune donnée.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={9} className="muted">Aucune donnée.</td></tr>}
                 {rows.map(r => (
-                  <tr key={r.cid}>
+                  <tr key={r.pid}>
                     <td className="strong">{r.name}{r.tjm != null && <span className="muted tiny-11"> · TJM {eur(r.tjm)}</span>}</td>
                     <td>{d1(r.monthJ)} j</td>
                     <td>{r.value != null ? eur(r.value) : '—'}</td>
                     <td>{r.cost != null ? eur(r.cost) : '—'}</td>
-                    <td className={r.margin == null ? '' : r.margin >= 0 ? 'text-green' : 'text-red'}>{r.margin != null ? eur(r.margin) : '—'}</td>
+                    <td className={tone(r.margin, 0)}>{r.margin != null ? eur(r.margin) : '—'}</td>
                     <td>{r.budget > 0 ? eur(r.budget) : '—'}</td>
                     <td>{r.budget > 0 ? `${d1(r.totalJ)} j` : '—'}</td>
-                    <td className={r.effective == null || targetDay == null ? '' : r.effective >= targetDay ? 'text-green' : 'text-red'}>{r.effective != null ? `${eur(r.effective)}/j` : '—'}</td>
+                    <td>{r.conso != null ? `${r.conso} %` : '—'}</td>
+                    <td className={tone(r.effective, targetDay)}>{r.effective != null ? `${eur(r.effective)}/j` : '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <span className="muted tiny-11">Facturable = jours du mois × TJM du projet. Taux effectif = budget devis ÷ jours réellement passés{targetDay != null ? ` (vert : au-dessus de votre taux cible de ${eur(targetDay)}/j)` : ''}.</span>
         </Card>
       )}
-      <Card>
-        <SectionLabel>Par projet (budget devis ÷ temps passé)</SectionLabel>
-        <div className="table-wrap">
-          <table className="report-table">
-            <thead><tr><th>Projet</th><th>Client</th><th>Budget</th><th>Jours passés</th><th>Consommé</th><th>Taux effectif</th></tr></thead>
-            <tbody>
-              {projects.length === 0 && <tr><td colSpan={6} className="muted">Ajoutez un budget HT aux tâches pour voir la rentabilité.</td></tr>}
-              {projects.map(p => (
-                <tr key={p.name + p.client}>
-                  <td className="strong">{p.name}</td><td>{p.client}</td><td>{eur(p.budget)}</td><td>{d1(p.days)} j</td>
-                  <td>{p.alloc > 0 ? `${Math.round((p.seconds / 3600 / p.alloc) * 100)} %` : '—'}</td>
-                  <td className={p.eff == null || targetDay == null ? '' : p.eff >= targetDay ? 'text-green' : 'text-red'}>{p.eff != null ? `${eur(p.eff)}/j` : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {targetDay != null && <span className="muted tiny-11">En vert : au-dessus de votre taux cible ({eur(targetDay)}/j).</span>}
-      </Card>
     </div>
   )
 }
@@ -254,41 +226,43 @@ function Workload() {
 
 function Billing() {
   const [month, setMonth] = useState(() => addMonths(monthStart(new Date()), -1))
-  const [clientId, setClientId] = useState('all')
-  const [clients, setClients] = useState<Client[]>([])
+  const [projectId, setProjectId] = useState('all')
   const [entries, setEntries] = useState<api.ReportEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<string | null>(null)
 
-  useEffect(() => { api.getClients().then(setClients).catch(() => undefined) }, [])
   useEffect(() => {
     setLoading(true)
     api.getReportEntries(month, addMonths(month, 1)).then(setEntries).catch(() => setEntries([])).finally(() => setLoading(false))
   }, [month])
 
-  const list = entries.filter(e => clientId === 'all' || (e.client_id ?? '') === clientId)
+  const projects = useMemo(() => [...new Map(entries.map(e => [e.project_id, e.project_name])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [entries])
+  const list = entries.filter(e => projectId === 'all' || e.project_id === projectId)
   const groups = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const e of list) m.set(e.client_id ?? '', (m.get(e.client_id ?? '') ?? 0) + e.duration_seconds)
-    return [...m.entries()].map(([cid, s]) => {
-      const c = clients.find(x => x.id === cid)
-      const j = s / 3600 / HOURS_PER_DAY
-      return { cid, name: c?.name ?? 'Sans client', h: s / 3600, j, amount: c?.tjm != null ? j * c.tjm : null }
+    const m = new Map<string, { name: string; tjm: number | null; s: number }>()
+    for (const e of list) {
+      const g = m.get(e.project_id) ?? { name: e.project_name, tjm: e.project_tjm, s: 0 }
+      g.s += e.duration_seconds
+      m.set(e.project_id, g)
+    }
+    return [...m.entries()].map(([pid, g]) => {
+      const j = g.s / 3600 / HOURS_PER_DAY
+      return { pid, name: g.name, h: g.s / 3600, j, amount: g.tjm != null ? j * g.tjm : null }
     })
-  }, [list, clients])
+  }, [list])
 
   const base = `SheTime-facturation-${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`
   async function exportCsv() {
     setMsg(null)
     try {
-      const p = await saveFile(`${base}.csv`, 'csv', new TextEncoder().encode(billingCsv(list, clients)))
+      const p = await saveFile(`${base}.csv`, 'csv', new TextEncoder().encode(billingCsv(list)))
       if (p) setMsg(`CSV enregistré : ${p}`)
     } catch (e) { setMsg(`Erreur : ${e instanceof Error ? e.message : e}`) }
   }
   async function exportPdf() {
     setMsg(null)
     try {
-      const doc = billingPdf(list, clients, month)
+      const doc = billingPdf(list, month)
       const p = await saveFile(`${base}.pdf`, 'pdf', new Uint8Array(doc.output('arraybuffer')))
       if (p) setMsg(`PDF enregistré : ${p}`)
     } catch (e) { setMsg(`Erreur : ${e instanceof Error ? e.message : e}`) }
@@ -298,10 +272,9 @@ function Billing() {
     <div className="stack16">
       <div className="row gap12 align-center wrap">
         <MonthNav month={month} setMonth={setMonth} />
-        <select className="input" style={{ width: 200 }} value={clientId} onChange={e => setClientId(e.target.value)}>
+        <select className="input" style={{ width: 220 }} value={projectId} onChange={e => setProjectId(e.target.value)}>
           <option value="all">Tous les clients</option>
-          <option value="">Sans client</option>
-          {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
         <div className="spacer" />
         <button className="btn btn-bordered" disabled={!list.length} onClick={exportCsv}>⤓ CSV</button>
@@ -316,12 +289,12 @@ function Billing() {
               <tbody>
                 {groups.length === 0 && <tr><td colSpan={4} className="muted">Aucune session ce mois-ci.</td></tr>}
                 {groups.map(g => (
-                  <tr key={g.cid}><td className="strong">{g.name}</td><td>{d1(g.h)} h</td><td>{d1(g.j)} j</td><td>{g.amount != null ? eur(g.amount) : '— (TJM non renseigné)'}</td></tr>
+                  <tr key={g.pid}><td className="strong">{g.name}</td><td>{d1(g.h)} h</td><td>{d1(g.j)} j</td><td>{g.amount != null ? eur(g.amount) : '— (TJM non renseigné)'}</td></tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <span className="muted tiny-11">{list.length} session{list.length > 1 ? 's' : ''} · le détail (date, tâche, personne, note) est dans l'export.</span>
+          <span className="muted tiny-11">{list.length} session{list.length > 1 ? 's' : ''} · le détail (date, tâche, personne, note) est dans l'export. TJM : ✎ Fiche client sur la page du projet.</span>
         </Card>
       )}
     </div>

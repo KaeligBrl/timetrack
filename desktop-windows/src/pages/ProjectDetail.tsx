@@ -1,6 +1,5 @@
 import { dueInfo } from '../lib/due'
 import { WEB_URL } from '../lib/config'
-import type { Client } from '../lib/types'
 import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
@@ -809,18 +808,31 @@ function EditProjectModal({ open, project, onClose, onSaved }: { open: boolean; 
 // ── Client & lien de suivi ────────────────────────────────────────────────────
 
 function ProjectClientBar({ project }: { project: Project }) {
-  const [clients, setClients] = useState<Client[]>([])
-  const [clientId, setClientId] = useState<string>(project.client_id ?? '')
+  const [open, setOpen] = useState(false)
+  const [tjm, setTjm] = useState(project.tjm != null ? String(project.tjm) : '')
+  const [contact, setContact] = useState(project.contact_name ?? '')
+  const [email, setEmail] = useState(project.contact_email ?? '')
+  const [phone, setPhone] = useState(project.contact_phone ?? '')
+  const [notes, setNotes] = useState(project.client_notes ?? '')
+  const [saved, setSaved] = useState({ tjm: project.tjm ?? null, contact: project.contact_name ?? '', email: project.contact_email ?? '', phone: project.contact_phone ?? '' })
+  const [saving, setSaving] = useState(false)
   const [token, setToken] = useState<string | null>(project.share_token ?? null)
   const [copied, setCopied] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
-  useEffect(() => { api.getClients().then(setClients).catch(() => setClients([])) }, [])
-
-  async function changeClient(id: string) {
-    setClientId(id)
+  async function save() {
+    setSaving(true)
     setErr(null)
-    try { await api.setProjectClient(project.id, id || null) } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
+    try {
+      const t = parseNum(tjm)
+      await api.setProjectClientInfo(project.id, { tjm: t, contact_name: contact, contact_email: email, contact_phone: phone, client_notes: notes })
+      setSaved({ tjm: t, contact, email, phone })
+      setOpen(false)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function toggleShare() {
@@ -833,30 +845,40 @@ function ProjectClientBar({ project }: { project: Project }) {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* */ }
   }
 
-  const client = clients.find(c => c.id === clientId)
+  const summary = [saved.contact, saved.email, saved.phone].filter(Boolean).join(' · ')
   return (
     <Card>
-      <div className="row gap16 wrap align-center">
-        <label className="row gap8 align-center">
+      <div className="stack12">
+        <div className="row gap12 wrap align-center">
           <span className="mini-label">Client</span>
-          <select className="input" value={clientId} onChange={e => changeClient(e.target.value)}>
-            <option value="">— Aucun —</option>
-            {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
-        {client?.tjm != null && <span className="pill-muted">TJM {client.tjm.toLocaleString('fr-FR')} €/j</span>}
-        <div className="spacer" />
-        {token ? (
-          <div className="row gap6 align-center">
-            <input className="input share-input" readOnly value={link} onFocus={e => e.currentTarget.select()} />
-            <button className="btn btn-soft btn-small" onClick={copy}>{copied ? '✓ Copié' : 'Copier'}</button>
-            <button className="btn btn-bordered btn-small tint-red" onClick={toggleShare}>Couper</button>
+          {saved.tjm != null ? <span className="pill-muted">TJM {saved.tjm.toLocaleString('fr-FR')} €/j</span> : <span className="muted small">TJM non renseigné</span>}
+          {summary && <span className="muted small ellipsis" style={{ maxWidth: 280 }}>{summary}</span>}
+          <button className="btn btn-plain btn-small" onClick={() => setOpen(o => !o)}>{open ? 'Fermer' : '✎ Fiche client'}</button>
+          <div className="spacer" />
+          {token ? (
+            <div className="row gap6 align-center">
+              <input className="input share-input" readOnly value={link} onFocus={e => e.currentTarget.select()} />
+              <button className="btn btn-soft btn-small" onClick={copy}>{copied ? '✓ Copié' : 'Copier'}</button>
+              <button className="btn btn-bordered btn-small tint-red" onClick={toggleShare}>Couper</button>
+            </div>
+          ) : (
+            <button className="btn btn-bordered btn-small" onClick={toggleShare}>🔗 Créer un lien de suivi client</button>
+          )}
+        </div>
+        {open && (
+          <div className="stack10">
+            <div className="row gap12 wrap">
+              <label className="field"><span className="field-label-sm">TJM négocié (€ HT / jour)</span><input className="input" style={{ width: 140 }} placeholder="ex. 450" value={tjm} onChange={e => setTjm(e.target.value)} /></label>
+              <label className="field grow"><span className="field-label-sm">Contact</span><input className="input" value={contact} onChange={e => setContact(e.target.value)} /></label>
+              <label className="field grow"><span className="field-label-sm">E-mail</span><input className="input" value={email} onChange={e => setEmail(e.target.value)} /></label>
+              <label className="field grow"><span className="field-label-sm">Téléphone</span><input className="input" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+            </div>
+            <label className="field"><span className="field-label-sm">Notes</span><textarea className="input" rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></label>
+            <div><button className="btn btn-accent" disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button></div>
           </div>
-        ) : (
-          <button className="btn btn-bordered btn-small" onClick={toggleShare}>🔗 Créer un lien de suivi client</button>
         )}
+        {err && <p className="error">{err}</p>}
       </div>
-      {err && <p className="error">{err}</p>}
     </Card>
   )
 }

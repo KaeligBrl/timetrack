@@ -4,7 +4,6 @@ import type { Member, Preferences, Project } from '../lib/types'
 import { displayName, initials, parseNum, slugify } from '../lib/types'
 import { ConfirmDialog, Modal, Spinner, readableOn } from '../components/ui'
 import AccountEditor from '../components/AccountEditor'
-import ClientsTab from '../components/ClientsTab'
 
 const WEEKDAYS = [
   { value: 'monday', label: 'Lundi' },
@@ -16,7 +15,7 @@ const WEEKDAYS = [
   { value: 'sunday', label: 'Dimanche' },
 ]
 
-type Tab = 'prefs' | 'team' | 'clients' | 'projects'
+type Tab = 'prefs' | 'team' | 'projects'
 
 export default function SettingsPage({ onProjectsChanged, onProfileSaved }: { onProjectsChanged: () => Promise<void>; onProfileSaved?: () => void }) {
   const [tab, setTab] = useState<Tab>('prefs')
@@ -30,13 +29,11 @@ export default function SettingsPage({ onProjectsChanged, onProfileSaved }: { on
       <div className="tabs">
         <button className={tab === 'prefs' ? 'on' : ''} onClick={() => setTab('prefs')}>⚙ Préférences</button>
         <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>👥 Équipe</button>
-        <button className={tab === 'clients' ? 'on' : ''} onClick={() => setTab('clients')}>🏢 Clients</button>
         <button className={tab === 'projects' ? 'on' : ''} onClick={() => setTab('projects')}>📁 Projets</button>
       </div>
       <div className="tab-panel">
         {tab === 'prefs' && <PreferencesTab />}
         {tab === 'team' && <TeamTab onProfileSaved={onProfileSaved} />}
-        {tab === 'clients' && <ClientsTab />}
         {tab === 'projects' && <ProjectsTab onProjectsChanged={onProjectsChanged} />}
       </div>
     </div>

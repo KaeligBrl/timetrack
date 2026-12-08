@@ -6,18 +6,12 @@ export interface Project {
   color: string | null
   completed_at: string | null
   budget_ht: number | null
-  client_id?: string | null
   share_token?: string | null
-}
-
-export interface Client {
-  id: string
-  name: string
-  contact_name: string | null
-  email: string | null
-  phone: string | null
-  tjm: number | null
-  notes: string | null
+  tjm?: number | null
+  contact_name?: string | null
+  contact_email?: string | null
+  contact_phone?: string | null
+  client_notes?: string | null
 }
 
 export interface BranchComment {
