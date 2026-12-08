@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import type { Member, Preferences, Project } from '../lib/types'
 import { displayName, initials, parseNum, slugify } from '../lib/types'
-import { ConfirmDialog, Spinner, readableOn } from '../components/ui'
+import { ConfirmDialog, Modal, Spinner, readableOn } from '../components/ui'
+import AccountEditor from '../components/AccountEditor'
 
 const WEEKDAYS = [
   { value: 'monday', label: 'Lundi' },
@@ -16,7 +17,7 @@ const WEEKDAYS = [
 
 type Tab = 'prefs' | 'team' | 'projects'
 
-export default function SettingsPage({ onProjectsChanged }: { onProjectsChanged: () => Promise<void> }) {
+export default function SettingsPage({ onProjectsChanged, onProfileSaved }: { onProjectsChanged: () => Promise<void>; onProfileSaved?: () => void }) {
   const [tab, setTab] = useState<Tab>('prefs')
 
   return (
@@ -32,7 +33,7 @@ export default function SettingsPage({ onProjectsChanged }: { onProjectsChanged:
       </div>
       <div className="tab-panel">
         {tab === 'prefs' && <PreferencesTab />}
-        {tab === 'team' && <TeamTab />}
+        {tab === 'team' && <TeamTab onProfileSaved={onProfileSaved} />}
         {tab === 'projects' && <ProjectsTab onProjectsChanged={onProjectsChanged} />}
       </div>
     </div>
@@ -111,13 +112,14 @@ function PreferencesTab() {
   )
 }
 
-function TeamTab() {
+function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
   const [users, setUsers] = useState<Member[]>([])
   const [me, setMe] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<Member | null>(null)
+  const [editingSelf, setEditingSelf] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -169,6 +171,9 @@ function TeamTab() {
                 </span>
                 {u.email && <span className="muted tiny-11">{u.email}</span>}
               </div>
+              {u.id === me && (
+                <button className="btn btn-bordered btn-small" onClick={() => setEditingSelf(true)}>✎ Modifier</button>
+              )}
               {u.id !== me && (
                 deletingId === u.id ? <Spinner /> : (
                   <button className="icon-btn" title="Supprimer ce compte" onClick={() => setConfirm(u)}>🗑</button>
@@ -178,6 +183,15 @@ function TeamTab() {
           ))}
         </div>
       )}
+      <Modal open={editingSelf} onClose={() => setEditingSelf(false)} width={560}>
+        <div className="modal-header">
+          <h3>Mon compte</h3>
+          <button className="icon-btn" onClick={() => setEditingSelf(false)} title="Fermer">✕</button>
+        </div>
+        <div className="modal-body">
+          <AccountEditor onSaved={() => { load(); onProfileSaved?.() }} />
+        </div>
+      </Modal>
       <ConfirmDialog
         open={confirm != null}
         title="Supprimer ce compte ?"

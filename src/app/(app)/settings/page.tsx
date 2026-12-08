@@ -58,6 +58,9 @@ export default async function SettingsPage() {
                   <p className="truncate text-xs text-muted-foreground">{profile.email}</p>
                 )}
               </div>
+              {profile.id === user.id && (
+                <Link href="/profile" className="text-sm font-medium underline-offset-4 hover:underline">✎ Modifier</Link>
+              )}
               {profile.id !== user.id && (
                 <DeleteUserButton userId={profile.id} name={getDisplayName(profile)} />
               )}

@@ -201,7 +201,7 @@ function MainWindow() {
         )}
         {view.type === 'timer' && <TimerPage projects={projects} loadingProjects={loadingProjects} />}
         {view.type === 'profile' && <ProfilePage onSignOut={() => supabase.auth.signOut()} onProfileSaved={loadProfile} />}
-        {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} />}
+        {view.type === 'settings' && <SettingsPage onProjectsChanged={loadProjects} onProfileSaved={loadProfile} />}
       </main>
 
       <TrayTimer />
