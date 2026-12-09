@@ -130,7 +130,7 @@ export default function ProjectDetail({ project, onExit }: Props) {
         <div className="stack16">
           <div className="row align-start">
             <div className="stack4">
-              <SectionLabel>Budget total</SectionLabel>
+              <SectionLabel>Temps total</SectionLabel>
               <div className="row baseline gap6">
                 <span className="big-number">{formatDuration(totalLogged)}</span>
                 <span className="muted medium">/ {formatDuration(totalAllocated)}</span>
