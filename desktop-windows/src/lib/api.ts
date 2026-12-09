@@ -441,8 +441,8 @@ export async function setEntryNote(entryId: string, note: string): Promise<void>
 }
 
 export async function getComments(branchId: string): Promise<BranchComment[]> {
-  const rows = check(await supabase.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at').eq('branch_id', branchId).order('created_at')) as Row[]
-  const uids = [...new Set(rows.map(r => r.user_id as string))]
+  const rows = check(await supabase.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at, resolved_at, resolved_by').eq('branch_id', branchId).order('created_at')) as Row[]
+  const uids = [...new Set(rows.flatMap(r => [r.user_id as string, r.resolved_by as string | null]).filter((x): x is string => !!x))]
   const profs = uids.length ? check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', uids)) as Row[] : []
   const byId = new Map(profs.map(p => [p.id as string, p]))
   return rows.map(r => {
@@ -450,6 +450,8 @@ export async function getComments(branchId: string): Promise<BranchComment[]> {
     return {
       id: r.id as string, user_id: r.user_id as string, body: r.body as string, created_at: r.created_at as string,
       parent_id: (r.parent_id as string | null) ?? null, edited_at: (r.edited_at as string | null) ?? null,
+      resolved_at: (r.resolved_at as string | null) ?? null,
+      resolved_by_name: r.resolved_by ? displayName(byId.get(r.resolved_by as string) ?? null, 'Membre') : null,
       user_name: displayName(p, 'Membre'), user_color: (p?.color as string | null) ?? null,
     }
   })
@@ -478,6 +480,10 @@ export async function addComment(branchId: string, body: string, parentId: strin
   const row: Row = { branch_id: branchId, body }
   if (parentId) row.parent_id = parentId
   check(await supabase.from('branch_comments').insert(row))
+}
+
+export async function setCommentResolved(id: string, resolved: boolean): Promise<void> {
+  await rpcFetch('set_comment_resolved', { p_comment_id: id, p_resolved: resolved })
 }
 
 export async function updateComment(id: string, body: string): Promise<void> {

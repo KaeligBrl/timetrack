@@ -194,3 +194,15 @@ export async function updateCommentAction(formData: FormData): Promise<void> {
   revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
   revalidatePath(`/clients/${project_slug}`)
 }
+
+export async function resolveCommentAction(formData: FormData): Promise<void> {
+  const id = formData.get('comment_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  if (!id) return
+  const supabase = await createServerClient()
+  const rpc = supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<unknown>
+  await rpc.call(supabase, 'set_comment_resolved', { p_comment_id: id, p_resolved: formData.get('resolved') === '1' })
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
+}

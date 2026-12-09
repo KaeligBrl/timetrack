@@ -1,10 +1,11 @@
 'use client'
 import { useState, useTransition } from 'react'
-import { addCommentAction, updateCommentAction, deleteCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
+import { addCommentAction, updateCommentAction, deleteCommentAction, resolveCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
 
 export type InlineComment = {
   id: string; user_id: string; body: string; created_at: string
   parent_id: string | null; edited_at: string | null
+  resolved_at?: string | null; resolved_by_name?: string | null
   author: string; color: string | null
 }
 
@@ -29,18 +30,22 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
   const send = () => text.trim() && start(async () => { await addCommentAction(fd({ body: text.trim() })); setText('') })
   const reply = (parent: string) => replyText.trim() && start(async () => { await addCommentAction(fd({ body: replyText.trim(), parent_id: parent })); setReplyText(''); setReplyTo(null) })
   const save = (id: string) => editText.trim() && start(async () => { await updateCommentAction(fd({ comment_id: id, body: editText.trim() })); setEditId(null) })
+  const [showResolved, setShowResolved] = useState(false)
+  const toggleResolved = (c: InlineComment) => start(async () => { await resolveCommentAction(fd({ comment_id: c.id, resolved: c.resolved_at ? '0' : '1' })) })
   const remove = (id: string) => start(async () => { await deleteCommentAction(fd({ comment_id: id })); setConfirmId(null) })
 
-  const roots = comments.filter((c) => !c.parent_id || !comments.some((p) => p.id === c.parent_id))
+  const allRoots = comments.filter((c) => !c.parent_id || !comments.some((p) => p.id === c.parent_id))
+  const resolvedCount = allRoots.filter((c) => c.resolved_at).length
+  const roots = allRoots.filter((c) => showResolved || !c.resolved_at)
   const repliesOf = (id: string) => comments.filter((c) => c.parent_id === id)
 
   const item = (c: InlineComment, isReply = false) => {
     const mine = !!currentUserId && c.user_id === currentUserId
     return (
-      <div key={c.id} className={`flex items-start gap-2 ${isReply ? 'ml-4 border-l-2 pl-2' : ''}`}>
+      <div key={c.id} className={`flex items-start gap-2 ${isReply ? 'ml-4 border-l-2 pl-2' : ''} ${!isReply && c.resolved_at ? 'opacity-60' : ''}`}>
         <span className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: c.color ?? '#94a3b8' }} />
         <div className="min-w-0 flex-1 text-xs">
-          <p><span className="font-semibold">{c.author}</span> <span className="text-muted-foreground">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span></p>
+          <p><span className="font-semibold">{c.author}</span> <span className="text-muted-foreground">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span>{!isReply && c.resolved_at && <span className="font-semibold text-green-600 dark:text-green-400"> · ✓ Traité{c.resolved_by_name ? ` par ${c.resolved_by_name}` : ''}</span>}</p>
           {editId === c.id ? (
             <div className="mt-1 flex gap-1.5">
               <input autoFocus value={editText} onChange={(e) => setEditText(e.target.value)} className={inputCls}
@@ -53,6 +58,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
           )}
           {editId !== c.id && (
             <div className="mt-0.5 flex gap-3">
+              {!isReply && <button type="button" className={c.resolved_at ? linkCls : 'text-[11px] font-medium text-primary hover:underline'} disabled={pending} onClick={() => toggleResolved(c)}>{c.resolved_at ? 'Rouvrir' : '✓ Marquer traité'}</button>}
               {!isReply && <button type="button" className={linkCls} onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReplyText('') }}>Répondre</button>}
               {mine && <button type="button" className={linkCls} onClick={() => { setEditId(c.id); setEditText(c.body) }}>Modifier</button>}
               {mine && (confirmId === c.id ? (
@@ -83,6 +89,11 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
           )}
         </div>
       ))}
+      {resolvedCount > 0 && (
+        <button type="button" className={linkCls} onClick={() => setShowResolved((s) => !s)}>
+          {showResolved ? 'Masquer les commentaires traités' : `Afficher les commentaires traités (${resolvedCount})`}
+        </button>
+      )}
       <div className="flex gap-1.5">
         <input placeholder="Ajouter un commentaire…" value={text} onChange={(e) => setText(e.target.value)} className={inputCls}
           onKeyDown={(e) => { if (e.key === 'Enter') send() }} />

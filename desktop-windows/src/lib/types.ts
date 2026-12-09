@@ -23,6 +23,8 @@ export interface BranchComment {
   created_at: string
   parent_id: string | null
   edited_at: string | null
+  resolved_at: string | null
+  resolved_by_name: string | null
 }
 
 export interface BranchAssignment {

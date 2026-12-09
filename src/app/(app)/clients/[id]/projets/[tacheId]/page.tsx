@@ -77,12 +77,12 @@ export default async function TacheDetailPage({ params }: Props) {
   const [{ data: dueRow }, { data: noteRows }, { data: commentRows }] = await Promise.all([
     untyped.from('branches').select('due_date').eq('id', tacheId).maybeSingle(),
     untyped.from('time_entries').select('id, note').eq('branch_id', tacheId),
-    untyped.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at').eq('branch_id', tacheId).order('created_at'),
+    untyped.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at, resolved_at, resolved_by').eq('branch_id', tacheId).order('created_at'),
   ])
   const dueDate: string | null = dueRow?.due_date ?? null
   const notes = new Map<string, string | null>(((noteRows ?? []) as { id: string; note: string | null }[]).map((n) => [n.id, n.note]))
-  const comments = (commentRows ?? []) as { id: string; user_id: string; body: string; created_at: string; parent_id: string | null; edited_at: string | null }[]
-  const authorIds = [...new Set(comments.map((c) => c.user_id))]
+  const comments = (commentRows ?? []) as { id: string; user_id: string; body: string; created_at: string; parent_id: string | null; edited_at: string | null; resolved_at: string | null; resolved_by: string | null }[]
+  const authorIds = [...new Set(comments.flatMap((c) => [c.user_id, c.resolved_by]).filter((x): x is string => !!x))]
   const { data: authorRows } = authorIds.length
     ? await untyped.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', authorIds)
     : { data: [] }
@@ -315,7 +315,7 @@ export default async function TacheDetailPage({ params }: Props) {
         <CardContent>
           {comments.length === 0 && <p className="mb-2 text-sm text-muted-foreground">Aucun commentaire pour l&apos;instant.</p>}
           <BranchCommentsInline branchId={tacheId} projectSlug={projectSlug} currentUserId={user?.id ?? null} title={false}
-            comments={comments.map((c) => ({ ...c, author: authors.get(c.user_id)?.name ?? 'Membre', color: authors.get(c.user_id)?.color ?? null }))} />
+            comments={comments.map((c) => ({ ...c, resolved_by_name: c.resolved_by ? authors.get(c.resolved_by)?.name ?? 'Membre' : null, author: authors.get(c.user_id)?.name ?? 'Membre', color: authors.get(c.user_id)?.color ?? null }))} />
         </CardContent>
       </Card>
 
