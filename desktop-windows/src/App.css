@@ -378,3 +378,4 @@ select.input { padding-right: 4px; }
 .report-table td { padding: 7px 8px; border-bottom: 1px solid rgba(0,0,0,.05); white-space: nowrap; }
 .report-table td:not(:first-child), .report-table th:not(:first-child) { text-align: right; }
 .month-label { min-width: 150px; text-align: center; }
+.sidebar-bottom-nav { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-top: 1px solid #DDE1E6; }

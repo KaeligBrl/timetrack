@@ -168,10 +168,13 @@ function MainWindow() {
 
           <div className="nav-section">
             <NavItem icon="▤" label="Rapports" active={view.type === 'reports'} onClick={() => setView({ type: 'reports' })} />
-            <NavItem icon="◉" label="Mon profil" active={view.type === 'profile'} onClick={() => setView({ type: 'profile' })} />
-            <NavItem icon="⚙" label="Paramètres" active={view.type === 'settings'} onClick={() => setView({ type: 'settings' })} />
           </div>
         </nav>
+
+        <div className="sidebar-bottom-nav">
+          <NavItem icon="◉" label="Mon profil" active={view.type === 'profile'} onClick={() => setView({ type: 'profile' })} />
+          <NavItem icon="⚙" label="Paramètres" active={view.type === 'settings'} onClick={() => setView({ type: 'settings' })} />
+        </div>
 
         {updateVersion && (
           <button

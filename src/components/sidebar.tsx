@@ -61,14 +61,15 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
           )}
         </div>
 
-        <Link href="/profile" className={linkClass}>Mon profil</Link>
-        <Link href="/settings" className={linkClass}>Paramètres</Link>
-
         {user && <ActiveTimerBadge initialEntry={initialActiveTimer} userId={user.id} />}
         <SidebarTimerButton projects={projects} />
       </nav>
 
       <div className="space-y-1">
+        <div className="space-y-1 border-t pt-2">
+          <Link href="/profile" className={linkClass}>Mon profil</Link>
+          <Link href="/settings" className={linkClass}>Paramètres</Link>
+        </div>
         {user && (
           <p className="flex items-center gap-2 truncate px-3 py-1 text-xs text-muted-foreground">
             <span
