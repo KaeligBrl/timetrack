@@ -13,11 +13,12 @@ import { ChevronLeft } from 'lucide-react'
 import { createServerClient } from '@/lib/supabase/server'
 import { getBranchById, getHistory } from '@/lib/queries'
 import { computeBranchStats } from '@/lib/budget'
+import { BranchCommentsInline } from '@/components/branch-comments-inline'
 import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction, assignToBranchAction, setDueDateAction, setEntryNoteAction, addCommentAction, deleteCommentAction } from './actions'
+import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction, assignToBranchAction, setDueDateAction, setEntryNoteAction } from './actions'
 import { reactivateBranchAction } from '@/app/(app)/clients/[id]/actions'
 import { getProjectMembers } from '@/lib/project-members'
 import { ColorPaletteAutoSave } from '@/components/color-palette-autosave'
@@ -76,11 +77,11 @@ export default async function TacheDetailPage({ params }: Props) {
   const [{ data: dueRow }, { data: noteRows }, { data: commentRows }] = await Promise.all([
     untyped.from('branches').select('due_date').eq('id', tacheId).maybeSingle(),
     untyped.from('time_entries').select('id, note').eq('branch_id', tacheId),
-    untyped.from('branch_comments').select('id, user_id, body, created_at').eq('branch_id', tacheId).order('created_at'),
+    untyped.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at').eq('branch_id', tacheId).order('created_at'),
   ])
   const dueDate: string | null = dueRow?.due_date ?? null
   const notes = new Map<string, string | null>(((noteRows ?? []) as { id: string; note: string | null }[]).map((n) => [n.id, n.note]))
-  const comments = (commentRows ?? []) as { id: string; user_id: string; body: string; created_at: string }[]
+  const comments = (commentRows ?? []) as { id: string; user_id: string; body: string; created_at: string; parent_id: string | null; edited_at: string | null }[]
   const authorIds = [...new Set(comments.map((c) => c.user_id))]
   const { data: authorRows } = authorIds.length
     ? await untyped.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', authorIds)
@@ -311,34 +312,10 @@ export default async function TacheDetailPage({ params }: Props) {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">Commentaires ({comments.length})</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {comments.length === 0 && <p className="text-sm text-muted-foreground">Aucun commentaire pour l&apos;instant.</p>}
-          {comments.map((c) => {
-            const a = authors.get(c.user_id)
-            return (
-              <div key={c.id} className="flex items-start gap-2">
-                <span className="mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a?.color ?? '#94a3b8' }} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs"><span className="font-semibold">{a?.name ?? 'Membre'}</span> <span className="text-muted-foreground">· {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(c.created_at))}</span></p>
-                  <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
-                </div>
-                {c.user_id === user?.id && (
-                  <form action={deleteCommentAction}>
-                    <input type="hidden" name="comment_id" value={c.id} />
-                    <input type="hidden" name="project_slug" value={projectSlug} />
-                    <input type="hidden" name="tache_id" value={tacheId} />
-                    <Button type="submit" variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground">✕</Button>
-                  </form>
-                )}
-              </div>
-            )
-          })}
-          <form action={addCommentAction} className="flex gap-2">
-            <input type="hidden" name="branch_id" value={tacheId} />
-            <input type="hidden" name="project_slug" value={projectSlug} />
-            <textarea name="body" required rows={2} placeholder="Écrire un commentaire…" className="flex-1 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm" />
-            <Button type="submit" size="sm">Envoyer</Button>
-          </form>
+        <CardContent>
+          {comments.length === 0 && <p className="mb-2 text-sm text-muted-foreground">Aucun commentaire pour l&apos;instant.</p>}
+          <BranchCommentsInline branchId={tacheId} projectSlug={projectSlug} currentUserId={user?.id ?? null} title={false}
+            comments={comments.map((c) => ({ ...c, author: authors.get(c.user_id)?.name ?? 'Membre', color: authors.get(c.user_id)?.color ?? null }))} />
         </CardContent>
       </Card>
 

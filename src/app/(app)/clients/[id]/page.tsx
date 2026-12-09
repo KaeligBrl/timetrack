@@ -72,9 +72,9 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   // Commentaires de tous les projets, affichés directement sur les cartes
   const untypedDb = supabase as unknown as { from: (t: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
   const { data: cRows } = branches.length
-    ? await untypedDb.from('branch_comments').select('id, branch_id, user_id, body, created_at').in('branch_id', branches.map((b) => b.id)).order('created_at')
+    ? await untypedDb.from('branch_comments').select('id, branch_id, user_id, body, created_at, parent_id, edited_at').in('branch_id', branches.map((b) => b.id)).order('created_at')
     : { data: [] }
-  const commentRows = (cRows ?? []) as { id: string; branch_id: string; user_id: string; body: string; created_at: string }[]
+  const commentRows = (cRows ?? []) as { id: string; branch_id: string; user_id: string; body: string; created_at: string; parent_id: string | null; edited_at: string | null }[]
   const cAuthorIds = [...new Set(commentRows.map((c) => c.user_id))]
   const { data: cAuthors } = cAuthorIds.length
     ? await untypedDb.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', cAuthorIds)
@@ -85,7 +85,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   for (const c of commentRows) {
     const a = authorMap.get(c.user_id)
     const list = commentsByBranch.get(c.branch_id) ?? []
-    list.push({ id: c.id, body: c.body, created_at: c.created_at, author: a?.name ?? 'Membre', color: a?.color ?? null })
+    list.push({ id: c.id, user_id: c.user_id, body: c.body, created_at: c.created_at, parent_id: c.parent_id, edited_at: c.edited_at, author: a?.name ?? 'Membre', color: a?.color ?? null })
     commentsByBranch.set(c.branch_id, list)
   }
   const projectStats = computeProjectStats(
@@ -264,7 +264,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {branches.map((branch) => (
-              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} />
+              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} currentUserId={user?.id ?? null} />
             ))}
           </div>
         </section>

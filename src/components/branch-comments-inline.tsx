@@ -1,30 +1,88 @@
 'use client'
-import { useRef } from 'react'
-import { addCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
+import { useState, useTransition } from 'react'
+import { addCommentAction, updateCommentAction, deleteCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
 
-export type InlineComment = { id: string; body: string; created_at: string; author: string; color: string | null }
+export type InlineComment = {
+  id: string; user_id: string; body: string; created_at: string
+  parent_id: string | null; edited_at: string | null
+  author: string; color: string | null
+}
 
-export function BranchCommentsInline({ branchId, projectSlug, comments }: { branchId: string; projectSlug: string; comments: InlineComment[] }) {
-  const formRef = useRef<HTMLFormElement>(null)
+const fmt = (iso: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
+const inputCls = 'h-7 flex-1 rounded-md border border-input bg-transparent px-2 text-xs'
+const btnCls = 'h-7 rounded-md border px-2 text-xs hover:bg-muted disabled:opacity-50'
+const linkCls = 'text-[11px] text-muted-foreground hover:text-foreground'
+
+/** Fil de commentaires d'un projet : écrire, répondre, modifier et supprimer ses messages. */
+export function BranchCommentsInline({ branchId, projectSlug, comments, currentUserId, title = true }: {
+  branchId: string; projectSlug: string; comments: InlineComment[]; currentUserId?: string | null; title?: boolean
+}) {
+  const [pending, start] = useTransition()
+  const [text, setText] = useState('')
+  const [replyTo, setReplyTo] = useState<string | null>(null)
+  const [replyText, setReplyText] = useState('')
+  const [editId, setEditId] = useState<string | null>(null)
+  const [editText, setEditText] = useState('')
+
+  const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); f.set('project_slug', projectSlug); f.set('branch_id', branchId); f.set('tache_id', branchId); return f }
+  const send = () => text.trim() && start(async () => { await addCommentAction(fd({ body: text.trim() })); setText('') })
+  const reply = (parent: string) => replyText.trim() && start(async () => { await addCommentAction(fd({ body: replyText.trim(), parent_id: parent })); setReplyText(''); setReplyTo(null) })
+  const save = (id: string) => editText.trim() && start(async () => { await updateCommentAction(fd({ comment_id: id, body: editText.trim() })); setEditId(null) })
+  const remove = (id: string) => start(async () => { await deleteCommentAction(fd({ comment_id: id })) })
+
+  const roots = comments.filter((c) => !c.parent_id || !comments.some((p) => p.id === c.parent_id))
+  const repliesOf = (id: string) => comments.filter((c) => c.parent_id === id)
+
+  const item = (c: InlineComment, isReply = false) => {
+    const mine = !!currentUserId && c.user_id === currentUserId
+    return (
+      <div key={c.id} className={`flex items-start gap-2 ${isReply ? 'ml-4 border-l-2 pl-2' : ''}`}>
+        <span className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: c.color ?? '#94a3b8' }} />
+        <div className="min-w-0 flex-1 text-xs">
+          <p><span className="font-semibold">{c.author}</span> <span className="text-muted-foreground">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span></p>
+          {editId === c.id ? (
+            <div className="mt-1 flex gap-1.5">
+              <input autoFocus value={editText} onChange={(e) => setEditText(e.target.value)} className={inputCls}
+                onKeyDown={(e) => { if (e.key === 'Enter') save(c.id); if (e.key === 'Escape') setEditId(null) }} />
+              <button type="button" className={btnCls} disabled={pending} onClick={() => save(c.id)}>OK</button>
+              <button type="button" className={btnCls} onClick={() => setEditId(null)}>✕</button>
+            </div>
+          ) : (
+            <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
+          )}
+          {editId !== c.id && (
+            <div className="mt-0.5 flex gap-3">
+              {!isReply && <button type="button" className={linkCls} onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReplyText('') }}>Répondre</button>}
+              {mine && <button type="button" className={linkCls} onClick={() => { setEditId(c.id); setEditText(c.body) }}>Modifier</button>}
+              {mine && <button type="button" className={linkCls} disabled={pending} onClick={() => remove(c.id)}>Supprimer</button>}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="border-t pt-2 space-y-1.5">
-      <p className="text-xs font-medium text-muted-foreground">Commentaires ({comments.length})</p>
-      {comments.map((c) => (
-        <div key={c.id} className="flex items-start gap-2">
-          <span className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: c.color ?? '#94a3b8' }} />
-          <p className="min-w-0 text-xs">
-            <span className="font-semibold">{c.author}</span>{' '}
-            <span className="text-muted-foreground">· {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(c.created_at))}</span>
-            <span className="block whitespace-pre-wrap break-words text-sm">{c.body}</span>
-          </p>
+      {title && <p className="text-xs font-medium text-muted-foreground">Commentaires ({comments.length})</p>}
+      {roots.map((c) => (
+        <div key={c.id} className="space-y-1">
+          {item(c)}
+          {repliesOf(c.id).map((r) => item(r, true))}
+          {replyTo === c.id && (
+            <div className="ml-4 flex gap-1.5">
+              <input autoFocus placeholder={`Répondre à ${c.author}…`} value={replyText} onChange={(e) => setReplyText(e.target.value)} className={inputCls}
+                onKeyDown={(e) => { if (e.key === 'Enter') reply(c.id); if (e.key === 'Escape') setReplyTo(null) }} />
+              <button type="button" className={btnCls} disabled={pending || !replyText.trim()} onClick={() => reply(c.id)}>Envoyer</button>
+            </div>
+          )}
         </div>
       ))}
-      <form ref={formRef} action={async (fd) => { await addCommentAction(fd); formRef.current?.reset() }} className="flex gap-1.5">
-        <input type="hidden" name="branch_id" value={branchId} />
-        <input type="hidden" name="project_slug" value={projectSlug} />
-        <input name="body" required placeholder="Ajouter un commentaire…" className="h-7 flex-1 rounded-md border border-input bg-transparent px-2 text-xs" />
-        <button type="submit" className="h-7 rounded-md border px-2 text-xs hover:bg-muted">Envoyer</button>
-      </form>
+      <div className="flex gap-1.5">
+        <input placeholder="Ajouter un commentaire…" value={text} onChange={(e) => setText(e.target.value)} className={inputCls}
+          onKeyDown={(e) => { if (e.key === 'Enter') send() }} />
+        <button type="button" className={btnCls} disabled={pending || !text.trim()} onClick={send}>Envoyer</button>
+      </div>
     </div>
   )
 }

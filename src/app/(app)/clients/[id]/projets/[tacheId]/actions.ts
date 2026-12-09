@@ -164,7 +164,8 @@ export async function addCommentAction(formData: FormData): Promise<void> {
   if (!branch_id || !body) return
   const supabase = await createServerClient()
   const from = supabase.from as unknown as (t: string) => { insert: (v: Record<string, unknown>) => Promise<unknown> }
-  await from.call(supabase, 'branch_comments').insert({ branch_id, body })
+  const parent_id = (formData.get('parent_id') as string | null) || null
+  await from.call(supabase, 'branch_comments').insert(parent_id ? { branch_id, body, parent_id } : { branch_id, body })
   revalidatePath(`/clients/${project_slug}/projets/${branch_id}`)
   revalidatePath(`/clients/${project_slug}`)
 }
@@ -178,4 +179,18 @@ export async function deleteCommentAction(formData: FormData): Promise<void> {
   const from = supabase.from as unknown as (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<unknown> } }
   await from.call(supabase, 'branch_comments').delete().eq('id', id)
   revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
+}
+
+export async function updateCommentAction(formData: FormData): Promise<void> {
+  const id = formData.get('comment_id') as string
+  const project_slug = formData.get('project_slug') as string
+  const tache_id = formData.get('tache_id') as string
+  const body = ((formData.get('body') as string) || '').trim()
+  if (!id || !body) return
+  const supabase = await createServerClient()
+  const from = supabase.from as unknown as (t: string) => { update: (v: Record<string, unknown>) => { eq: (c: string, v: string) => Promise<unknown> } }
+  await from.call(supabase, 'branch_comments').update({ body, edited_at: new Date().toISOString() }).eq('id', id)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
 }

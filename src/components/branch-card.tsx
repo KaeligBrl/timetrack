@@ -26,9 +26,10 @@ interface BranchCardProps {
   tauxHorairePerso?: number | null
   canEdit?: boolean
   comments?: InlineComment[]
+  currentUserId?: string | null
 }
 
-export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [] }: BranchCardProps) {
+export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [], currentUserId = null }: BranchCardProps) {
   const monthly = branch.allocation_period === 'monthly'
   const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
   const { consumed_pct, remaining_seconds } = computeBranchStats({
@@ -297,7 +298,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
           </div>
         </div>
 
-        <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} />
+        <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} currentUserId={currentUserId} />
 
         {/* Budget devis */}
         <div className="border-t pt-2 space-y-1.5">

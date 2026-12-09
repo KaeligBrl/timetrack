@@ -441,7 +441,7 @@ export async function setEntryNote(entryId: string, note: string): Promise<void>
 }
 
 export async function getComments(branchId: string): Promise<BranchComment[]> {
-  const rows = check(await supabase.from('branch_comments').select('id, user_id, body, created_at').eq('branch_id', branchId).order('created_at')) as Row[]
+  const rows = check(await supabase.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at').eq('branch_id', branchId).order('created_at')) as Row[]
   const uids = [...new Set(rows.map(r => r.user_id as string))]
   const profs = uids.length ? check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', uids)) as Row[] : []
   const byId = new Map(profs.map(p => [p.id as string, p]))
@@ -449,6 +449,7 @@ export async function getComments(branchId: string): Promise<BranchComment[]> {
     const p = byId.get(r.user_id as string) ?? null
     return {
       id: r.id as string, user_id: r.user_id as string, body: r.body as string, created_at: r.created_at as string,
+      parent_id: (r.parent_id as string | null) ?? null, edited_at: (r.edited_at as string | null) ?? null,
       user_name: displayName(p, 'Membre'), user_color: (p?.color as string | null) ?? null,
     }
   })
@@ -473,8 +474,14 @@ export async function getNewCommentsForMe(since: string): Promise<{ id: string; 
   }))
 }
 
-export async function addComment(branchId: string, body: string): Promise<void> {
-  check(await supabase.from('branch_comments').insert({ branch_id: branchId, body }))
+export async function addComment(branchId: string, body: string, parentId: string | null = null): Promise<void> {
+  const row: Row = { branch_id: branchId, body }
+  if (parentId) row.parent_id = parentId
+  check(await supabase.from('branch_comments').insert(row))
+}
+
+export async function updateComment(id: string, body: string): Promise<void> {
+  check(await supabase.from('branch_comments').update({ body, edited_at: new Date().toISOString() }).eq('id', id))
 }
 
 export async function deleteComment(id: string): Promise<void> {

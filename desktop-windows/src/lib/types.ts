@@ -21,6 +21,8 @@ export interface BranchComment {
   user_color: string | null
   body: string
   created_at: string
+  parent_id: string | null
+  edited_at: string | null
 }
 
 export interface BranchAssignment {

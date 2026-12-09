@@ -2,9 +2,10 @@ import { daysHoursToHours, formatAlloc, splitHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
-import type { Branch, BranchComment, BranchEntry, Member } from '../lib/types'
+import type { Branch, BranchEntry, Member } from '../lib/types'
+import CommentThread from './CommentThread'
 import { combineDateTime, displayName, formatDuration, manualEntryError, parseNum, toDateInput } from '../lib/types'
-import { Avatar, BudgetBar, ColorPalette, ConfirmDialog, Modal } from './ui'
+import { BudgetBar, ColorPalette, ConfirmDialog, Modal } from './ui'
 
 interface Props {
   branch: Branch
@@ -37,9 +38,6 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
   const [editColor, setEditColor] = useState<string | null>(branch.color)
   const [editDue, setEditDue] = useState(branch.due_date ?? '')
   const [me, setMe] = useState<string | null>(null)
-  const [comments, setComments] = useState<BranchComment[]>([])
-  const [newComment, setNewComment] = useState('')
-  const [posting, setPosting] = useState(false)
   const [noteEditing, setNoteEditing] = useState<{ id: string; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -63,29 +61,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
 
   useEffect(() => { loadEntries() }, [loadEntries])
 
-  const loadComments = useCallback(async () => {
-    try { setComments(await api.getComments(branch.id)) } catch { setComments([]) }
-  }, [branch.id])
-  useEffect(() => { loadComments(); api.getUserId().then(setMe) }, [loadComments])
-
-  async function postComment() {
-    const body = newComment.trim()
-    if (!body) return
-    setPosting(true)
-    try {
-      await api.addComment(branch.id, body)
-      setNewComment('')
-      await loadComments()
-    } catch (e) {
-      setError(`Commentaire non envoyé : ${e instanceof Error ? e.message : e}`)
-    } finally {
-      setPosting(false)
-    }
-  }
-
-  async function removeComment(id: string) {
-    try { await api.deleteComment(id); setComments(cs => cs.filter(c => c.id !== id)) } catch { /* */ }
-  }
+  useEffect(() => { api.getUserId().then(setMe) }, [])
 
   async function saveNote() {
     if (!noteEditing) return
@@ -326,24 +302,8 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         </fieldset>
 
         <fieldset className="group">
-          <legend>Commentaires ({comments.length})</legend>
-          {comments.length === 0 && <span className="muted small">Aucun commentaire pour l'instant.</span>}
-          {comments.map(c => (
-            <div key={c.id} className="comment">
-              <Avatar name={c.user_name} size={24} hex={c.user_color} />
-              <div className="stack2 grow">
-                <span className="tiny-11"><strong>{c.user_name}</strong> <span className="muted">· {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(c.created_at))}</span></span>
-                <span className="small comment-body">{c.body}</span>
-              </div>
-              {c.user_id === me && <button className="icon-btn muted" title="Supprimer" onClick={() => removeComment(c.id)}>✕</button>}
-            </div>
-          ))}
-          <div className="row gap6">
-            <textarea className="input grow" rows={2} placeholder="Écrire un commentaire…" value={newComment}
-              onChange={e => setNewComment(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) postComment() }} />
-            <button className="btn btn-accent" disabled={posting || !newComment.trim()} onClick={postComment}>{posting ? '…' : 'Envoyer'}</button>
-          </div>
+          <legend>Commentaires</legend>
+          <CommentThread branchId={branch.id} />
         </fieldset>
 
         {status !== 'completed' && (
