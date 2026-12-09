@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
+import type { InlineComment } from '@/components/branch-comments-inline'
 import { HistoryTable } from '@/components/history-table'
 import { ProjectMembersManager } from '@/components/project-members-manager'
 import { DeleteProjectButton } from '@/components/delete-project-button'
@@ -67,6 +68,26 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   const tauxHoraire: number | null = (prefsData as Record<string, unknown>)?.taux_horaire as number | null ?? null
 
   const { branches, ...project } = projectWithStats
+
+  // Commentaires de toutes les tâches, affichés directement sur les cartes
+  const untypedDb = supabase as unknown as { from: (t: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { data: cRows } = branches.length
+    ? await untypedDb.from('branch_comments').select('id, branch_id, user_id, body, created_at').in('branch_id', branches.map((b) => b.id)).order('created_at')
+    : { data: [] }
+  const commentRows = (cRows ?? []) as { id: string; branch_id: string; user_id: string; body: string; created_at: string }[]
+  const cAuthorIds = [...new Set(commentRows.map((c) => c.user_id))]
+  const { data: cAuthors } = cAuthorIds.length
+    ? await untypedDb.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', cAuthorIds)
+    : { data: [] }
+  const authorMap = new Map<string, { name: string; color: string | null }>(((cAuthors ?? []) as { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null; color: string | null }[])
+    .map((p) => [p.id, { name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Membre', color: p.color }]))
+  const commentsByBranch = new Map<string, InlineComment[]>()
+  for (const c of commentRows) {
+    const a = authorMap.get(c.user_id)
+    const list = commentsByBranch.get(c.branch_id) ?? []
+    list.push({ id: c.id, body: c.body, created_at: c.created_at, author: a?.name ?? 'Membre', color: a?.color ?? null })
+    commentsByBranch.set(c.branch_id, list)
+  }
   const projectStats = computeProjectStats(
     branches.map((b) => ({
       allocated_hours: b.allocated_hours,
@@ -243,7 +264,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {branches.map((branch) => (
-              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} />
+              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} />
             ))}
           </div>
         </section>

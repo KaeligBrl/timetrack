@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
+import { BranchCommentsInline, type InlineComment } from '@/components/branch-comments-inline'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
 import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/projects/[id]/actions'
 import type { BranchWithStats } from '@/lib/queries'
@@ -24,9 +25,10 @@ interface BranchCardProps {
   projectSlug: string
   tauxHorairePerso?: number | null
   canEdit?: boolean
+  comments?: InlineComment[]
 }
 
-export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false }: BranchCardProps) {
+export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [] }: BranchCardProps) {
   const monthly = branch.allocation_period === 'monthly'
   const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
   const { consumed_pct, remaining_seconds } = computeBranchStats({
@@ -294,6 +296,8 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
             />
           </div>
         </div>
+
+        <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} />
 
         {/* Budget devis */}
         <div className="border-t pt-2 space-y-1.5">

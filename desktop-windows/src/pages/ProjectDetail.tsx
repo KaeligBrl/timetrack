@@ -4,7 +4,7 @@ import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
-import type { Branch, HistoryRow, Member, Project, ProjectTimeSummary } from '../lib/types'
+import type { Branch, BranchComment, HistoryRow, Member, Project, ProjectTimeSummary } from '../lib/types'
 import {
   assigneeName, consumedPct, combineDateTime, displayName, formatDuration, formatElapsed, formatEur,
   manualEntryError, parseNum, toDateInput,
@@ -428,6 +428,8 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
 
           <BudgetBar pct={pct} height={6} />
 
+          <BranchCommentsInline branchId={branch.id} />
+
           <BranchBudgetRow branch={branch} taux={taux} onChanged={onChanged} />
 
           <div className="divider" />
@@ -572,6 +574,40 @@ function BranchBudgetRow({ branch, taux, onChanged }: { branch: Branch; taux: nu
       ) : (
         <span className="muted tiny-11">Aucun budget défini</span>
       )}
+    </div>
+  )
+}
+
+// ── Commentaires (visibles sur la carte) ─────────────────────────────────────
+
+function BranchCommentsInline({ branchId }: { branchId: string }) {
+  const [comments, setComments] = useState<BranchComment[]>([])
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const load = useCallback(() => { api.getComments(branchId).then(setComments).catch(() => undefined) }, [branchId])
+  useEffect(() => { load() }, [load])
+  async function send() {
+    if (!text.trim()) return
+    setSending(true)
+    try { await api.addComment(branchId, text.trim()); setText(''); load() } finally { setSending(false) }
+  }
+  return (
+    <div className="stack6">
+      <div className="divider" />
+      <span className="muted strong tiny-11">Commentaires ({comments.length})</span>
+      {comments.map(c => (
+        <div key={c.id} className="row gap6" style={{ alignItems: 'flex-start' }}>
+          <span className="dot" style={{ background: c.user_color ?? '#94a3b8', width: 8, height: 8, borderRadius: 4, marginTop: 5, flexShrink: 0 }} />
+          <div className="stack1 min0">
+            <span className="tiny-11"><span className="strong">{c.user_name}</span> <span className="muted">· {new Date(c.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span></span>
+            <span className="small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.body}</span>
+          </div>
+        </div>
+      ))}
+      <div className="row gap6">
+        <input className="input" placeholder="Ajouter un commentaire…" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') send() }} />
+        <button className="link-accent" disabled={sending || !text.trim()} onClick={send}>Envoyer</button>
+      </div>
     </div>
   )
 }

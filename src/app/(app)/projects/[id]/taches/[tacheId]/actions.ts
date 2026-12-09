@@ -166,6 +166,7 @@ export async function addCommentAction(formData: FormData): Promise<void> {
   const from = supabase.from as unknown as (t: string) => { insert: (v: Record<string, unknown>) => Promise<unknown> }
   await from.call(supabase, 'branch_comments').insert({ branch_id, body })
   revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
+  revalidatePath(`/projects/${project_slug}`)
 }
 
 export async function deleteCommentAction(formData: FormData): Promise<void> {
