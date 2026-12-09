@@ -104,7 +104,7 @@ export function StartTimerModal({ projects }: StartTimerModalProps) {
         {/* Project selector */}
         <div className="mb-4">
           <label htmlFor="tt-project" className="block text-sm font-medium mb-1">
-            Projet
+            Client
           </label>
           <select
             id="tt-project"
@@ -112,7 +112,7 @@ export function StartTimerModal({ projects }: StartTimerModalProps) {
             onChange={(e) => handleProjectChange(e.target.value)}
             className="w-full rounded-md border bg-background px-3 py-2 text-sm"
           >
-            <option value="">Sélectionner un projet…</option>
+            <option value="">Sélectionner un client…</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -128,7 +128,7 @@ export function StartTimerModal({ projects }: StartTimerModalProps) {
 
         {noBranches && (
           <p className="text-sm text-muted-foreground mb-4">
-            Vous n&apos;êtes assigné à aucune branche sur ce projet.
+            Vous n&apos;êtes assigné à aucun projet sur ce client.
           </p>
         )}
 

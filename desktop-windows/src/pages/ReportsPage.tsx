@@ -97,7 +97,7 @@ function Profitability() {
       </div>
       {loading ? <Spinner /> : (
         <Card>
-          <SectionLabel>Par client (projet)</SectionLabel>
+          <SectionLabel>Par client</SectionLabel>
           <div className="table-wrap">
             <table className="report-table">
               <thead><tr>
@@ -122,7 +122,7 @@ function Profitability() {
               </tbody>
             </table>
           </div>
-          <span className="muted tiny-11">Facturable = jours du mois × TJM du projet. Taux effectif = budget devis ÷ jours réellement passés{targetDay != null ? ` (vert : au-dessus de votre taux cible de ${eur(targetDay)}/j)` : ''}.</span>
+          <span className="muted tiny-11">Facturable = jours du mois × TJM du client. Taux effectif = budget devis ÷ jours réellement passés{targetDay != null ? ` (vert : au-dessus de votre taux cible de ${eur(targetDay)}/j)` : ''}.</span>
         </Card>
       )}
     </div>
@@ -197,7 +197,7 @@ function Workload() {
                     <Avatar name={displayName(r.u)} size={28} hex={r.u.color} />
                     <div className="stack2 grow min0">
                       <span className="strong small">{displayName(r.u)}</span>
-                      <span className="muted tiny-11">{r.tasks} tâche{r.tasks > 1 ? 's' : ''} active{r.tasks > 1 ? 's' : ''} · reste à faire au total {d1(r.backlogJ)} j</span>
+                      <span className="muted tiny-11">{r.tasks} projet{r.tasks > 1 ? 's' : ''} actif{r.tasks > 1 ? 's' : ''} · reste à faire au total {d1(r.backlogJ)} j</span>
                     </div>
                     <div className="stack2 align-end">
                       <span className={`mono strong small ${over ? 'text-red' : ''}`}>{d1(r.plannedJ)} / {capacity} j prévus</span>
@@ -217,7 +217,7 @@ function Workload() {
           </div>
         </Card>
       )}
-      <span className="muted tiny-11">« Prévu » = temps restant des tâches assignées dont l'échéance tombe cette semaine (ou est dépassée), réparti entre les personnes assignées.</span>
+      <span className="muted tiny-11">« Prévu » = temps restant des projets assignés dont l'échéance tombe cette semaine (ou est dépassée), réparti entre les personnes assignées.</span>
     </div>
   )
 }
@@ -294,7 +294,7 @@ function Billing() {
               </tbody>
             </table>
           </div>
-          <span className="muted tiny-11">{list.length} session{list.length > 1 ? 's' : ''} · le détail (date, tâche, personne, note) est dans l'export. TJM : ✎ Fiche client sur la page du projet.</span>
+          <span className="muted tiny-11">{list.length} session{list.length > 1 ? 's' : ''} · le détail (date, projet, personne, note) est dans l'export. TJM : ✎ Fiche client sur la page du client.</span>
         </Card>
       )}
     </div>

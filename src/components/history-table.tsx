@@ -18,7 +18,7 @@ export function HistoryTable({ sessions }: HistoryTableProps) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
 
   if (sessions.length === 0) {
-    return <p className="text-sm text-muted-foreground">Aucune session enregistrée pour ce projet.</p>
+    return <p className="text-sm text-muted-foreground">Aucune session enregistrée pour ce client.</p>
   }
 
   function toggle(index: number) {
@@ -35,7 +35,7 @@ export function HistoryTable({ sessions }: HistoryTableProps) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b bg-muted/50">
-            <th className="px-4 py-2 text-left font-medium text-muted-foreground">Tâche</th>
+            <th className="px-4 py-2 text-left font-medium text-muted-foreground">Projet</th>
             <th className="px-4 py-2 text-left font-medium text-muted-foreground">Membre</th>
             <th className="px-4 py-2 text-left font-medium text-muted-foreground">Date</th>
             <th className="px-4 py-2 text-left font-medium text-muted-foreground">Durée</th>

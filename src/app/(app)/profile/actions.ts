@@ -16,7 +16,7 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   if (error) throw new Error(error.message)
   revalidatePath('/profile')
   revalidatePath('/dashboard')
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
 }
 
 /** Couleur personnelle (#RRGGBB) ; vide ou « auto » = couleur automatique. */

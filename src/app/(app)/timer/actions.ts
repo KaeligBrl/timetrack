@@ -18,7 +18,7 @@ export async function startTimerAction(
   const result = await startTimer(supabase, branch_id)
 
   revalidatePath('/dashboard')
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
 
   return result
 }
@@ -32,7 +32,7 @@ export async function stopTimerAction(): Promise<TimeEntry | { error: string }> 
   const result = await stopTimer(supabase)
 
   revalidatePath('/dashboard')
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
 
   return result
 }
@@ -86,6 +86,6 @@ export async function createManualTimeEntryAction(
   if (!rows?.length) return { error: 'no_data_returned' }
 
   revalidatePath('/dashboard')
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
   return rows[0]
 }

@@ -67,7 +67,7 @@ export default async function DashboardPage() {
     recentEntries
       .filter((entry) => entry.ended_at !== null)
       .reduce((groups, entry) => {
-        // Regrouper les sessions d'une même tâche sur une même journée
+        // Regrouper les sessions d'une même projet sur une même journée
         // (date française), tout en conservant chaque entrée en base.
         const day = new Intl.DateTimeFormat('en-CA', {
           timeZone: 'Europe/Paris',
@@ -162,7 +162,7 @@ export default async function DashboardPage() {
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       <Link
-                        href={`/projects/${entry.branches.projects.slug}`}
+                        href={`/clients/${entry.branches.projects.slug}`}
                         className="hover:text-foreground hover:underline"
                       >
                         {entry.branches.projects.name}

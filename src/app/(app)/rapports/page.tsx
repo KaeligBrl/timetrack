@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 export const metadata: Metadata = { title: 'Rapports' }
 
-type SP = { tab?: string; mois?: string; semaine?: string; projet?: string }
+type SP = { tab?: string; mois?: string; semaine?: string; client?: string }
 const eur = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
 const d1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString('fr-FR')
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -42,7 +42,7 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
       </div>
       {tab === 'rentabilite' && <Profitability month={parseMonth(sp.mois, new Date(now.getFullYear(), now.getMonth(), 1))} />}
       {tab === 'charge' && <Workload week={sp.semaine} />}
-      {tab === 'facturation' && <Billing month={parseMonth(sp.mois, new Date(now.getFullYear(), now.getMonth() - 1, 1))} project={sp.projet ?? 'all'} />}
+      {tab === 'facturation' && <Billing month={parseMonth(sp.mois, new Date(now.getFullYear(), now.getMonth() - 1, 1))} project={sp.client ?? 'all'} />}
     </div>
   )
 }
@@ -96,7 +96,7 @@ async function Profitability({ month }: { month: Date }) {
         {taux == null && <span className="text-xs text-muted-foreground">Renseignez votre taux horaire dans Paramètres pour voir coût et marge.</span>}
       </div>
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Par client (projet)</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Par client</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead className="border-b"><tr>{['Client', 'Jours (mois)', 'Facturable au TJM', 'Coût interne', 'Marge', 'Budget devis', 'Jours passés (total)', 'Consommé', 'Taux effectif'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
@@ -104,7 +104,7 @@ async function Profitability({ month }: { month: Date }) {
               {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-4 text-muted-foreground">Aucune donnée.</td></tr>}
               {rows.map((r) => (
                 <tr key={r.pid} className="border-b last:border-0">
-                  <td className={`${td} font-medium`}>{r.slug ? <Link href={`/projects/${r.slug}`} className="hover:underline">{r.name}</Link> : r.name}{r.tjm != null && <span className="text-xs text-muted-foreground"> · TJM {eur(r.tjm)}</span>}</td>
+                  <td className={`${td} font-medium`}>{r.slug ? <Link href={`/clients/${r.slug}`} className="hover:underline">{r.name}</Link> : r.name}{r.tjm != null && <span className="text-xs text-muted-foreground"> · TJM {eur(r.tjm)}</span>}</td>
                   <td className={td}>{d1(r.monthJ)} j</td>
                   <td className={td}>{r.value != null ? eur(r.value) : '—'}</td>
                   <td className={td}>{r.cost != null ? eur(r.cost) : '—'}</td>
@@ -119,7 +119,7 @@ async function Profitability({ month }: { month: Date }) {
           </table>
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">Facturable = jours du mois × TJM du projet. Taux effectif = budget devis ÷ jours réellement passés{target != null ? ` (vert : au-dessus de votre taux cible de ${eur(target)}/j)` : ''}.</p>
+      <p className="text-xs text-muted-foreground">Facturable = jours du mois × TJM du client. Taux effectif = budget devis ÷ jours réellement passés{target != null ? ` (vert : au-dessus de votre taux cible de ${eur(target)}/j)` : ''}.</p>
     </div>
   )
 }
@@ -175,7 +175,7 @@ async function Workload({ week }: { week?: string }) {
                   <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: r.color ?? '#94a3b8' }} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">{r.tasks} tâche(s) active(s) · reste à faire au total {d1(r.backlogJ)} j</p>
+                    <p className="text-xs text-muted-foreground">{r.tasks} projet(s) actif(s) · reste à faire au total {d1(r.backlogJ)} j</p>
                   </div>
                   <div className="text-right">
                     <p className={`font-mono text-sm font-semibold ${over ? 'text-red-600' : ''}`}>{d1(r.plannedJ)} / {capacity} j prévus</p>
@@ -194,7 +194,7 @@ async function Workload({ week }: { week?: string }) {
           })}
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">« Prévu » = temps restant des tâches assignées dont l&apos;échéance tombe cette semaine (ou est dépassée), réparti entre les personnes assignées.</p>
+      <p className="text-xs text-muted-foreground">« Prévu » = temps restant des projets assignés dont l&apos;échéance tombe cette semaine (ou est dépassée), réparti entre les personnes assignées.</p>
     </div>
   )
 }
@@ -209,7 +209,7 @@ async function Billing({ month, project }: { month: Date; project: string }) {
     g.s += e.duration_seconds
     groups.set(e.project_id, g)
   }
-  const extra = project !== 'all' ? `&projet=${project}` : ''
+  const extra = project !== 'all' ? `&client=${project}` : ''
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -217,13 +217,13 @@ async function Billing({ month, project }: { month: Date; project: string }) {
         <form className="flex items-center gap-2" action="/rapports">
           <input type="hidden" name="tab" value="facturation" />
           <input type="hidden" name="mois" value={ym(month)} />
-          <select name="projet" defaultValue={project} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+          <select name="client" defaultValue={project} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
             <option value="all">Tous les clients</option>
             {projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
           <button type="submit" className="text-sm font-medium hover:underline">Filtrer</button>
         </form>
-        <a href={`/api/facturation?mois=${ym(month)}&projet=${encodeURIComponent(project)}`} className="ml-auto inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">⤓ Export CSV</a>
+        <a href={`/api/facturation?mois=${ym(month)}&client=${encodeURIComponent(project)}`} className="ml-auto inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">⤓ Export CSV</a>
       </div>
       <Card>
         <CardContent className="overflow-x-auto p-0">
@@ -246,7 +246,7 @@ async function Billing({ month, project }: { month: Date; project: string }) {
           </table>
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">{list.length} session(s) · le détail (date, tâche, personne, note) est dans l&apos;export CSV. TJM : Fiche client sur la page du projet.</p>
+      <p className="text-xs text-muted-foreground">{list.length} session(s) · le détail (date, projet, personne, note) est dans l&apos;export CSV. TJM : Fiche client sur la page du client.</p>
     </div>
   )
 }

@@ -11,7 +11,7 @@ type Props = {
   taux: number | null
 }
 
-/** Télécharge le récapitulatif PDF d'un projet terminé (une fiche par tâche). */
+/** Télécharge le récapitulatif PDF d'un client terminé (une fiche par projet). */
 export function ExportProjectPdfButton({ project, branches, entries, taux }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -20,7 +20,7 @@ export function ExportProjectPdfButton({ project, branches, entries, taux }: Pro
     setBusy(true)
     setError('')
     try {
-      // Chargé à la demande : jsPDF n'alourdit pas la page projet.
+      // Chargé à la demande : jsPDF n'alourdit pas la page client.
       const { downloadProjectPdf } = await import('@/lib/project-pdf')
       downloadProjectPdf({ project, branches, entries, taux })
     } catch (err) {

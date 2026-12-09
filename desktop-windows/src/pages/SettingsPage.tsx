@@ -29,7 +29,7 @@ export default function SettingsPage({ onProjectsChanged, onProfileSaved }: { on
       <div className="tabs">
         <button className={tab === 'prefs' ? 'on' : ''} onClick={() => setTab('prefs')}>⚙ Préférences</button>
         <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>👥 Équipe</button>
-        <button className={tab === 'projects' ? 'on' : ''} onClick={() => setTab('projects')}>📁 Projets</button>
+        <button className={tab === 'projects' ? 'on' : ''} onClick={() => setTab('projects')}>📁 Clients</button>
       </div>
       <div className="tab-panel">
         {tab === 'prefs' && <PreferencesTab />}
@@ -108,7 +108,7 @@ function PreferencesTab() {
             <input className="input input-time" placeholder="ex : 85" value={taux} onChange={e => setTaux(e.target.value)} />
             <span className="muted small">€/h HT</span>
           </div>
-          <span className="muted tiny-11">Utilisé pour calculer la rentabilité des projets.</span>
+          <span className="muted tiny-11">Utilisé pour calculer la rentabilité des clients.</span>
         </label>
       </fieldset>
 
@@ -262,15 +262,15 @@ function ProjectsTab({ onProjectsChanged }: { onProjectsChanged: () => Promise<v
   return (
     <div className="stack16">
       <div className="row">
-        <h3>Tous les projets</h3>
+        <h3>Tous les clients</h3>
         <div className="spacer" />
-        <button className="btn btn-accent btn-small" onClick={() => setShowCreate(s => !s)}>+ Nouveau projet</button>
+        <button className="btn btn-accent btn-small" onClick={() => setShowCreate(s => !s)}>+ Nouveau client</button>
       </div>
 
       {showCreate && (
         <fieldset className="group">
-          <strong className="small">Créer un projet</strong>
-          <input className="input" placeholder="Nom du projet" value={name} onChange={e => setName(e.target.value)} />
+          <strong className="small">Créer un client</strong>
+          <input className="input" placeholder="Nom du client" value={name} onChange={e => setName(e.target.value)} />
           {createError && <p className="error">{createError}</p>}
           <div className="row gap8">
             <button className="btn btn-accent" disabled={!name.trim() || !slugify(name) || creating} onClick={create}>{creating ? '…' : 'Créer'}</button>

@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { completeProjectAction } from '@/app/(app)/projects/[id]/actions'
+import { completeProjectAction } from '@/app/(app)/clients/[id]/actions'
 import { formatSeconds } from '@/lib/utils'
 
 interface CompleteProjectButtonProps {
@@ -34,15 +34,15 @@ export function CompleteProjectButton({
         className="border-green-600 text-green-700 hover:bg-green-50 dark:border-green-500 dark:text-green-400 dark:hover:bg-green-950"
         onClick={(e) => {
           const msg =
-            `Terminer le projet ?\n\n` +
+            `Terminer le client ?\n\n` +
             `Temps alloué : ${formatSeconds(allocatedSeconds)}\n` +
             `Temps réel : ${formatSeconds(loggedSeconds)}\n` +
             `Delta : ${deltaLabel}\n\n` +
-            `Le projet passera en statut "Terminé".`
+            `Le client passera en statut "Terminé".`
           if (!confirm(msg)) e.preventDefault()
         }}
       >
-        Terminer le projet
+        Terminer le client
       </Button>
     </form>
   )

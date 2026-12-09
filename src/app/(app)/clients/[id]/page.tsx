@@ -7,7 +7,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params
   const supabase = await createServerClient()
   const { data } = await supabase.from('projects').select('name').eq('slug', id).single()
-  return { title: data?.name ?? 'Projet' }
+  return { title: data?.name ?? 'Client' }
 }
 import { getProjectWithStats, getHistory } from '@/lib/queries'
 import { getProjectMembers, getAvailableProjectMembers } from '@/lib/project-members'
@@ -69,7 +69,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   const { branches, ...project } = projectWithStats
 
-  // Commentaires de toutes les tâches, affichés directement sur les cartes
+  // Commentaires de tous les projets, affichés directement sur les cartes
   const untypedDb = supabase as unknown as { from: (t: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
   const { data: cRows } = branches.length
     ? await untypedDb.from('branch_comments').select('id, branch_id, user_id, body, created_at').in('branch_id', branches.map((b) => b.id)).order('created_at')
@@ -95,7 +95,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     })),
   )
 
-  // Données du récapitulatif PDF (projets terminés uniquement)
+  // Données du récapitulatif PDF (clients terminés uniquement)
   let pdfBranches: PdfBranch[] = []
   let pdfEntries: PdfEntry[] = []
   if (project.status === 'completed') {
@@ -137,14 +137,14 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     }))
   }
 
-  // Budget global = somme des budgets de chaque tâche
+  // Budget global = somme des budgets de chaque projet
   const totalBranchBudgetHt = branches.reduce((sum, b) => sum + (b.budget_ht ?? 0), 0) || null
 
   return (
     <div className="space-y-8">
       {branches.length === 0 && (
         <div className="rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-200">
-          Ce projet n&apos;a pas encore de tâche. Créez-en une ci-dessous pour commencer à suivre le temps.
+          Ce client n&apos;a pas encore de projet. Créez-en un ci-dessous pour commencer à suivre le temps.
         </div>
       )}
       {project.status === 'completed' && (
@@ -152,7 +152,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="font-semibold text-green-800 dark:text-green-200">
-                ✓ Projet terminé
+                ✓ Client terminé
                 {project.completed_at && (
                   <span className="ml-2 text-sm font-normal text-green-700 dark:text-green-300">
                     le {new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(project.completed_at))}
@@ -190,7 +190,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           <div>
             <h1 className="text-2xl font-semibold">{project.name}</h1>
             <p className="text-sm text-muted-foreground">
-              {branches.length} {branches.length === 1 ? 'tâche' : 'tâches'}
+              {branches.length} {branches.length === 1 ? 'projet' : 'projets'}
             </p>
           </div>
           <div className="flex gap-2">
@@ -255,12 +255,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
       {branches.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Aucune tâche pour le moment. Créez-en une ci-dessous.
+          Aucun projet pour le moment. Créez-en un ci-dessous.
         </p>
       ) : (
         <section>
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Tâches
+            Projets
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {branches.map((branch) => (
@@ -273,16 +273,16 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
       <div className="grid gap-6 md:grid-cols-2">
         <section>
           <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Nouvelle tâche
+            Nouveau projet
           </h2>
           <Card className="h-full">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Créer une tâche</CardTitle>
+              <CardTitle className="text-sm">Créer un projet</CardTitle>
             </CardHeader>
             <CardContent>
               <form action={createBranchFormAction} className="flex flex-col gap-3">
                 <input type="hidden" name="project_id" value={projectWithStats.id} />
-                <Input name="name" placeholder="Nom de la tâche" required />
+                <Input name="name" placeholder="Nom du projet" required />
                 <div className="space-y-1"><p className="text-xs text-muted-foreground">Temps alloué (facultatif)</p><div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">h</span><select name="allocation_period" defaultValue="total" className="h-9 rounded-md border bg-background px-2 text-sm"><option value="total">au total</option><option value="monthly">par mois</option></select></div></div>
                 <Input name="budget_ht" type="number" min="0" step="0.01" placeholder="Budget HT (€) — optionnel" />
                 <select name="assigned_user_id" required defaultValue="" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
@@ -293,7 +293,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                   })}
                 </select>
                 <ColorPalette label="Couleur (optionnel)" />
-                <Button type="submit">Créer la tâche</Button>
+                <Button type="submit">Créer le projet</Button>
               </form>
             </CardContent>
           </Card>
@@ -302,7 +302,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         {branches.length > 0 && (
           <section>
             <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              Assigner un membre à une tâche
+              Assigner un membre à un projet
             </h2>
             <Card className="h-full">
               <CardHeader className="pb-2">
@@ -310,12 +310,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               </CardHeader>
               <CardContent>
                 {projectMembers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucun membre dans ce projet.</p>
+                  <p className="text-sm text-muted-foreground">Aucun membre dans ce client.</p>
                 ) : (
                   <form action={assignUserFormAction} className="flex flex-col gap-3">
                     <input type="hidden" name="project_slug" value={project.slug} />
                     <select name="branch_id" required className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                      <option value="">Sélectionner une tâche…</option>
+                      <option value="">Sélectionner un projet…</option>
                       {branches.map((b) => (
                         <option key={b.id} value={b.id}>{b.name}</option>
                       ))}

@@ -216,7 +216,7 @@ export function PreferencesForm() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Facturation</CardTitle>
-          <CardDescription>Votre taux horaire par défaut, utilisé pour calculer la rentabilité des projets.</CardDescription>
+          <CardDescription>Votre taux horaire par défaut, utilisé pour calculer la rentabilité des clients.</CardDescription>
         </CardHeader>
         <CardContent>
           <label className="space-y-2 text-sm font-medium">

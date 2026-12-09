@@ -4,7 +4,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { formatAlloc, HOURS_PER_DAY } from '@/lib/days'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Suivi de projet', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Suivi client', robots: { index: false, follow: false } }
 
 type Shared = {
   name: string
@@ -31,10 +31,10 @@ export default async function SharedProjectPage({ params }: { params: Promise<{ 
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <p className="text-xs font-semibold uppercase tracking-wider text-teal-600">Suivi de projet{data.client ? ` · ${data.client}` : ''}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-teal-600">Suivi client{data.client ? ` · ${data.client}` : ''}</p>
       <h1 className="mt-1 text-3xl font-bold">{data.name}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        {data.status === 'completed' ? 'Projet terminé' : 'Projet en cours'} · {done} / {data.branches.length} tâche{data.branches.length > 1 ? 's' : ''} terminée{done > 1 ? 's' : ''}
+        {data.status === 'completed' ? 'Client terminé' : 'Client en cours'} · {done} / {data.branches.length} projet{data.branches.length > 1 ? 's' : ''} terminé{done > 1 ? 's' : ''}
       </p>
 
       <div className="mt-6 rounded-xl border p-5">

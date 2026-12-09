@@ -118,8 +118,8 @@ export function DashboardTimer({
 
       const state: PausedState = {
         branchId: entry.branch_id,
-        branchName: branchName ?? 'Tâche en cours',
-        projectName: projectName ?? 'Projet',
+        branchName: branchName ?? 'Projet en cours',
+        projectName: projectName ?? 'Client',
         accumulated: elapsed,
       }
       writePaused(state)
@@ -204,11 +204,11 @@ export function DashboardTimer({
           {formatSeconds(displayElapsed)}
         </div>
 
-        {/* Infos tâche */}
+        {/* Infos projet */}
         {(isActive || isPaused) && displayBranchName && (
           <div className="space-y-1">
             <p className="text-base font-semibold">{displayBranchName}</p>
-            <p className="text-sm text-muted-foreground">{displayProjectName ?? 'Projet'}</p>
+            <p className="text-sm text-muted-foreground">{displayProjectName ?? 'Client'}</p>
           </div>
         )}
 
@@ -260,7 +260,7 @@ export function DashboardTimer({
         {!isActive && !isPaused && (
           <>
             <p className="max-w-md text-sm text-muted-foreground">
-              Sélectionnez un projet et une tâche pour commencer à enregistrer votre temps.
+              Sélectionnez un client et un projet pour commencer à enregistrer votre temps.
             </p>
             <div className="w-full max-w-xs">
               <StartTimerModal projects={projects} />

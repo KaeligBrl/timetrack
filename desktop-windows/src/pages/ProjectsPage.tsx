@@ -40,10 +40,10 @@ export default function ProjectsPage({ projects, loadingProjects, onSelectProjec
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Projets</h1>
-          <p className="muted">{projects.length} projet{projects.length > 1 ? 's' : ''}</p>
+          <h1>Clients</h1>
+          <p className="muted">{projects.length} client{projects.length > 1 ? 's' : ''}</p>
         </div>
-        <button className="btn btn-accent" onClick={onNewProject}>+ Nouveau projet</button>
+        <button className="btn btn-accent" onClick={onNewProject}>+ Nouveau client</button>
       </div>
 
       <div className="segmented segmented-wide">
@@ -58,8 +58,8 @@ export default function ProjectsPage({ projects, loadingProjects, onSelectProjec
         <Card>
           <div className="empty">
             <span className="empty-icon">📁</span>
-            <strong>{projects.length === 0 ? "Vous n'avez pas encore de projet" : 'Aucun projet dans cette catégorie'}</strong>
-            {projects.length === 0 && <button className="btn btn-accent" onClick={onNewProject}>Créer un projet</button>}
+            <strong>{projects.length === 0 ? "Vous n'avez pas encore de client" : 'Aucun client dans cette catégorie'}</strong>
+            {projects.length === 0 && <button className="btn btn-accent" onClick={onNewProject}>Créer un client</button>}
           </div>
         </Card>
       ) : (

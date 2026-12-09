@@ -35,7 +35,7 @@ export function FirstProjectDialog({ availableUsers }: Props) {
       try {
         await createProjectAction(formData)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Impossible de créer le projet.')
+        setError(err instanceof Error ? err.message : 'Impossible de créer le client.')
       }
     })
   }
@@ -51,13 +51,13 @@ export function FirstProjectDialog({ availableUsers }: Props) {
           <div className="text-4xl">🚀</div>
           <h2 className="text-lg font-semibold">Bienvenue sur SheTime !</h2>
           <p className="text-sm text-muted-foreground">
-            Créez votre premier projet pour commencer à suivre votre temps.
+            Créez votre premier client pour commencer à suivre votre temps.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <label htmlFor="fp-name" className="text-sm font-medium">Nom du projet</label>
+            <label htmlFor="fp-name" className="text-sm font-medium">Nom du client</label>
             <Input
               id="fp-name"
               name="name"
@@ -105,7 +105,7 @@ export function FirstProjectDialog({ availableUsers }: Props) {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
           <Button type="submit" disabled={isPending} className="w-full">
-            {isPending ? 'Création…' : 'Créer mon premier projet'}
+            {isPending ? 'Création…' : 'Créer mon premier client'}
           </Button>
         </form>
       </div>

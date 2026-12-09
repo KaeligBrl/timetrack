@@ -328,7 +328,7 @@ export function ActivityCalendar({
           {allowTeamToggle && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={showTeam} onChange={(event) => setShowTeam(event.target.checked)} />
-              Afficher les autres membres du projet
+              Afficher les autres membres du client
             </label>
           )}
           <div className="flex flex-wrap rounded-md border p-1">

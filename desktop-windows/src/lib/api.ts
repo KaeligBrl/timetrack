@@ -80,7 +80,7 @@ export async function savePreferences(p: Preferences) {
   })
 }
 
-// ── Projets ───────────────────────────────────────────────────────────────────
+// ── Clients ───────────────────────────────────────────────────────────────────
 
 const PROJECT_COLS = 'id, name, slug, status, color, completed_at, budget_ht, share_token, tjm, contact_name, contact_email, contact_phone, client_notes'
 
@@ -160,7 +160,7 @@ export async function unassignUserFromBranch(branchId: string, userId: string) {
   check(await supabase.from('branch_assignments').delete().eq('branch_id', branchId).eq('user_id', userId))
 }
 
-// ── Tâches ────────────────────────────────────────────────────────────────────
+// ── Projets ────────────────────────────────────────────────────────────────────
 
 export async function getBranchesWithStats(projectId: string): Promise<Branch[]> {
   const raw = check(await supabase
@@ -209,7 +209,7 @@ export async function createBranch(projectId: string, name: string, allocatedHou
   if (color) body.color = color
   if (budgetHt != null) body.budget_ht = budgetHt
   const rows = check(await supabase.from('branches').insert(body).select('id')) as { id: string }[]
-  if (!rows[0]) throw new Error('ID de tâche introuvable')
+  if (!rows[0]) throw new Error('ID de projet introuvable')
   return rows[0].id
 }
 
@@ -393,7 +393,7 @@ export interface ProjectEntry {
   note: string | null
 }
 
-/** Toutes les sessions terminées d'un projet (sans limite), pour l'export PDF. */
+/** Toutes les sessions terminées d'un client (sans limite), pour l'export PDF. */
 export async function getProjectEntries(projectId: string): Promise<ProjectEntry[]> {
   const rows = check(await supabase
     .from('time_entries')
@@ -415,7 +415,7 @@ export async function getProjectEntries(projectId: string): Promise<ProjectEntry
   })
 }
 
-// ── Fiche client du projet ────────────────────────────────────────────────────
+// ── Fiche client ────────────────────────────────────────────────────
 
 export async function setProjectClientInfo(projectId: string, info: { tjm: number | null; contact_name: string; contact_email: string; contact_phone: string; client_notes: string }): Promise<void> {
   await rpcFetch('set_project_client_info', {
@@ -478,7 +478,7 @@ export interface OverviewBranch {
   assignees: { id: string; name: string; color: string | null }[]
 }
 
-/** Toutes les tâches visibles, avec leur temps passé total. */
+/** Tous les projets visibles, avec leur temps passé total. */
 export async function getOverviewBranches(): Promise<OverviewBranch[]> {
   const raw = check(await supabase
     .from('branches')

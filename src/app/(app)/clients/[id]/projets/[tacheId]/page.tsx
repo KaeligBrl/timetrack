@@ -7,7 +7,7 @@ export async function generateMetadata({ params }: { params: Promise<{ tacheId: 
   const { tacheId } = await params
   const supabase = await createServerClient()
   const { data } = await supabase.from('branches').select('name').eq('id', tacheId).single()
-  return { title: data?.name ?? 'Tâche' }
+  return { title: data?.name ?? 'Projet' }
 }
 import { ChevronLeft } from 'lucide-react'
 import { createServerClient } from '@/lib/supabase/server'
@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { updateBranchAction, deleteBranchAction, deleteTimeEntryAction, updateBranchColorAction, assignToBranchAction, setDueDateAction, setEntryNoteAction, addCommentAction, deleteCommentAction } from './actions'
-import { reactivateBranchAction } from '@/app/(app)/projects/[id]/actions'
+import { reactivateBranchAction } from '@/app/(app)/clients/[id]/actions'
 import { getProjectMembers } from '@/lib/project-members'
 import { ColorPaletteAutoSave } from '@/components/color-palette-autosave'
 
@@ -95,12 +95,12 @@ export default async function TacheDetailPage({ params }: Props) {
   return (
     <div className="space-y-8">
       <div>
-        <Link href={`/projects/${projectSlug}`} className="mb-3 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <Link href={`/clients/${projectSlug}`} className="mb-3 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft className="h-4 w-4" />
           {branch.project.name}
         </Link>
         <h1 className="text-2xl font-semibold">{branch.name}</h1>
-        <p className="text-sm text-muted-foreground">Tâche · {branch.project.name}</p>
+        <p className="text-sm text-muted-foreground">Projet · {branch.project.name}</p>
         <form action={setDueDateAction} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <input type="hidden" name="branch_id" value={tacheId} />
           <input type="hidden" name="project_slug" value={projectSlug} />
@@ -144,7 +144,7 @@ export default async function TacheDetailPage({ params }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 dark:border-green-800 dark:bg-green-950">
           <div>
             <p className="font-semibold text-green-800 dark:text-green-200">
-              ✓ Tâche terminée
+              ✓ Projet terminé
               {branch.completed_at && (
                 <span className="ml-2 text-sm font-normal text-green-700 dark:text-green-300">
                   le {new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(branch.completed_at))}
@@ -213,7 +213,7 @@ export default async function TacheDetailPage({ params }: Props) {
       {canEdit && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Modifier la tâche</CardTitle>
+            <CardTitle className="text-sm">Modifier le projet</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <form action={updateBranchAction} className="flex flex-col gap-3">
@@ -350,12 +350,12 @@ export default async function TacheDetailPage({ params }: Props) {
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-sm text-muted-foreground">
-              La suppression est définitive et supprime aussi tout l&apos;historique de temps lié à cette tâche.
+              La suppression est définitive et supprime aussi tout l&apos;historique de temps lié à ce projet.
             </p>
             <form action={deleteBranchAction}>
               <input type="hidden" name="branch_id" value={tacheId} />
               <input type="hidden" name="project_slug" value={projectSlug} />
-              <Button type="submit" variant="destructive" size="sm">Supprimer la tâche</Button>
+              <Button type="submit" variant="destructive" size="sm">Supprimer le projet</Button>
             </form>
           </CardContent>
         </Card>

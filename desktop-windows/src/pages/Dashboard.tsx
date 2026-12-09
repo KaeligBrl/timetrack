@@ -63,7 +63,7 @@ export default function Dashboard({ projects, loadingProjects, onSelectProject, 
       <div className="kpi-row">
         <KpiCard label="Aujourd'hui" value={formatKpi(todaySeconds)} icon="◷" />
         <KpiCard label="Cette semaine" value={formatKpi(weekSeconds)} icon="▦" />
-        <KpiCard label="Projets actifs" value={String(projects.length)} icon="▰" />
+        <KpiCard label="Clients actifs" value={String(projects.length)} icon="▰" />
       </div>
 
       {dues.length > 0 && (
@@ -146,15 +146,15 @@ function FirstProjectModal({ open, onClose, onCreated }: { open: boolean; onClos
         <div className="onboarding-head">
           <span className="onboarding-emoji">🚀</span>
           <h2>Bienvenue sur SheTime !</h2>
-          <p className="muted">Créez votre premier projet pour commencer à suivre votre temps.</p>
+          <p className="muted">Créez votre premier client pour commencer à suivre votre temps.</p>
         </div>
-        <Field label="Nom du projet">
+        <Field label="Nom du client">
           <input className="input" placeholder="Ex. Planet Motorsport" value={name} onChange={e => setName(e.target.value)} />
         </Field>
         <ColorPalette value={color} onChange={setColor} label="Couleur (optionnel)" />
         {error && <p className="error">{error}</p>}
         <button className="btn btn-accent btn-block" disabled={creating || !name.trim()} onClick={create}>
-          {creating ? '…' : 'Créer mon premier projet'}
+          {creating ? '…' : 'Créer mon premier client'}
         </button>
         <button className="btn btn-plain btn-block muted" onClick={onClose}>Plus tard</button>
       </div>

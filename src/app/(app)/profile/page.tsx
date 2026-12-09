@@ -19,7 +19,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     <div className="mx-auto max-w-2xl space-y-6">
       <div><h1 className="text-2xl font-semibold">Mon profil</h1><p className="mt-1 text-sm text-muted-foreground">Gérez les informations associées à votre compte SheTime.</p></div>
       <Card>
-        <CardHeader><CardTitle>Informations personnelles</CardTitle><CardDescription>Votre prénom et votre nom seront affichés dans les branches et l’historique du projet.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Informations personnelles</CardTitle><CardDescription>Votre prénom et votre nom seront affichés dans les projets et l’historique du client.</CardDescription></CardHeader>
         <CardContent>
           <form action={updateProfileAction} className="max-w-md space-y-4">
             <div className="space-y-2"><label htmlFor="first_name" className="text-sm font-medium">Prénom</label><Input id="first_name" name="first_name" autoComplete="given-name" defaultValue={profile?.first_name ?? String(user.user_metadata?.first_name ?? '')} required /></div>

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { getOverviewBranches } from '@/lib/reports'
 
-/** Tâches en retard ou à rendre dans les 7 prochains jours. */
+/** Projets en retard ou à rendre dans les 7 prochains jours. */
 export async function DueList() {
   const branches = await getOverviewBranches()
   const today = new Date(); today.setHours(0, 0, 0, 0)
@@ -21,7 +21,7 @@ export async function DueList() {
           const label = late ? `en retard · ${fmt.format(new Date(b.due_date + 'T00:00:00'))}` : n === 0 ? "aujourd'hui" : n === 1 ? 'demain' : fmt.format(new Date(b.due_date + 'T00:00:00'))
           const pct = b.allocated_hours > 0 ? Math.round((b.logged_seconds / 3600 / b.allocated_hours) * 100) : 0
           return (
-            <Link key={b.id} href={`/projects/${b.project_slug}/taches/${b.id}`} className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted/40">
+            <Link key={b.id} href={`/clients/${b.project_slug}/projets/${b.id}`} className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted/40">
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${late ? 'bg-red-100 text-red-700' : 'bg-muted'}`}>⚑ {label}</span>
               <span className="truncate font-medium">{b.name}</span>
               <span className="truncate text-muted-foreground">{b.project_name}</span>

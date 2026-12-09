@@ -72,7 +72,7 @@ function statsFor(branches: Branch[], entries: ProjectEntry[]): TaskStats[] {
   })
 }
 
-/** Construit le récapitulatif PDF d'un projet terminé, avec une fiche par tâche. */
+/** Construit le récapitulatif PDF d'un client terminé, avec une fiche par projet. */
 export function buildProjectPdf({ project, branches, entries, taux, generatedAt = new Date() }: ProjectPdfInput): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const W = doc.internal.pageSize.getWidth()
@@ -97,7 +97,7 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
   doc.text(`Généré le ${date(generatedAt)}`, W - M, 16, { align: 'right' })
 
   doc.setFontSize(9)
-  doc.text('RÉCAPITULATIF DE PROJET', M, 28)
+  doc.text('RÉCAPITULATIF CLIENT', M, 28)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(22)
   doc.setTextColor(...TEXT)
@@ -105,8 +105,8 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
-  const status = project.completed_at ? `Projet terminé le ${date(project.completed_at)}` : 'Projet terminé'
-  doc.text(`${status} · ${tasks.length} tâche${tasks.length > 1 ? 's' : ''}`, M, 45)
+  const status = project.completed_at ? `Client terminé le ${date(project.completed_at)}` : 'Client terminé'
+  doc.text(`${status} · ${tasks.length} projet${tasks.length > 1 ? 's' : ''}`, M, 45)
 
   // ── Indicateurs ────────────────────────────────────────────────────────────
   const kpis: { label: string; value: string; color?: [number, number, number] }[] = [
@@ -140,7 +140,7 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
   })
   y += Math.ceil(kpis.length / perRow) * (boxH + gap) + 6
 
-  // ── Synthèse par tâche ─────────────────────────────────────────────────────
+  // ── Synthèse par projet ─────────────────────────────────────────────────────
   const sectionTitle = (title: string, at: number) => {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(11)
@@ -148,9 +148,9 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
     doc.text(title, M, at)
     doc.setFont('helvetica', 'normal')
   }
-  sectionTitle('Synthèse par tâche', y)
+  sectionTitle('Synthèse par projet', y)
 
-  const head = ['Tâche', 'Assigné(s)', 'Alloué', 'Réel', 'Écart', 'Conso.']
+  const head = ['Projet', 'Assigné(s)', 'Alloué', 'Réel', 'Écart', 'Conso.']
   if (branches.some(b => b.budget_ht != null)) head.push('Budget HT')
   const hasBudget = head.length === 7
 
@@ -192,14 +192,14 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
     },
   })
 
-  // ── Une fiche par tâche ────────────────────────────────────────────────────
+  // ── Une fiche par projet ────────────────────────────────────────────────────
   type WithTable = jsPDF & { lastAutoTable?: { finalY: number } }
   y = ((doc as WithTable).lastAutoTable?.finalY ?? y) + 12
   const pageH = doc.internal.pageSize.getHeight()
 
   tasks.forEach((t, i) => {
     if (y > pageH - 60) { doc.addPage(); y = 20 }
-    if (i === 0) { sectionTitle('Détail par tâche', y); y += 8 }
+    if (i === 0) { sectionTitle('Détail par projet', y); y += 8 }
 
     // Liseré de couleur + nom
     const [r, g, b] = hexToRgb(t.branch.color) ?? ACCENT
@@ -271,7 +271,7 @@ function hexToRgb(hex: string | null): [number, number, number] | null {
 
 export function pdfFileName(project: Project): string {
   const slug = project.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '')
-  return `SheTime-${slug || 'projet'}-recapitulatif.pdf`
+  return `SheTime-${slug || 'client'}-recapitulatif.pdf`
 }
 
 /** Demande où enregistrer, puis écrit le PDF. Renvoie le chemin, ou null si annulé. */

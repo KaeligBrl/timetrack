@@ -37,7 +37,7 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
       setBranches(rows)
       if (rows.length === 1) setBranchId(rows[0].id)
     } catch {
-      setError('Impossible de charger les tâches de ce projet.')
+      setError('Impossible de charger les projets de ce client.')
     } finally {
       setLoadingBranches(false)
     }
@@ -60,7 +60,7 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
     const start = new Date(date + 'T' + startTime)
     const end = new Date(date + 'T' + endTime)
     if (!branchId) {
-      setError('Sélectionnez une tâche.')
+      setError('Sélectionnez un projet.')
       return
     }
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
@@ -78,7 +78,7 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
         if (result.error.includes('time_overlap')) {
           setError('Cette période chevauche une autre activité ou un chronomètre en cours.')
         } else if (result.error.includes('not_assigned')) {
-          setError('Vous n’êtes pas assigné à cette tâche.')
+          setError('Vous n’êtes pas assigné à ce projet.')
         } else {
           setError('Impossible d’enregistrer cette activité. Vérifiez les informations.')
         }
@@ -108,14 +108,14 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1 text-sm">
-              <span className="font-medium">Projet</span>
+              <span className="font-medium">Client</span>
               <select
                 required
                 value={projectId}
                 onChange={(event) => handleProjectChange(event.target.value)}
                 className="w-full rounded-md border bg-background px-3 py-2"
               >
-                <option value="">Choisir un projet…</option>
+                <option value="">Choisir un client…</option>
                 {projects.map((project) => (
                   <option key={project.id} value={project.id}>{project.name}</option>
                 ))}
@@ -123,7 +123,7 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
             </label>
 
             <label className="space-y-1 text-sm">
-              <span className="font-medium">Tâche</span>
+              <span className="font-medium">Projet</span>
               <select
                 required
                 value={branchId}
@@ -132,7 +132,7 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
                 className="w-full rounded-md border bg-background px-3 py-2 disabled:opacity-50"
               >
                 <option value="">
-                  {loadingBranches ? 'Chargement…' : 'Choisir une tâche…'}
+                  {loadingBranches ? 'Chargement…' : 'Choisir un projet…'}
                 </option>
                 {branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>{branch.name}</option>
@@ -177,7 +177,7 @@ export function ManualTimeEntryForm({ projects }: ManualTimeEntryFormProps) {
 
           {projectId && !loadingBranches && branches.length === 0 && (
             <p className="mt-3 text-sm text-muted-foreground">
-              Vous n’êtes assigné à aucune tâche de ce projet.
+              Vous n’êtes assigné à aucun projet de ce client.
             </p>
           )}
           {error && <p className="mt-3 text-sm text-destructive">{error}</p>}

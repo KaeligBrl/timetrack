@@ -74,21 +74,21 @@ export default async function SettingsPage() {
   const projectsContent = (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold">Projets</h2>
-        <p className="text-sm text-muted-foreground">Consultez vos projets et archivez ceux qui sont terminés.</p>
+        <h2 className="text-lg font-semibold">Clients</h2>
+        <p className="text-sm text-muted-foreground">Consultez vos clients et archivez ceux qui sont terminés.</p>
       </div>
       <Card>
         <CardContent className="divide-y p-0">
           {projects.length === 0 ? (
-            <p className="p-6 text-sm text-muted-foreground">Aucun projet à afficher.</p>
+            <p className="p-6 text-sm text-muted-foreground">Aucun client à afficher.</p>
           ) : projects.map((project) => (
             <div key={project.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="min-w-0">
-                <Link href={`/projects/${project.slug}`} className="truncate text-sm font-medium hover:underline">
+                <Link href={`/clients/${project.slug}`} className="truncate text-sm font-medium hover:underline">
                   {project.name}
                 </Link>
                 <p className="text-xs text-muted-foreground">
-                  {project.status === 'active' ? 'Actif' : 'Archivé'} &middot; {project.created_by === user.id ? 'Vous êtes administrateur' : 'Projet partagé'}
+                  {project.status === 'active' ? 'Actif' : 'Archivé'} &middot; {project.created_by === user.id ? 'Vous êtes administrateur' : 'Client partagé'}
                 </p>
               </div>
               {project.created_by === user.id ? (
@@ -118,7 +118,7 @@ export default async function SettingsPage() {
       <SettingsTabs tabs={[
         { id: 'preferences', label: 'Préférences', content: <PreferencesForm /> },
         { id: 'team', label: 'Équipe', content: teamContent },
-        { id: 'projects', label: 'Projets', content: projectsContent },
+        { id: 'projects', label: 'Clients', content: projectsContent },
       ]} />
     </div>
   )

@@ -55,7 +55,7 @@ export async function getReportEntries(from: Date, to: Date): Promise<ReportEntr
 export function billingCsv(entries: ReportEntry[]): string {
   const n = (x: number) => (Math.round(x * 100) / 100).toLocaleString('fr-FR')
   const esc = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
-  const lines = [['Client / projet', 'Tâche', 'Date', 'Personne', 'Heures', 'Jours', 'TJM', 'Montant HT', 'Note'].join(';')]
+  const lines = [['Client', 'Projet', 'Date', 'Personne', 'Heures', 'Jours', 'TJM', 'Montant HT', 'Note'].join(';')]
   for (const e of entries) {
     const h = e.duration_seconds / 3600
     const j = h / HOURS_PER_DAY

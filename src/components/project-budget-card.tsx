@@ -4,7 +4,7 @@ import { HOURS_PER_DAY } from '@/lib/days'
 import { useState, useTransition } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { updateProjectBudgetAction } from '@/app/(app)/projects/[id]/actions'
+import { updateProjectBudgetAction } from '@/app/(app)/clients/[id]/actions'
 
 function formatEur(n: number) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n)
@@ -98,7 +98,7 @@ export function ProjectBudgetCard({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {canEdit ? 'Aucun budget défini' : 'Ajoutez un budget sur chaque tâche pour voir le total ici.'}
+          {canEdit ? 'Aucun budget défini' : 'Ajoutez un budget sur chaque projet pour voir le total ici.'}
         </p>
       )}
     </div>

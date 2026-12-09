@@ -3,11 +3,11 @@ import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
 
 /**
- * Tâches de fond sans interface :
- *  - raccourci global ⌘/Ctrl + ⇧ + Espace : pause / reprise / relance de la dernière tâche ;
+ * Traitements de fond sans interface :
+ *  - raccourci global ⌘/Ctrl + ⇧ + Espace : pause / reprise / relance de la dernier projet ;
  *  - rappel quand aucun timer n'a été lancé dans la journée ;
  *  - rappel quand un timer tourne depuis 3 h, 6 h… ;
- *  - alerte quand la tâche en cours atteint 80 % puis 100 % de son temps alloué.
+ *  - alerte quand le projet en cours atteint 80 % puis 100 % de son temps alloué.
  */
 export const SHORTCUT = 'CommandOrControl+Shift+Space'
 export const SHORTCUT_LABEL = navigator.platform.toLowerCase().includes('mac') ? '⌘ ⇧ Espace' : 'Ctrl + Maj + Espace'
@@ -48,7 +48,7 @@ export default function Assistant() {
   const ref = useRef(timer)
   ref.current = timer
 
-  // Mémorise la dernière tâche lancée
+  // Mémorise le dernier projet lancé
   useEffect(() => {
     if (timer.active) {
       try { localStorage.setItem(LAST_BRANCH_KEY, JSON.stringify({ id: timer.active.branch_id, name: timer.active.branch_name })) } catch { /* */ }
@@ -79,7 +79,7 @@ export default function Assistant() {
                 await t.start(last.id)
                 notify('▶ Timer démarré', last.name)
               } else {
-                notify('SheTime', 'Lance d\'abord un timer depuis une tâche.')
+                notify('SheTime', 'Lance d\'abord un timer depuis un projet.')
               }
             } catch { /* */ }
           }

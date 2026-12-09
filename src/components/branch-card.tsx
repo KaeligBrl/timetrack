@@ -11,7 +11,7 @@ import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
 import { BranchCommentsInline, type InlineComment } from '@/components/branch-comments-inline'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
-import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/projects/[id]/actions'
+import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/clients/[id]/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
 const PAUSE_KEY = 'tt_paused_timer'
@@ -233,7 +233,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
     startStartTransition(async () => {
       const result = await startTimerAction(branch.id)
       if ('error' in result) {
-        setStartError(result.error === 'not_assigned' ? "Vous n'êtes pas assigné à cette tâche." : 'Impossible de démarrer.')
+        setStartError(result.error === 'not_assigned' ? "Vous n'êtes pas assigné à ce projet." : 'Impossible de démarrer.')
       } else {
         router.refresh()
       }
@@ -268,7 +268,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
             )}
             {branch.name}
           </span>
-          <Link href={`/projects/${projectSlug}/taches/${branch.id}`} className="text-xs font-normal text-muted-foreground hover:text-foreground">
+          <Link href={`/clients/${projectSlug}/projets/${branch.id}`} className="text-xs font-normal text-muted-foreground hover:text-foreground">
             Détails →
           </Link>
         </CardTitle>

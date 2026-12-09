@@ -24,7 +24,7 @@ export async function createBranchAction(formData: FormData): Promise<{ error?: 
   try {
     const supabase = await createServerClient()
     await createBranch(supabase, project_id, name, allocated_hours, null, budget_ht)
-    revalidatePath('/projects/[id]', 'page')
+    revalidatePath('/clients/[id]', 'page')
     return {}
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'Erreur inattendue' }
@@ -50,7 +50,7 @@ export async function createBranchFormAction(formData: FormData): Promise<void> 
     await assignUserToBranch(supabase, branch.id, assigned_user_id)
   }
 
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
 }
 
 export async function updateBranchBudgetAction(formData: FormData): Promise<void> {
@@ -62,8 +62,8 @@ export async function updateBranchBudgetAction(formData: FormData): Promise<void
   const budget_ht = budgetRaw && budgetRaw !== '' ? parseFloat(budgetRaw) : null
   const supabase = await createServerClient()
   await supabase.rpc('update_branch_budget', { p_branch_id: branch_id, p_budget_ht: budget_ht })
-  if (project_slug) revalidatePath(`/projects/${project_slug}`)
-  else revalidatePath('/projects/[id]', 'page')
+  if (project_slug) revalidatePath(`/clients/${project_slug}`)
+  else revalidatePath('/clients/[id]', 'page')
 }
 
 /**
@@ -79,7 +79,7 @@ export async function addProjectMemberAction(formData: FormData): Promise<void> 
 
   const supabase = await createServerClient()
   await addProjectMember(supabase, project_id, user_id)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
   revalidatePath('/dashboard')
 }
 
@@ -100,11 +100,11 @@ export async function removeProjectMemberAction(formData: FormData): Promise<voi
     .select('created_by')
     .eq('id', project_id)
     .single()
-  if (projectError || !project) throw new Error('Projet introuvable.')
-  if (project.created_by === user_id) throw new Error('Le créateur du projet ne peut pas être retiré.')
+  if (projectError || !project) throw new Error('Client introuvable.')
+  if (project.created_by === user_id) throw new Error('Le créateur du client ne peut pas être retiré.')
 
   await removeProjectMember(supabase, project_id, user_id)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
   revalidatePath('/dashboard')
 }
 
@@ -119,7 +119,7 @@ export async function assignUserFormAction(formData: FormData): Promise<void> {
 
   const supabase = await createServerClient()
   await assignUserToBranch(supabase, branch_id, user_id)
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
 }
 
 export async function completeProjectAction(formData: FormData): Promise<void> {
@@ -129,7 +129,7 @@ export async function completeProjectAction(formData: FormData): Promise<void> {
 
   const supabase = await createServerClient()
   await supabase.rpc('complete_project', { p_project_id: project_id })
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
   revalidatePath('/dashboard')
 }
 
@@ -142,7 +142,7 @@ export async function updateProjectBudgetAction(formData: FormData): Promise<voi
   const budget_ht = budgetRaw && budgetRaw !== '' ? parseFloat(budgetRaw) : null
   const supabase = await createServerClient()
   await supabase.rpc('update_project_budget', { p_project_id: project_id, p_budget_ht: budget_ht ?? 0 })
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function reactivateProjectAction(formData: FormData): Promise<void> {
@@ -152,7 +152,7 @@ export async function reactivateProjectAction(formData: FormData): Promise<void>
 
   const supabase = await createServerClient()
   await supabase.rpc('reactivate_project', { p_project_id: project_id })
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
   revalidatePath('/dashboard')
 }
 
@@ -168,8 +168,8 @@ export async function updateProjectAction(formData: FormData): Promise<void> {
     .update({ name, color: color || null })
     .eq('id', project_id)
 
-  revalidatePath(`/projects/${slug}`)
-  redirect(`/projects/${slug}`)
+  revalidatePath(`/clients/${slug}`)
+  redirect(`/clients/${slug}`)
 }
 
 export async function completeBranchAction(formData: FormData): Promise<void> {
@@ -180,8 +180,8 @@ export async function completeBranchAction(formData: FormData): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).rpc('set_branch_status', { p_branch_id: branch_id, p_status: 'completed' })
   if (error) throw new Error(error.message)
-  if (project_slug) revalidatePath(`/projects/${project_slug}`)
-  else revalidatePath('/projects/[id]', 'page')
+  if (project_slug) revalidatePath(`/clients/${project_slug}`)
+  else revalidatePath('/clients/[id]', 'page')
 }
 
 export async function reactivateBranchAction(formData: FormData): Promise<void> {
@@ -192,8 +192,8 @@ export async function reactivateBranchAction(formData: FormData): Promise<void> 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).rpc('set_branch_status', { p_branch_id: branch_id, p_status: 'active' })
   if (error) throw new Error(error.message)
-  if (project_slug) revalidatePath(`/projects/${project_slug}`)
-  else revalidatePath('/projects/[id]', 'page')
+  if (project_slug) revalidatePath(`/clients/${project_slug}`)
+  else revalidatePath('/clients/[id]', 'page')
 }
 
 export async function addManualTimeToBranchAction(formData: FormData): Promise<void> {
@@ -211,8 +211,8 @@ export async function addManualTimeToBranchAction(formData: FormData): Promise<v
   baseDate.setHours(9, 0, 0, 0)
   const ended = new Date(baseDate.getTime() + totalSeconds * 1000)
   await supabase.from('time_entries').insert({ branch_id, user_id: user.id, started_at: baseDate.toISOString(), ended_at: ended.toISOString(), duration_seconds: Math.round(totalSeconds) })
-  if (project_slug) revalidatePath(`/projects/${project_slug}`)
-  else revalidatePath('/projects/[id]', 'page')
+  if (project_slug) revalidatePath(`/clients/${project_slug}`)
+  else revalidatePath('/clients/[id]', 'page')
 }
 
 export async function deleteProjectAction(formData: FormData): Promise<void> {
@@ -242,7 +242,7 @@ export async function setProjectClientInfoAction(formData: FormData): Promise<vo
     p_project_id: project_id, p_tjm: tjm != null && Number.isFinite(tjm) ? tjm : null,
     p_contact_name: str('contact_name'), p_contact_email: str('contact_email'), p_contact_phone: str('contact_phone'), p_notes: str('client_notes'),
   })
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function setProjectShareAction(formData: FormData): Promise<void> {
@@ -252,5 +252,5 @@ export async function setProjectShareAction(formData: FormData): Promise<void> {
   if (!project_id) return
   const supabase = await createServerClient()
   await (supabase.rpc as unknown as AnyRpc2).call(supabase, 'set_project_share', { p_project_id: project_id, p_enable: enable })
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
 }

@@ -224,7 +224,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
           <div className="done-banner">
             <span className="text-green">✔</span>
             <div className="stack2 grow">
-              <strong className="text-green">Tâche terminée</strong>
+              <strong className="text-green">Projet terminé</strong>
               {completedAt && <span className="muted tiny-11">le {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(new Date(completedAt))}</span>}
             </div>
             <button className="btn btn-bordered btn-small" disabled={toggling} onClick={toggleComplete}>{toggling ? '…' : 'Réactiver'}</button>
@@ -247,7 +247,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         <fieldset className="group">
           <legend>Membres assignés</legend>
           {members.length === 0 ? (
-            <span className="muted small">Aucun membre dans ce projet.</span>
+            <span className="muted small">Aucun membre dans ce client.</span>
           ) : members.map(m => {
             const on = assigned.includes(m.id)
             return (
@@ -275,7 +275,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         </fieldset>
 
         <fieldset className="group">
-          <legend>Modifier la tâche</legend>
+          <legend>Modifier le projet</legend>
           <label className="field"><span className="field-label-sm">Nom</span><input className="input" value={editName} onChange={e => setEditName(e.target.value)} /></label>
           <label className="field"><span className="field-label-sm">Temps alloué</span><div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={editDays} onChange={e => setEditDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={editHours} onChange={e => setEditHours(e.target.value)} /><span className="muted small">h</span><select className="input" style={{ width: 'auto' }} value={editPeriod} onChange={e => setEditPeriod(e.target.value as 'total' | 'monthly')}><option value="total">au total</option><option value="monthly">par mois</option></select></div></label>
           <label className="field"><span className="field-label-sm">Échéance</span><div className="row gap6 align-center"><input className="input" type="date" value={editDue} onChange={e => setEditDue(e.target.value)} />{editDue && <button className="btn btn-plain btn-small" onClick={() => setEditDue('')}>Retirer</button>}</div></label>
@@ -351,7 +351,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
             <div className="row">
               <div className="stack2">
                 <strong className="small">Marquer comme terminée</strong>
-                <span className="muted tiny-11">La tâche sera archivée mais consultable.</span>
+                <span className="muted tiny-11">Le projet sera archivé mais consultable.</span>
               </div>
               <div className="spacer" />
               <button className="btn btn-bordered tint-green" disabled={toggling} onClick={toggleComplete}>{toggling ? '…' : '✓ Terminer'}</button>
@@ -361,8 +361,8 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
 
         <fieldset className="group">
           <strong className="small text-red">Zone dangereuse</strong>
-          <span className="muted small">La suppression est définitive et supprime aussi tout l'historique de temps lié à cette tâche.</span>
-          <div><button className="btn btn-bordered tint-red" disabled={deleting} onClick={() => setConfirmDelete(true)}>Supprimer la tâche</button></div>
+          <span className="muted small">La suppression est définitive et supprime aussi tout l'historique de temps lié à ce projet.</span>
+          <div><button className="btn btn-bordered tint-red" disabled={deleting} onClick={() => setConfirmDelete(true)}>Supprimer le projet</button></div>
         </fieldset>
       </div>
 

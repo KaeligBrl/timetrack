@@ -3,7 +3,7 @@
 import { useState, useTransition, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import type { ProjectMemberOption } from '@/lib/project-members'
-import { addProjectMemberAction, removeProjectMemberAction } from '@/app/(app)/projects/[id]/actions'
+import { addProjectMemberAction, removeProjectMemberAction } from '@/app/(app)/clients/[id]/actions'
 
 type Props = {
   projectId: string
@@ -78,7 +78,7 @@ export function ProjectMembersManager({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Membres du projet
+            Membres du client
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
             {members.length} {members.length === 1 ? 'membre' : 'membres'}
@@ -164,7 +164,7 @@ export function ProjectMembersManager({
                 </select>
               ) : (
                 <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
-                  Aucun autre utilisateur inscrit n’est disponible pour ce projet.
+                  Aucun autre utilisateur inscrit n’est disponible pour ce client.
                 </p>
               )}
 

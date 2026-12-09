@@ -134,7 +134,7 @@ export function initials(name: string): string {
   return name.slice(0, 2).toUpperCase()
 }
 
-// "1h 05m" / "12m" — format des vues projet/tâche
+// "1h 05m" / "12m" — format des vues client/projet
 export function formatDuration(s: number): string {
   const sec = Math.max(0, Math.floor(s || 0))
   const h = Math.floor(sec / 3600)
@@ -203,7 +203,7 @@ export function combineDateTime(date: string, time: string): Date {
 
 export function manualEntryError(msg: string): string {
   if (msg.includes('time_overlap')) return 'Ce créneau chevauche une entrée existante. Modifie les horaires.'
-  if (msg.includes('not_assigned')) return "Tu n'es pas assigné à cette tâche."
+  if (msg.includes('not_assigned')) return "Tu n'es pas assigné à ce projet."
   if (msg.includes('invalid_time_range')) return 'Plage horaire invalide.'
   return msg
 }

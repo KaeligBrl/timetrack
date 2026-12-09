@@ -13,7 +13,7 @@ export async function updateBranchColorAction(branchId: string, color: string | 
     .update({ color: color || null })
     .eq('id', branchId)
   if (error) throw new Error(error.message)
-  revalidatePath('/projects/[id]', 'layout')
+  revalidatePath('/clients/[id]', 'layout')
 }
 
 export async function deleteTimeEntryAction(formData: FormData): Promise<void> {
@@ -32,8 +32,8 @@ export async function deleteTimeEntryAction(formData: FormData): Promise<void> {
     .eq('id', entry_id)
     .eq('user_id', user.id)
 
-  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function updateBranchAction(formData: FormData): Promise<void> {
@@ -47,8 +47,8 @@ export async function updateBranchAction(formData: FormData): Promise<void> {
 
   const supabase = await createServerClient()
   await updateBranch(supabase, branch_id, name, allocated_hours, color, formData.get('allocation_period') === 'monthly' ? 'monthly' : 'total')
-  revalidatePath(`/projects/${project_slug}`)
-  revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
+  revalidatePath(`/clients/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${branch_id}`)
 }
 
 export async function assignToBranchAction(formData: FormData): Promise<void> {
@@ -59,8 +59,8 @@ export async function assignToBranchAction(formData: FormData): Promise<void> {
   if (!branch_id || !user_id) return
   const supabase = await createServerClient()
   await assignUserToBranch(supabase, branch_id, user_id)
-  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function addManualTimeAction(formData: FormData): Promise<void> {
@@ -90,8 +90,8 @@ export async function addManualTimeAction(formData: FormData): Promise<void> {
     duration_seconds: totalSeconds,
   })
 
-  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function completeBranchAction(formData: FormData): Promise<void> {
@@ -103,8 +103,8 @@ export async function completeBranchAction(formData: FormData): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).rpc('set_branch_status', { p_branch_id: branch_id, p_status: 'completed' })
   if (error) throw new Error(error.message)
-  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function reactivateBranchAction(formData: FormData): Promise<void> {
@@ -116,8 +116,8 @@ export async function reactivateBranchAction(formData: FormData): Promise<void> 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).rpc('set_branch_status', { p_branch_id: branch_id, p_status: 'active' })
   if (error) throw new Error(error.message)
-  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function deleteBranchAction(formData: FormData): Promise<void> {
@@ -128,8 +128,8 @@ export async function deleteBranchAction(formData: FormData): Promise<void> {
 
   const supabase = await createServerClient()
   await deleteBranch(supabase, branch_id)
-  revalidatePath(`/projects/${project_slug}`)
-  redirect(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}`)
+  redirect(`/clients/${project_slug}`)
 }
 
 type AnyRpc = (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>
@@ -141,8 +141,8 @@ export async function setDueDateAction(formData: FormData): Promise<void> {
   if (!branch_id) return
   const supabase = await createServerClient()
   await (supabase.rpc as unknown as AnyRpc).call(supabase, 'set_branch_due_date', { p_branch_id: branch_id, p_due_date: due })
-  revalidatePath(`/projects/${project_slug}`)
-  revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
+  revalidatePath(`/clients/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${branch_id}`)
   revalidatePath('/dashboard')
 }
 
@@ -154,7 +154,7 @@ export async function setEntryNoteAction(formData: FormData): Promise<void> {
   if (!entry_id) return
   const supabase = await createServerClient()
   await (supabase.rpc as unknown as AnyRpc).call(supabase, 'set_entry_note', { p_entry_id: entry_id, p_note: note })
-  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
 }
 
 export async function addCommentAction(formData: FormData): Promise<void> {
@@ -165,8 +165,8 @@ export async function addCommentAction(formData: FormData): Promise<void> {
   const supabase = await createServerClient()
   const from = supabase.from as unknown as (t: string) => { insert: (v: Record<string, unknown>) => Promise<unknown> }
   await from.call(supabase, 'branch_comments').insert({ branch_id, body })
-  revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
-  revalidatePath(`/projects/${project_slug}`)
+  revalidatePath(`/clients/${project_slug}/projets/${branch_id}`)
+  revalidatePath(`/clients/${project_slug}`)
 }
 
 export async function deleteCommentAction(formData: FormData): Promise<void> {
@@ -177,5 +177,5 @@ export async function deleteCommentAction(formData: FormData): Promise<void> {
   const supabase = await createServerClient()
   const from = supabase.from as unknown as (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<unknown> } }
   await from.call(supabase, 'branch_comments').delete().eq('id', id)
-  revalidatePath(`/projects/${project_slug}/taches/${tache_id}`)
+  revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
 }

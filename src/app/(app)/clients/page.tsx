@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
 import { formatSeconds } from '@/lib/utils'
 
-export const metadata: Metadata = { title: 'Projets' }
+export const metadata: Metadata = { title: 'Clients' }
 
 type Summary = { allocated_seconds: number; actual_seconds: number; delta_seconds: number }
 type Filter = 'tous' | 'en-cours' | 'termines'
@@ -18,7 +18,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'termines', label: 'Terminés' },
 ]
 
-/** Vue d'ensemble de tous les projets de l'utilisateur. */
+/** Vue d'ensemble de tous les clients de l'utilisateur. */
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ filtre?: string }> }) {
   const { filtre } = await searchParams
   const filter: Filter = filtre === 'en-cours' || filtre === 'termines' ? filtre : 'tous'
@@ -53,9 +53,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Projets</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {projects.length} {projects.length === 1 ? 'projet' : 'projets'}
+            {projects.length} {projects.length === 1 ? 'client' : 'clients'}
           </p>
         </div>
         <CreateProjectDialog availableUsers={availableUsers} />
@@ -65,7 +65,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         {FILTERS.map((f) => (
           <Link
             key={f.key}
-            href={f.key === 'tous' ? '/projects' : `/projects?filtre=${f.key}`}
+            href={f.key === 'tous' ? '/clients' : `/clients?filtre=${f.key}`}
             className={`rounded px-3 py-1 transition-colors ${filter === f.key ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
           >
             {f.label} ({counts[f.key]})
@@ -77,7 +77,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         <Card>
           <CardContent className="space-y-3 py-10 text-center">
             <p className="text-sm font-medium">
-              {projects.length === 0 ? "Vous n'avez pas encore de projet." : 'Aucun projet dans cette catégorie.'}
+              {projects.length === 0 ? "Vous n'avez pas encore de client." : 'Aucun client dans cette catégorie.'}
             </p>
           </CardContent>
         </Card>
@@ -99,7 +99,7 @@ function ProjectCard({ project, summary }: { project: ProjectWithMemberCount; su
   const completed = project.status === 'completed'
 
   return (
-    <Link href={`/projects/${project.slug}`} className="block">
+    <Link href={`/clients/${project.slug}`} className="block">
       <Card className="h-full cursor-pointer transition-shadow hover:shadow-md">
         <CardContent className="space-y-4 pt-5">
           <div className="flex items-center gap-2">

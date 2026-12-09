@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     default: "SheTime",
     template: "%s · SheTime",
   },
-  description: "Suivez votre temps et gérez vos projets avec SheTime.",
+  description: "Suivez votre temps et gérez vos clients avec SheTime.",
 };
 
 export default function RootLayout({

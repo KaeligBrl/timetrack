@@ -37,7 +37,7 @@ describe('getProjects', () => {
 
 describe('createProject', () => {
   it('inserts a project and adds the creator as a member', async () => {
-    const newProject = { id: 'proj-1', name: 'Mon projet', status: 'active', created_by: 'user-1', created_at: '2024-01-01T00:00:00Z' }
+    const newProject = { id: 'proj-1', name: 'Mon client', status: 'active', created_by: 'user-1', created_at: '2024-01-01T00:00:00Z' }
 
     const projectInsertChain = {
       insert: vi.fn().mockReturnThis(),
@@ -61,7 +61,7 @@ describe('createProject', () => {
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await createProject(supabase as any, 'Mon projet') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
+    const result = await createProject(supabase as any, 'Mon client') // SupabaseClient<Database> is a wide generic; a partial mock satisfies the runtime contract
 
     expect(supabase.from).toHaveBeenCalledWith('projects')
     expect(supabase.from).toHaveBeenCalledWith('project_members')

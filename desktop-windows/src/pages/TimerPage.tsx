@@ -49,7 +49,7 @@ export default function TimerPage({ projects, loadingProjects }: { projects: Pro
             <span className="timer-empty-icon">◷</span>
             <div className="stack2">
               <strong>Aucun timer actif</strong>
-              <span className="muted small">Sélectionnez un projet et une tâche ci-dessous pour démarrer.</span>
+              <span className="muted small">Sélectionnez un client et un projet ci-dessous pour démarrer.</span>
             </div>
           </div>
         </fieldset>
@@ -59,7 +59,7 @@ export default function TimerPage({ projects, loadingProjects }: { projects: Pro
         <section className="stack12">
           <h3>Démarrer un timer</h3>
           {projects.length === 0 ? (
-            <p className="muted">{loadingProjects ? 'Chargement…' : 'Aucun projet actif'}</p>
+            <p className="muted">{loadingProjects ? 'Chargement…' : 'Aucun client actif'}</p>
           ) : (
             <div className="timer-grid">
               {projects.map(p => {
@@ -74,7 +74,7 @@ export default function TimerPage({ projects, loadingProjects }: { projects: Pro
                     </button>
                     {isOpen && (
                       loadingBranches === p.id ? <Spinner /> :
-                      list.length === 0 ? <span className="muted small indent">Aucune tâche</span> :
+                      list.length === 0 ? <span className="muted small indent">Aucun projet</span> :
                       <div className="stack4">
                         {list.map(b => (
                           <button key={b.id} className="timer-branch-btn" disabled={timer.busyBranchId != null} onClick={() => timer.start(b.id)}>

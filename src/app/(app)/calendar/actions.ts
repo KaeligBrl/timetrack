@@ -28,7 +28,7 @@ export async function updateCalendarEntryAction(
   if (!data) return { error: 'Activité introuvable ou non modifiable.' }
 
   revalidatePath('/dashboard')
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
   return { success: true }
 }
 
@@ -51,6 +51,6 @@ export async function deleteCalendarEntryAction(entryId: string): Promise<{ succ
   if (!data) return { error: 'Activité introuvable ou non supprimable.' }
 
   revalidatePath('/dashboard')
-  revalidatePath('/projects/[id]', 'page')
+  revalidatePath('/clients/[id]', 'page')
   return { success: true }
 }

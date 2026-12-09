@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return new NextResponse('Non connecté', { status: 401 })
   const m = req.nextUrl.searchParams.get('mois') ?? ''
-  const project = req.nextUrl.searchParams.get('projet') ?? 'all'
+  const project = req.nextUrl.searchParams.get('client') ?? 'all'
   const match = /^(\d{4})-(\d{2})$/.exec(m)
   if (!match) return new NextResponse('Mois invalide', { status: 400 })
   const from = new Date(Number(match[1]), Number(match[2]) - 1, 1)

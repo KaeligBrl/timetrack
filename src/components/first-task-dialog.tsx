@@ -38,7 +38,7 @@ export function FirstTaskDialog({ projectId, profiles, action }: FirstTaskDialog
     try {
       await action(fd)
     } catch {
-      setError('Impossible de créer la tâche.')
+      setError('Impossible de créer le projet.')
       setPending(false)
     }
   }
@@ -51,16 +51,16 @@ export function FirstTaskDialog({ projectId, profiles, action }: FirstTaskDialog
     >
       <div className="p-6 space-y-4">
         <div>
-          <h2 className="text-lg font-semibold">Configurer le projet</h2>
+          <h2 className="text-lg font-semibold">Configurer le client</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Ce projet n&apos;a pas encore de tâche. Créez-en une pour continuer.
+            Ce client n&apos;a pas encore de projet. Créez-en un pour continuer.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <input type="hidden" name="project_id" value={projectId} />
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Nom de la tâche</label>
+            <label className="text-xs font-medium text-muted-foreground">Nom du projet</label>
             <Input name="name" placeholder="ex. Développement front-end" required />
           </div>
           <div className="space-y-1">
@@ -86,7 +86,7 @@ export function FirstTaskDialog({ projectId, profiles, action }: FirstTaskDialog
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex gap-2">
             <Button type="submit" disabled={pending} className="flex-1">
-              {pending ? 'Création…' : 'Créer la tâche'}
+              {pending ? 'Création…' : 'Créer le projet'}
             </Button>
             <Button type="button" variant="outline" onClick={() => router.push('/dashboard')}>
               Annuler

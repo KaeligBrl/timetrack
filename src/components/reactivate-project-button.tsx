@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { reactivateProjectAction } from '@/app/(app)/projects/[id]/actions'
+import { reactivateProjectAction } from '@/app/(app)/clients/[id]/actions'
 
 interface ReactivateProjectButtonProps {
   projectId: string
@@ -19,7 +19,7 @@ export function ReactivateProjectButton({ projectId, projectSlug }: ReactivatePr
         size="sm"
         className="border-blue-600 text-blue-700 hover:bg-blue-50 dark:border-blue-500 dark:text-blue-400 dark:hover:bg-blue-950"
         onClick={(e) => {
-          if (!confirm('Remettre ce projet en cours ? Le statut "Terminé" et la date de complétion seront effacés.')) {
+          if (!confirm('Remettre ce client en cours ? Le statut "Terminé" et la date de complétion seront effacés.')) {
             e.preventDefault()
           }
         }}

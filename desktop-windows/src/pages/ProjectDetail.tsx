@@ -99,11 +99,11 @@ export default function ProjectDetail({ project, onExit }: Props) {
     <div className="page">
       <div className="page-head">
         <div className="stack6">
-          <SectionLabel>Projet</SectionLabel>
+          <SectionLabel>Client</SectionLabel>
           <h1>{project.name}</h1>
           <div className="row gap8">
             {project.status === 'completed' ? <StatusBadge label="Terminé" tone="blue" /> : <StatusBadge label="En cours" />}
-            <span className="muted small">{branches.length} tâche{branches.length === 1 ? '' : 's'}</span>
+            <span className="muted small">{branches.length} projet{branches.length === 1 ? '' : 's'}</span>
           </div>
         </div>
         <div className="row gap8 wrap">
@@ -168,12 +168,12 @@ export default function ProjectDetail({ project, onExit }: Props) {
       )}
 
       {!loading && branches.length === 0 && (
-        <div className="warning">⚠ Ce projet n'a pas encore de tâche. Créez-en une ci-dessous.</div>
+        <div className="warning">⚠ Ce client n'a pas encore de projet. Créez-en un ci-dessous.</div>
       )}
 
       {branches.length > 0 && (
         <section className="stack12">
-          <SectionLabel>Tâches</SectionLabel>
+          <SectionLabel>Projets</SectionLabel>
           <div className="stack10">
             {branches.map((b, idx) => (
               <BranchCard key={b.id} branch={b} colorIndex={idx} taux={taux} onChanged={load} onDetail={() => setDetailBranch(b)} />
@@ -199,7 +199,7 @@ export default function ProjectDetail({ project, onExit }: Props) {
           <Card>
             <table className="history-table">
               <thead>
-                <tr><th style={{ width: 110 }}>Date</th><th>Tâche</th><th style={{ width: 140 }}>Membre</th><th className="right" style={{ width: 80 }}>Durée</th></tr>
+                <tr><th style={{ width: 110 }}>Date</th><th>Projet</th><th style={{ width: 140 }}>Membre</th><th className="right" style={{ width: 80 }}>Durée</th></tr>
               </thead>
               <tbody>
                 {history.map(h => (
@@ -218,9 +218,9 @@ export default function ProjectDetail({ project, onExit }: Props) {
 
       <ConfirmDialog
         open={confirm === 'complete'}
-        title="Terminer ce projet ?"
-        message="Le projet sera marqué comme terminé. Le delta entre le temps alloué et le temps réel sera calculé."
-        confirmLabel="Terminer le projet"
+        title="Terminer ce client ?"
+        message="Le client sera marqué comme terminé. Le delta entre le temps alloué et le temps réel sera calculé."
+        confirmLabel="Terminer le client"
         onConfirm={() => runAction('complete')}
         onCancel={() => setConfirm(null)}
       />
@@ -234,8 +234,8 @@ export default function ProjectDetail({ project, onExit }: Props) {
       />
       <ConfirmDialog
         open={confirm === 'delete'}
-        title="Supprimer ce projet ?"
-        message="Toutes les tâches et entrées de temps seront supprimées. Cette action est irréversible."
+        title="Supprimer ce client ?"
+        message="Tous les projets et entrées de temps seront supprimées. Cette action est irréversible."
         confirmLabel="Supprimer"
         danger
         onConfirm={() => runAction('delete')}
@@ -279,7 +279,7 @@ function ProjectBudgetSection({ branches, taux }: { branches: Branch[]; taux: nu
             )}
           </div>
         ) : (
-          <p className="muted">Ajoutez un budget sur chaque tâche pour voir le total ici.</p>
+          <p className="muted">Ajoutez un budget sur chaque projet pour voir le total ici.</p>
         )}
       </div>
     </Card>
@@ -341,7 +341,7 @@ function MembersSection({ projectId, members, allUsers, onChanged }: { projectId
   )
 }
 
-// ── Carte de tâche ────────────────────────────────────────────────────────────
+// ── Carte de projet ────────────────────────────────────────────────────────────
 
 function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
   branch: Branch
@@ -396,7 +396,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
       else await api.completeBranch(branch.id)
       await onChanged()
     } catch (e) {
-      alert(`Impossible de changer le statut de la tâche : ${e instanceof Error ? e.message : String(e)}`)
+      alert(`Impossible de changer le statut du projet : ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setToggling(false)
     }
@@ -612,7 +612,7 @@ function BranchCommentsInline({ branchId }: { branchId: string }) {
   )
 }
 
-// ── Créer une tâche ───────────────────────────────────────────────────────────
+// ── Créer un projet ───────────────────────────────────────────────────────────
 
 function CreateBranchSection({ projectId, members, onCreated }: { projectId: string; members: Member[]; onCreated: () => Promise<void> }) {
   const [expanded, setExpanded] = useState(false)
@@ -649,14 +649,14 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
   return (
     <section className="stack12">
       <button className="link-section" onClick={() => setExpanded(x => !x)}>
-        <span>{expanded ? '⊖' : '⊕'}</span> Nouvelle tâche
+        <span>{expanded ? '⊖' : '⊕'}</span> Nouveau projet
       </button>
       {expanded && (
         <Card>
           <div className="stack12">
             <div className="row gap12 align-end">
               <Field label="Nom" style={{ flex: 1 }}>
-                <input className="input" placeholder="Nom de la tâche" value={name} onChange={e => setName(e.target.value)} />
+                <input className="input" placeholder="Nom du projet" value={name} onChange={e => setName(e.target.value)} />
               </Field>
               <Field label="Temps alloué (facultatif)" style={{ width: 300 }}>
                 <div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={days} onChange={e => setDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={hours} onChange={e => setHours(e.target.value)} /><span className="muted small">h</span>
@@ -674,10 +674,10 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
             </Field>
             <ColorPalette value={color} onChange={setColor} label="Couleur (optionnel)" />
             {error && <p className="error">{error}</p>}
-            {success && <p className="accent small">✓ Tâche créée !</p>}
+            {success && <p className="accent small">✓ Projet créé !</p>}
             <div>
               <button className="btn btn-accent" disabled={saving || !name.trim() || !assignee} onClick={create}>
-                {saving ? '…' : 'Créer la tâche'}
+                {saving ? '…' : 'Créer le projet'}
               </button>
             </div>
           </div>
@@ -715,13 +715,13 @@ function AssignMemberSection({ branches, members, onAssigned }: { branches: Bran
 
   return (
     <section className="stack12">
-      <SectionLabel>Assigner un membre à une tâche</SectionLabel>
+      <SectionLabel>Assigner un membre à un projet</SectionLabel>
       <Card>
         <div className="stack12">
           <div className="row gap12 align-end wrap">
-            <Field label="Tâche">
+            <Field label="Projet">
               <select className="input" value={branchId} onChange={e => setBranchId(e.target.value)}>
-                <option value="">Choisir une tâche</option>
+                <option value="">Choisir un projet</option>
                 {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </Field>
@@ -741,7 +741,7 @@ function AssignMemberSection({ branches, members, onAssigned }: { branches: Bran
   )
 }
 
-// ── Modifier le projet ────────────────────────────────────────────────────────
+// ── Modifier le client ────────────────────────────────────────────────────────
 
 function EditProjectModal({ open, project, onClose, onSaved }: { open: boolean; project: Project; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(project.name)
@@ -811,9 +811,9 @@ function EditProjectModal({ open, project, onClose, onSaved }: { open: boolean; 
   return (
     <Modal open={open} onClose={onClose} width={420}>
       <div className="modal-body stack20">
-        <h2>Modifier le projet</h2>
+        <h2>Modifier le client</h2>
         <Field label="Nom">
-          <input className="input" placeholder="Nom du projet" value={name} onChange={e => setName(e.target.value)} />
+          <input className="input" placeholder="Nom du client" value={name} onChange={e => setName(e.target.value)} />
         </Field>
         <ColorPalette value={color} onChange={setColor} label="Couleur" />
         <div className="stack8">

@@ -44,17 +44,17 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
         <div className="pt-2">
           <div className="flex items-center justify-between px-3 pb-1">
-            <Link href="/projects" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Projets</Link>
+            <Link href="/clients" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Clients</Link>
             <span className="flex items-center gap-1">
-              <RefreshButton title="Actualiser la liste des projets" />
+              <RefreshButton title="Actualiser la liste des clients" />
               <CreateProjectDialog availableUsers={availableUsers} compact />
             </span>
           </div>
           {projects.length === 0 ? (
-            <p className="px-3 py-1 text-xs text-muted-foreground">Aucun projet</p>
+            <p className="px-3 py-1 text-xs text-muted-foreground">Aucun client</p>
           ) : (
             projects.map((project) => (
-              <Link key={project.id} href={`/projects/${project.slug}`} className={`${linkClass} gap-2`}>
+              <Link key={project.id} href={`/clients/${project.slug}`} className={`${linkClass} gap-2`}>
                 <span
                   className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary"
                   style={project.color ? { background: project.color } : undefined}

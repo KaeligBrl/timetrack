@@ -62,16 +62,16 @@ export default function ManualEntryModal({ open, onClose, onSaved }: { open: boo
         <button className="icon-btn" onClick={onClose} aria-label="Fermer">✕</button>
       </div>
       <div className="modal-body">
-        <Field label="Projet">
+        <Field label="Client">
           <select className="input" value={projectId} onChange={e => setProjectId(e.target.value)}>
-            <option value="">Choisir un projet</option>
+            <option value="">Choisir un client</option>
             {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
-        <Field label="Tâche">
+        <Field label="Projet">
           {loadingBranches ? <Spinner /> : (
             <select className="input" value={branchId} onChange={e => setBranchId(e.target.value)} disabled={!projectId || branches.length === 0}>
-              <option value="">Choisir une tâche</option>
+              <option value="">Choisir un projet</option>
               {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           )}

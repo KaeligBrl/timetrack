@@ -160,16 +160,16 @@ function MainWindow() {
 
           <div className="nav-section">
             <div className="nav-section-title nav-section-title-row">
-              <button className={`nav-section-link${view.type === 'projects' ? ' active' : ''}`} onClick={() => setView({ type: 'projects' })}>Projets</button>
+              <button className={`nav-section-link${view.type === 'projects' ? ' active' : ''}`} onClick={() => setView({ type: 'projects' })}>Clients</button>
               <span className="row">
-              <button className={`nav-add${refreshing ? ' spinning' : ''}`} title="Actualiser la liste des projets" disabled={refreshing} onClick={refreshProjects}>↻</button>
-              <button className="nav-add" title="Nouveau projet" onClick={() => setShowNewProject(true)}>+</button>
+              <button className={`nav-add${refreshing ? ' spinning' : ''}`} title="Actualiser la liste des clients" disabled={refreshing} onClick={refreshProjects}>↻</button>
+              <button className="nav-add" title="Nouveau client" onClick={() => setShowNewProject(true)}>+</button>
               </span>
             </div>
             {loadingProjects ? (
               <div className="nav-hint">Chargement…</div>
             ) : projects.length === 0 ? (
-              <div className="nav-hint">Aucun projet</div>
+              <div className="nav-hint">Aucun client</div>
             ) : projects.map(p => (
               <NavItem key={p.id} icon="▰" iconColor={p.color} label={p.name} active={isProject(p.id)} onClick={() => setView({ type: 'project', project: p })} />
             ))}
@@ -300,9 +300,9 @@ function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose:
 
   return (
     <Modal open={open} onClose={onClose} width={420}>
-      <div className="modal-header"><h3>Nouveau projet</h3></div>
+      <div className="modal-header"><h3>Nouveau client</h3></div>
       <div className="modal-body">
-        <Field label="Nom du projet">
+        <Field label="Nom du client">
           <input className="input" autoFocus placeholder="Ex. Planet Motorsport" value={name}
             onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') create() }} />
         </Field>

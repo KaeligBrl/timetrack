@@ -77,7 +77,7 @@ export async function createProject(
   })
 
   if (error || !project) {
-    throw new Error(error?.message ?? 'Impossible de créer le projet.')
+    throw new Error(error?.message ?? 'Impossible de créer le client.')
   }
 
   const projectId = (project as Project).id

@@ -15,7 +15,7 @@ export function monthLabel(d: Date): string {
 
 export function billingCsv(entries: ReportEntry[]): string {
   const esc = (v: string) => /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
-  const lines = [['Client / projet', 'Tâche', 'Date', 'Personne', 'Heures', 'Jours', 'TJM', 'Montant HT', 'Note'].join(';')]
+  const lines = [['Client', 'Projet', 'Date', 'Personne', 'Heures', 'Jours', 'TJM', 'Montant HT', 'Note'].join(';')]
   for (const e of entries) {
     const h = e.duration_seconds / 3600
     const j = h / HOURS_PER_DAY
@@ -52,7 +52,7 @@ export function billingPdf(entries: ReportEntry[], month: Date): jsPDF {
     autoTable(doc, {
       startY: y + 14,
       margin: { left: M, right: M },
-      head: [['Date', 'Tâche', 'Personne', 'Heures', 'Note']],
+      head: [['Date', 'Projet', 'Personne', 'Heures', 'Note']],
       body: list.map(e => [new Date(e.started_at).toLocaleDateString('fr-FR'), clean(e.branch_name), clean(e.user_name), num(e.duration_seconds / 3600), clean(e.note ?? '')]),
       styles: { fontSize: 8, cellPadding: 1.6 },
       headStyles: { fillColor: [13, 148, 136] },

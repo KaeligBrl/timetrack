@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ColorPalette } from '@/components/color-palette'
-import { updateProjectAction } from '@/app/(app)/projects/[id]/actions'
+import { updateProjectAction } from '@/app/(app)/clients/[id]/actions'
 
 interface Props {
   projectId: string
@@ -32,7 +32,7 @@ export function EditProjectButton({ projectId, projectSlug, currentName, current
       <input type="hidden" name="project_id" value={projectId} />
       <input type="hidden" name="slug" value={projectSlug} />
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-muted-foreground">Nom du projet</label>
+        <label className="text-xs text-muted-foreground">Nom du client</label>
         <Input name="name" defaultValue={currentName} required className="w-56" />
       </div>
       <div className="flex flex-col gap-1">

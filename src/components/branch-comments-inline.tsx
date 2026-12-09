@@ -1,6 +1,6 @@
 'use client'
 import { useRef } from 'react'
-import { addCommentAction } from '@/app/(app)/projects/[id]/taches/[tacheId]/actions'
+import { addCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
 
 export type InlineComment = { id: string; body: string; created_at: string; author: string; color: string | null }
 

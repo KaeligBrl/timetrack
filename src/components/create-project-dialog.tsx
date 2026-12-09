@@ -35,7 +35,7 @@ export function CreateProjectDialog({ availableUsers, compact = false }: Props) 
         await createProjectAction(formData)
         setOpen(false)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Impossible de créer le projet.')
+        setError(err instanceof Error ? err.message : 'Impossible de créer le client.')
       }
     })
   }
@@ -45,8 +45,8 @@ export function CreateProjectDialog({ availableUsers, compact = false }: Props) 
       {compact ? (
         <button
           type="button"
-          title="Nouveau projet"
-          aria-label="Nouveau projet"
+          title="Nouveau client"
+          aria-label="Nouveau client"
           onClick={() => setOpen(true)}
           className="flex h-6 w-6 items-center justify-center rounded-md text-base text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -54,7 +54,7 @@ export function CreateProjectDialog({ availableUsers, compact = false }: Props) 
         </button>
       ) : (
         <Button type="button" onClick={() => setOpen(true)}>
-          + Nouveau projet
+          + Nouveau client
         </Button>
       )}
 
@@ -73,9 +73,9 @@ export function CreateProjectDialog({ availableUsers, compact = false }: Props) 
           >
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <h2 id="create-project-title" className="text-lg font-semibold">Nouveau projet</h2>
+                <h2 id="create-project-title" className="text-lg font-semibold">Nouveau client</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Donnez un nom au projet et choisissez le membre à ajouter.
+                  Donnez un nom au client et choisissez le membre à ajouter.
                 </p>
               </div>
               <button
@@ -91,7 +91,7 @@ export function CreateProjectDialog({ availableUsers, compact = false }: Props) 
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <label htmlFor="project-name" className="text-sm font-medium">Nom du projet</label>
+                <label htmlFor="project-name" className="text-sm font-medium">Nom du client</label>
                 <Input
                   id="project-name"
                   name="name"
@@ -125,7 +125,7 @@ export function CreateProjectDialog({ availableUsers, compact = false }: Props) 
                   ))}
                 </select>
                 <p className="text-xs text-muted-foreground">
-                  Tu seras automatiquement ajouté comme créateur du projet.
+                  Tu seras automatiquement ajouté comme créateur du client.
                 </p>
               </div>
 
@@ -150,7 +150,7 @@ export function CreateProjectDialog({ availableUsers, compact = false }: Props) 
                   Annuler
                 </Button>
                 <Button type="submit" disabled={isPending}>
-                  {isPending ? 'Création…' : 'Créer le projet'}
+                  {isPending ? 'Création…' : 'Créer le client'}
                 </Button>
               </div>
             </form>

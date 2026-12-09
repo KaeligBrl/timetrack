@@ -3,7 +3,7 @@ import { untypedClient } from '@/lib/reports'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { setProjectClientInfoAction, setProjectShareAction } from '@/app/(app)/projects/[id]/actions'
+import { setProjectClientInfoAction, setProjectShareAction } from '@/app/(app)/clients/[id]/actions'
 import { CopyLinkButton } from '@/components/copy-link-button'
 
 type Row = { share_token: string | null; tjm: number | null; contact_name: string | null; contact_email: string | null; contact_phone: string | null; client_notes: string | null }
