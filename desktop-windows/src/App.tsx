@@ -7,7 +7,7 @@ import * as api from './lib/api'
 import { TimerProvider } from './lib/timer'
 import type { Member, Project } from './lib/types'
 import { displayName } from './lib/types'
-import { Avatar, ColorPalette, Field, Modal } from './components/ui'
+import { Avatar, ColorPalette, Field, Modal, readableOn } from './components/ui'
 import { parseNum, slugify } from './lib/types'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -60,6 +60,22 @@ function MainWindow() {
   const [loadingProjects, setLoadingProjects] = useState(true)
   const [userName, setUserName] = useState('Mon profil')
   const [userColor, setUserColor] = useState<string | null>(null)
+
+  // La couleur du profil devient la couleur d'accent de l'interface
+  useEffect(() => {
+    const root = document.documentElement.style
+    const m = userColor?.match(/^#?([0-9a-f]{6})$/i)
+    if (m) {
+      const n = parseInt(m[1], 16)
+      root.setProperty('--accent', `#${m[1]}`)
+      root.setProperty('--accent-rgb', `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`)
+      root.setProperty('--accent-fg', readableOn(`#${m[1]}`))
+    } else {
+      root.removeProperty('--accent')
+      root.removeProperty('--accent-rgb')
+      root.removeProperty('--accent-fg')
+    }
+  }, [userColor])
   const [updateVersion, setUpdateVersion] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
   const [showNewProject, setShowNewProject] = useState(false)
