@@ -85,7 +85,12 @@ export async function savePreferences(p: Preferences) {
 const PROJECT_COLS = 'id, name, slug, status, color, completed_at, budget_ht, share_token, tjm, contact_name, contact_email, contact_phone, client_notes'
 
 export async function getProjects(): Promise<Project[]> {
-  return check(await supabase.from('projects').select(PROJECT_COLS).in('status', ['active', 'completed']).order('name')) as Project[]
+  // Seulement les clients dont je suis membre (comme le web) : un client créé
+  // depuis la liste des tâches n'apparaît pas dans le timer de son créateur.
+  const uid = await getUserId()
+  const rows = check(await supabase.from('projects').select(`${PROJECT_COLS}, me:project_members!inner(user_id)`)
+    .eq('me.user_id', uid ?? '').in('status', ['active', 'completed']).order('name')) as (Project & { me?: unknown })[]
+  return rows.map(({ me: _me, ...p }) => p as Project)
 }
 
 export async function getAllProjects(): Promise<Project[]> {
