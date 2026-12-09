@@ -172,7 +172,6 @@ function MainWindow() {
         </nav>
 
         <div className="sidebar-bottom-nav">
-          <NavItem icon="◉" label="Mon profil" active={view.type === 'profile'} onClick={() => setView({ type: 'profile' })} />
           <NavItem icon="⚙" label="Paramètres" active={view.type === 'settings'} onClick={() => setView({ type: 'settings' })} />
         </div>
 
@@ -193,8 +192,10 @@ function MainWindow() {
         )}
 
         <div className="sidebar-footer">
-          <Avatar name={userName} size={28} colorIndex={0} hex={userColor} />
-          <span className="sidebar-user">{userName}</span>
+          <button className={`sidebar-profile${view.type === 'profile' ? ' active' : ''}`} title="Mon profil" onClick={() => setView({ type: 'profile' })}>
+            <Avatar name={userName} size={28} colorIndex={0} hex={userColor} />
+            <span className="sidebar-user">{userName}</span>
+          </button>
           <button className="icon-btn" title="Se déconnecter" onClick={() => supabase.auth.signOut()}>⇥</button>
         </div>
         {appVersion && (

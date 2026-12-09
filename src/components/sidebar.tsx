@@ -67,17 +67,16 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
       <div className="space-y-1">
         <div className="space-y-1 border-t pt-2">
-          <Link href="/profile" className={linkClass}>Mon profil</Link>
           <Link href="/settings" className={linkClass}>Paramètres</Link>
         </div>
         {user && (
-          <p className="flex items-center gap-2 truncate px-3 py-1 text-xs text-muted-foreground">
+          <Link href="/profile" title="Mon profil" className="flex items-center gap-2 truncate rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
             <span
               className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary"
               style={profile?.color ? { background: profile!.color! } : undefined}
             />
             {displayName}
-          </p>
+          </Link>
         )}
         <Link
           href="/nouveautes"
