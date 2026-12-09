@@ -47,7 +47,19 @@ export default async function TacheDetailPage({ params }: Props) {
   const activeEntry = activeEntries?.[0] ?? null
 
   // Logged seconds from history
-  const logged_seconds = branchHistory.reduce((sum, s) => sum + s.total_seconds, 0)
+  const total_logged_seconds = branchHistory.reduce((sum, s) => sum + s.total_seconds, 0)
+  const monthly = branch.allocation_period === 'monthly'
+  let logged_seconds = total_logged_seconds
+  if (monthly) {
+    const now = new Date()
+    const { data: monthRows } = await supabase
+      .from('time_entries')
+      .select('duration_seconds')
+      .eq('branch_id', tacheId)
+      .not('ended_at', 'is', null)
+      .gte('started_at', new Date(now.getFullYear(), now.getMonth(), 1).toISOString())
+    logged_seconds = (monthRows ?? []).reduce((sum, e) => sum + (e.duration_seconds ?? 0), 0)
+  }
   const { consumed_pct, remaining_seconds } = computeBranchStats({
     allocated_hours: branch.allocated_hours,
     logged_seconds,
@@ -107,10 +119,10 @@ export default async function TacheDetailPage({ params }: Props) {
         <CardContent className="space-y-3">
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Temps alloué</span>
-            <span className="font-mono font-medium">{formatAlloc(branch.allocated_hours ?? 0)}</span>
+            <span className="font-mono font-medium">{formatAlloc(branch.allocated_hours ?? 0)}{monthly ? ' / mois' : ''}</span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Consommé</span>
+            <span className="text-muted-foreground">{monthly ? 'Consommé ce mois' : 'Consommé'}</span>
             <span className="font-mono font-medium">{formatSeconds(logged_seconds)}</span>
           </div>
           <div className="flex justify-between text-sm">
@@ -213,7 +225,7 @@ export default async function TacheDetailPage({ params }: Props) {
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Temps alloué
-                <div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" defaultValue={splitHours(branch.allocated_hours ?? 0).days} className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" defaultValue={splitHours(branch.allocated_hours ?? 0).hours} className="w-20" /><span className="text-sm text-muted-foreground">h</span></div>
+                <div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" defaultValue={splitHours(branch.allocated_hours ?? 0).days} className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" defaultValue={splitHours(branch.allocated_hours ?? 0).hours} className="w-20" /><span className="text-sm text-muted-foreground">h</span><select name="allocation_period" defaultValue={branch.allocation_period ?? 'total'} className="h-9 rounded-md border bg-background px-2 text-sm"><option value="total">au total</option><option value="monthly">par mois</option></select></div>
               </label>
               <Button type="submit">Enregistrer</Button>
             </form>

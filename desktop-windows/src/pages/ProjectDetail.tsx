@@ -359,7 +359,9 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
   const [manualError, setManualError] = useState<string | null>(null)
   const [toggling, setToggling] = useState(false)
 
-  const pct = consumedPct(branch.logged_seconds, branch.allocated_hours)
+  const monthly = branch.allocation_period === 'monthly'
+  const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
+  const pct = consumedPct(used, branch.allocated_hours)
   const allocated = branch.allocated_hours * 3600
   const firstAssignee = branch.branch_assignments[0]
   const isActive = timer.active?.branch_id === branch.id
@@ -415,10 +417,10 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
             <div className="row gap16">
               <div className="stack2 align-end">
                 <div className="row baseline gap4">
-                  <span className="mono strong">{formatDuration(branch.logged_seconds)}</span>
-                  {allocated > 0 && <span className="muted small">/ {formatDuration(allocated)}</span>}
+                  <span className="mono strong">{formatDuration(used)}</span>
+                  {allocated > 0 && <span className="muted small">/ {formatDuration(allocated)}{monthly ? ' / mois' : ''}</span>}
                 </div>
-                <span className="muted tiny-11">{allocated > 0 ? `${pct}% · ${formatDuration(Math.max(0, allocated - branch.logged_seconds))} restant` : 'Sans temps alloué'}</span>
+                <span className="muted tiny-11">{allocated > 0 ? `${pct}% · ${formatDuration(Math.max(0, allocated - used))} restant${monthly ? ' ce mois' : ''}` : 'Sans temps alloué'}</span>
               </div>
               <button className="btn btn-grey btn-small" onClick={onDetail}>Détails</button>
             </div>
@@ -581,6 +583,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
   const [name, setName] = useState('')
   const [hours, setHours] = useState('')
   const [days, setDays] = useState('')
+  const [period, setPeriod] = useState<'total' | 'monthly'>('total')
   const [budget, setBudget] = useState('')
   const [assignee, setAssignee] = useState('')
   const [color, setColor] = useState<string | null>(null)
@@ -595,7 +598,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
     setError(null)
     setSuccess(false)
     try {
-      const id = await api.createBranch(projectId, name.trim(), h, color, parseNum(budget))
+      const id = await api.createBranch(projectId, name.trim(), h, color, parseNum(budget), period)
       if (assignee) await api.assignUserToBranch(id, assignee).catch(() => undefined)
       setName(''); setHours(''); setDays(''); setBudget(''); setAssignee(''); setColor(null)
       setSuccess(true)
@@ -619,8 +622,9 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
               <Field label="Nom" style={{ flex: 1 }}>
                 <input className="input" placeholder="Nom de la tâche" value={name} onChange={e => setName(e.target.value)} />
               </Field>
-              <Field label="Temps alloué (facultatif)" style={{ width: 190 }}>
-                <div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={days} onChange={e => setDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={hours} onChange={e => setHours(e.target.value)} /><span className="muted small">h</span></div>
+              <Field label="Temps alloué (facultatif)" style={{ width: 300 }}>
+                <div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={days} onChange={e => setDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={hours} onChange={e => setHours(e.target.value)} /><span className="muted small">h</span>
+                  <select className="input" style={{ width: 'auto' }} value={period} onChange={e => setPeriod(e.target.value as 'total' | 'monthly')}><option value="total">au total</option><option value="monthly">par mois</option></select></div>
               </Field>
               <Field label="Budget HT (€)" style={{ width: 120 }}>
                 <input className="input" placeholder="ex. 1500" value={budget} onChange={e => setBudget(e.target.value)} />

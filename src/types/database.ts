@@ -38,6 +38,7 @@ export type Branch = {
   project_id: string;
   name: string;
   allocated_hours: number;
+  allocation_period?: 'total' | 'monthly';
   created_at: string;
   color: string | null;
   budget_ht: number | null;

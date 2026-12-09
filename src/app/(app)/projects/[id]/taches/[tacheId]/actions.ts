@@ -46,7 +46,7 @@ export async function updateBranchAction(formData: FormData): Promise<void> {
   if (!branch_id || !name || isNaN(allocated_hours) || allocated_hours < 0) return
 
   const supabase = await createServerClient()
-  await updateBranch(supabase, branch_id, name, allocated_hours, color)
+  await updateBranch(supabase, branch_id, name, allocated_hours, color, formData.get('allocation_period') === 'monthly' ? 'monthly' : 'total')
   revalidatePath(`/projects/${project_slug}`)
   revalidatePath(`/projects/${project_slug}/taches/${branch_id}`)
 }

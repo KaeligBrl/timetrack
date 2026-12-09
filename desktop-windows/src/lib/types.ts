@@ -38,12 +38,16 @@ export interface Branch {
   name: string
   project_id: string
   allocated_hours: number
+  /** 'monthly' : le temps alloué est par mois (mission récurrente) */
+  allocation_period: 'total' | 'monthly'
   color: string | null
   budget_ht: number | null
   status: string
   completed_at: string | null
   due_date?: string | null
   logged_seconds: number
+  /** Temps passé depuis le 1er du mois en cours */
+  month_logged_seconds: number
   branch_assignments: BranchAssignment[]
 }
 

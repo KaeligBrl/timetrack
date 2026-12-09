@@ -27,9 +27,11 @@ interface BranchCardProps {
 }
 
 export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false }: BranchCardProps) {
+  const monthly = branch.allocation_period === 'monthly'
+  const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
   const { consumed_pct, remaining_seconds } = computeBranchStats({
     allocated_hours: branch.allocated_hours,
-    logged_seconds: branch.logged_seconds,
+    logged_seconds: used,
   })
 
   const activeEntry = branch.active_entries[0] ?? null
@@ -275,8 +277,8 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
           <div className="flex justify-between text-xs text-muted-foreground">
             {branch.allocated_hours > 0 ? (
               <>
-                <span>{consumed_pct}% consommé</span>
-                <span className="font-mono">{formatSeconds(remaining_seconds)} restant</span>
+                <span>{consumed_pct}% consommé{monthly ? ' ce mois' : ''}</span>
+                <span className="font-mono">{formatSeconds(remaining_seconds)} restant{monthly ? ` / ${formatSeconds(branch.allocated_hours * 3600)} par mois` : ''}</span>
               </>
             ) : (
               <>

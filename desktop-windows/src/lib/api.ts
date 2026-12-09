@@ -165,36 +165,47 @@ export async function unassignUserFromBranch(branchId: string, userId: string) {
 export async function getBranchesWithStats(projectId: string): Promise<Branch[]> {
   const raw = check(await supabase
     .from('branches')
-    .select('id, name, project_id, allocated_hours, color, budget_ht, status, completed_at, due_date, branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
+    .select('id, name, project_id, allocated_hours, allocation_period, color, budget_ht, status, completed_at, due_date, branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
     .eq('project_id', projectId)
     .order('name')) as Row[]
   const ids = raw.map(b => b.id as string)
   const secs: Record<string, number> = {}
+  const monthSecs: Record<string, number> = {}
+  const monthStart = startOfMonth().getTime()
   if (ids.length) {
-    const entries = check(await supabase.from('time_entries').select('branch_id, duration_seconds').in('branch_id', ids).not('ended_at', 'is', null)) as { branch_id: string; duration_seconds: number | null }[]
-    for (const e of entries) secs[e.branch_id] = (secs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
+    const entries = check(await supabase.from('time_entries').select('branch_id, started_at, duration_seconds').in('branch_id', ids).not('ended_at', 'is', null)) as { branch_id: string; started_at: string; duration_seconds: number | null }[]
+    for (const e of entries) {
+      secs[e.branch_id] = (secs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
+      if (new Date(e.started_at).getTime() >= monthStart) monthSecs[e.branch_id] = (monthSecs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
+    }
   }
   return raw.map(b => ({
     id: b.id as string,
     name: b.name as string,
     project_id: b.project_id as string,
     allocated_hours: Number(b.allocated_hours ?? 0),
+    allocation_period: b.allocation_period === 'monthly' ? 'monthly' : 'total',
     color: (b.color as string | null) ?? null,
     budget_ht: b.budget_ht == null ? null : Number(b.budget_ht),
     status: (b.status as string) ?? 'active',
     completed_at: (b.completed_at as string | null) ?? null,
     due_date: (b.due_date as string | null) ?? null,
     logged_seconds: secs[b.id as string] ?? 0,
+    month_logged_seconds: monthSecs[b.id as string] ?? 0,
     branch_assignments: (b.branch_assignments as BranchAssignment[]) ?? [],
   }))
+}
+
+export function startOfMonth(d = new Date()): Date {
+  return new Date(d.getFullYear(), d.getMonth(), 1)
 }
 
 export async function getBranchesSimple(projectId: string): Promise<{ id: string; name: string; status: string }[]> {
   return check(await supabase.from('branches').select('id, name, status').eq('project_id', projectId).order('name')) as { id: string; name: string; status: string }[]
 }
 
-export async function createBranch(projectId: string, name: string, allocatedHours: number, color: string | null, budgetHt: number | null): Promise<string> {
-  const body: Row = { project_id: projectId, name, allocated_hours: allocatedHours }
+export async function createBranch(projectId: string, name: string, allocatedHours: number, color: string | null, budgetHt: number | null, period: 'total' | 'monthly' = 'total'): Promise<string> {
+  const body: Row = { project_id: projectId, name, allocated_hours: allocatedHours, allocation_period: period }
   if (color) body.color = color
   if (budgetHt != null) body.budget_ht = budgetHt
   const rows = check(await supabase.from('branches').insert(body).select('id')) as { id: string }[]
@@ -202,8 +213,8 @@ export async function createBranch(projectId: string, name: string, allocatedHou
   return rows[0].id
 }
 
-export async function updateBranch(branchId: string, name: string, allocatedHours: number, color: string | null) {
-  check(await supabase.from('branches').update({ name, allocated_hours: allocatedHours, color }).eq('id', branchId))
+export async function updateBranch(branchId: string, name: string, allocatedHours: number, color: string | null, period: 'total' | 'monthly' = 'total') {
+  check(await supabase.from('branches').update({ name, allocated_hours: allocatedHours, color, allocation_period: period }).eq('id', branchId))
 }
 
 export async function updateBranchColor(branchId: string, color: string | null) {
@@ -544,9 +555,11 @@ export async function getMyLoggedSecondsSince(since: Date): Promise<number> {
 }
 
 export async function getBranchUsage(branchId: string): Promise<{ allocated_hours: number; logged_seconds: number } | null> {
-  const b = check(await supabase.from('branches').select('allocated_hours').eq('id', branchId).maybeSingle()) as Row | null
+  const b = check(await supabase.from('branches').select('allocated_hours, allocation_period').eq('id', branchId).maybeSingle()) as Row | null
   if (!b) return null
-  const entries = check(await supabase.from('time_entries').select('started_at, ended_at, duration_seconds').eq('branch_id', branchId)) as Row[]
+  let q = supabase.from('time_entries').select('started_at, ended_at, duration_seconds').eq('branch_id', branchId)
+  if (b.allocation_period === 'monthly') q = q.gte('started_at', startOfMonth().toISOString())
+  const entries = check(await q) as Row[]
   const logged = entries.reduce((s, e) => s + (e.ended_at ? durationOf(e) : Math.floor((Date.now() - new Date(e.started_at as string).getTime()) / 1000)), 0)
   return { allocated_hours: Number(b.allocated_hours ?? 0), logged_seconds: logged }
 }

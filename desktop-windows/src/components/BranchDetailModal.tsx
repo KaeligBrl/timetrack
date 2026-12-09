@@ -31,6 +31,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
   const [manualSuccess, setManualSuccess] = useState(false)
 
   const [editName, setEditName] = useState(branch.name)
+  const [editPeriod, setEditPeriod] = useState<'total' | 'monthly'>(branch.allocation_period ?? 'total')
   const [editDays, setEditDays] = useState(String(splitHours(branch.allocated_hours).days))
   const [editHours, setEditHours] = useState(String(splitHours(branch.allocated_hours).hours))
   const [editColor, setEditColor] = useState<string | null>(branch.color)
@@ -98,7 +99,8 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
     }
   }
 
-  const logged = entries.reduce((s, e) => s + e.duration_seconds, 0) || branch.logged_seconds
+  const monthly = branch.allocation_period === 'monthly'
+  const logged = monthly ? branch.month_logged_seconds : (entries.reduce((s, e) => s + e.duration_seconds, 0) || branch.logged_seconds)
   const allocated = branch.allocated_hours * 3600
   const pct = allocated > 0 ? Math.min(100, Math.floor((logged / allocated) * 100)) : 0
 
@@ -129,7 +131,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
     setError(null)
     setSaveSuccess(false)
     try {
-      await api.updateBranch(branch.id, editName.trim(), h, editColor)
+      await api.updateBranch(branch.id, editName.trim(), h, editColor, editPeriod)
       if ((editDue || null) !== (branch.due_date ?? null)) await api.setBranchDueDate(branch.id, editDue || null)
       setSaveSuccess(true)
     } catch (e) {
@@ -232,9 +234,9 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         <fieldset className="group">
           <legend>Budget</legend>
           <div className="row">
-            <Stat label="Alloué" value={branch.allocated_hours > 0 ? formatAlloc(branch.allocated_hours) : "Non défini"} />
+            <Stat label="Alloué" value={branch.allocated_hours > 0 ? formatAlloc(branch.allocated_hours) + (branch.allocation_period === "monthly" ? " / mois" : "") : "Non défini"} />
             <div className="spacer" />
-            <Stat label="Consommé" value={formatDuration(logged)} />
+            <Stat label={monthly ? "Consommé ce mois" : "Consommé"} value={formatDuration(logged)} />
             <div className="spacer" />
             <Stat label="Restant" value={allocated > 0 ? formatDuration(Math.max(0, allocated - logged)) : "—"} />
           </div>
@@ -275,7 +277,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         <fieldset className="group">
           <legend>Modifier la tâche</legend>
           <label className="field"><span className="field-label-sm">Nom</span><input className="input" value={editName} onChange={e => setEditName(e.target.value)} /></label>
-          <label className="field"><span className="field-label-sm">Temps alloué</span><div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={editDays} onChange={e => setEditDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={editHours} onChange={e => setEditHours(e.target.value)} /><span className="muted small">h</span></div></label>
+          <label className="field"><span className="field-label-sm">Temps alloué</span><div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={editDays} onChange={e => setEditDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={editHours} onChange={e => setEditHours(e.target.value)} /><span className="muted small">h</span><select className="input" style={{ width: 'auto' }} value={editPeriod} onChange={e => setEditPeriod(e.target.value as 'total' | 'monthly')}><option value="total">au total</option><option value="monthly">par mois</option></select></div></label>
           <label className="field"><span className="field-label-sm">Échéance</span><div className="row gap6 align-center"><input className="input" type="date" value={editDue} onChange={e => setEditDue(e.target.value)} />{editDue && <button className="btn btn-plain btn-small" onClick={() => setEditDue('')}>Retirer</button>}</div></label>
           <ColorPalette value={editColor} onChange={changeColor} label="Couleur (optionnel)" />
           {error && <p className="error">{error}</p>}
