@@ -15,7 +15,7 @@ import ProjectDetail from './pages/ProjectDetail'
 import ProjectsPage from './pages/ProjectsPage'
 import ChangelogModal from './components/ChangelogModal'
 import TrayTimer from './components/TrayTimer'
-import Assistant from './components/Assistant'
+import Assistant, { notify } from './components/Assistant'
 import ReportsPage from './pages/ReportsPage'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
@@ -125,7 +125,17 @@ function MainWindow() {
     let last = 0
     const check = () => {
       last = Date.now()
-      invoke<string | null>('check_for_update').then(v => { if (v) setUpdateVersion(v) }).catch(() => undefined)
+      invoke<string | null>('check_for_update').then(v => {
+        if (!v) return
+        setUpdateVersion(v)
+        // Notification système, une seule fois par version
+        let seen: string | null = null
+        try { seen = localStorage.getItem('tt_update_notified') } catch { /* */ }
+        if (seen !== v) {
+          notify('SheTime — mise à jour disponible', `La version ${v} est prête. Clique sur « ↑ Mise à jour » dans la barre latérale pour l'installer.`)
+          try { localStorage.setItem('tt_update_notified', v) } catch { /* */ }
+        }
+      }).catch(() => undefined)
     }
     check()
     const id = window.setInterval(check, 10 * 60 * 1000)
