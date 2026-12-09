@@ -192,20 +192,20 @@ export function PreferencesForm() {
             </select>
           </label>
           <label className="space-y-2 text-sm font-medium">
-            Début de la journée
+            Matin — début
             <input type="time" value={dayStart} onChange={e => setDayStart(e.target.value)} className={timeClass} />
           </label>
           <label className="space-y-2 text-sm font-medium">
-            Fin de la journée
-            <input type="time" value={dayEnd} onChange={e => setDayEnd(e.target.value)} className={timeClass} />
-          </label>
-          <label className="space-y-2 text-sm font-medium">
-            Début de pause
+            Matin — fin
             <input type="time" value={pauseStart} onChange={e => setPauseStart(e.target.value)} className={timeClass} />
           </label>
           <label className="space-y-2 text-sm font-medium">
-            Fin de pause
+            Après-midi — début
             <input type="time" value={pauseEnd} onChange={e => setPauseEnd(e.target.value)} className={timeClass} />
+          </label>
+          <label className="space-y-2 text-sm font-medium">
+            Après-midi — fin
+            <input type="time" value={dayEnd} onChange={e => setDayEnd(e.target.value)} className={timeClass} />
           </label>
           <p className="text-xs text-muted-foreground sm:col-span-2">
             Valeurs par défaut : du lundi au vendredi, de 08:30 à 17:00.
