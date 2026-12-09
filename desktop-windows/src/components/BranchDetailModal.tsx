@@ -232,11 +232,11 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         <fieldset className="group">
           <legend>Budget</legend>
           <div className="row">
-            <Stat label="Alloué" value={formatAlloc(branch.allocated_hours)} />
+            <Stat label="Alloué" value={branch.allocated_hours > 0 ? formatAlloc(branch.allocated_hours) : "Non défini"} />
             <div className="spacer" />
             <Stat label="Consommé" value={formatDuration(logged)} />
             <div className="spacer" />
-            <Stat label="Restant" value={formatDuration(Math.max(0, allocated - logged))} />
+            <Stat label="Restant" value={allocated > 0 ? formatDuration(Math.max(0, allocated - logged)) : "—"} />
           </div>
           <BudgetBar pct={pct} height={7} />
           <span className="muted tiny-11">{pct}% consommé</span>

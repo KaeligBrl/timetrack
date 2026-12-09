@@ -64,7 +64,7 @@ export function FirstTaskDialog({ projectId, profiles, action }: FirstTaskDialog
             <Input name="name" placeholder="ex. Développement front-end" required />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Temps alloué</label>
+            <label className="text-xs font-medium text-muted-foreground">Temps alloué (facultatif)</label>
             <div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">h</span></div>
           </div>
           <div className="space-y-1">

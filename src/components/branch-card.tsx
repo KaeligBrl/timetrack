@@ -272,8 +272,17 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
         {/* Budget progress (heures) */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{consumed_pct}% consommé</span>
-            <span className="font-mono">{formatSeconds(remaining_seconds)} restant</span>
+            {branch.allocated_hours > 0 ? (
+              <>
+                <span>{consumed_pct}% consommé</span>
+                <span className="font-mono">{formatSeconds(remaining_seconds)} restant</span>
+              </>
+            ) : (
+              <>
+                <span>Sans temps alloué</span>
+                <span className="font-mono">{formatSeconds(branch.logged_seconds)} passé</span>
+              </>
+            )}
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <div

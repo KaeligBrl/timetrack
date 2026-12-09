@@ -6,6 +6,7 @@ import { getProjects } from '@/lib/queries'
 import { SidebarTimerButton } from '@/components/sidebar-timer-button'
 import { ActiveTimerBadge } from '@/components/active-timer-badge'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
+import { RefreshButton } from '@/components/refresh-button'
 import { getRegisteredProjectMembers } from '@/lib/project-members'
 import type { TimeEntry } from '@/types/database'
 
@@ -44,7 +45,10 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
         <div className="pt-2">
           <div className="flex items-center justify-between px-3 pb-1">
             <Link href="/projects" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Projets</Link>
-            <CreateProjectDialog availableUsers={availableUsers} compact />
+            <span className="flex items-center gap-1">
+              <RefreshButton title="Actualiser la liste des projets" />
+              <CreateProjectDialog availableUsers={availableUsers} compact />
+            </span>
           </div>
           {projects.length === 0 ? (
             <p className="px-3 py-1 text-xs text-muted-foreground">Aucun projet</p>

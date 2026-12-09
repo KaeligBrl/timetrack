@@ -416,9 +416,9 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
               <div className="stack2 align-end">
                 <div className="row baseline gap4">
                   <span className="mono strong">{formatDuration(branch.logged_seconds)}</span>
-                  <span className="muted small">/ {formatDuration(allocated)}</span>
+                  {allocated > 0 && <span className="muted small">/ {formatDuration(allocated)}</span>}
                 </div>
-                <span className="muted tiny-11">{pct}% · {formatDuration(Math.max(0, allocated - branch.logged_seconds))} restant</span>
+                <span className="muted tiny-11">{allocated > 0 ? `${pct}% · ${formatDuration(Math.max(0, allocated - branch.logged_seconds))} restant` : 'Sans temps alloué'}</span>
               </div>
               <button className="btn btn-grey btn-small" onClick={onDetail}>Détails</button>
             </div>
@@ -587,7 +587,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
 
   async function create() {
     const h = daysHoursToHours(days, hours)
-    if (!name.trim() || h <= 0) { setError('Nom et temps alloué requis'); return }
+    if (!name.trim()) { setError('Nom requis'); return }
     setSaving(true)
     setError(null)
     setSuccess(false)
@@ -616,7 +616,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
               <Field label="Nom" style={{ flex: 1 }}>
                 <input className="input" placeholder="Nom de la tâche" value={name} onChange={e => setName(e.target.value)} />
               </Field>
-              <Field label="Temps alloué" style={{ width: 190 }}>
+              <Field label="Temps alloué (facultatif)" style={{ width: 190 }}>
                 <div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={days} onChange={e => setDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={hours} onChange={e => setHours(e.target.value)} /><span className="muted small">h</span></div>
               </Field>
               <Field label="Budget HT (€)" style={{ width: 120 }}>
@@ -633,7 +633,7 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
             {error && <p className="error">{error}</p>}
             {success && <p className="accent small">✓ Tâche créée !</p>}
             <div>
-              <button className="btn btn-accent" disabled={saving || !name.trim() || (!hours.trim() && !days.trim()) || !assignee} onClick={create}>
+              <button className="btn btn-accent" disabled={saving || !name.trim() || !assignee} onClick={create}>
                 {saving ? '…' : 'Créer la tâche'}
               </button>
             </div>

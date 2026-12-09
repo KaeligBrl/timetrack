@@ -262,7 +262,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               <form action={createBranchFormAction} className="flex flex-col gap-3">
                 <input type="hidden" name="project_id" value={projectWithStats.id} />
                 <Input name="name" placeholder="Nom de la tâche" required />
-                <div className="space-y-1"><p className="text-xs text-muted-foreground">Temps alloué</p><div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">h</span></div></div>
+                <div className="space-y-1"><p className="text-xs text-muted-foreground">Temps alloué (facultatif)</p><div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">h</span></div></div>
                 <Input name="budget_ht" type="number" min="0" step="0.01" placeholder="Budget HT (€) — optionnel" />
                 <select name="assigned_user_id" required defaultValue="" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
                   <option value="" disabled>Sélectionner un membre…</option>

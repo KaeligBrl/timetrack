@@ -139,6 +139,12 @@ function MainWindow() {
     await loadProjects()
   }
 
+  const [refreshing, setRefreshing] = useState(false)
+  async function refreshProjects() {
+    setRefreshing(true)
+    try { await loadProjects() } finally { setRefreshing(false) }
+  }
+
   const isProject = (id: string) => view.type === 'project' && view.project.id === id
 
   return (
@@ -155,7 +161,10 @@ function MainWindow() {
           <div className="nav-section">
             <div className="nav-section-title nav-section-title-row">
               <button className={`nav-section-link${view.type === 'projects' ? ' active' : ''}`} onClick={() => setView({ type: 'projects' })}>Projets</button>
+              <span className="row">
+              <button className={`nav-add${refreshing ? ' spinning' : ''}`} title="Actualiser la liste des projets" disabled={refreshing} onClick={refreshProjects}>↻</button>
               <button className="nav-add" title="Nouveau projet" onClick={() => setShowNewProject(true)}>+</button>
+              </span>
             </div>
             {loadingProjects ? (
               <div className="nav-hint">Chargement…</div>
