@@ -454,6 +454,25 @@ export async function getComments(branchId: string): Promise<BranchComment[]> {
   })
 }
 
+/** Commentaires des autres postés depuis `since` sur les projets où je suis assigné(e). */
+export async function getNewCommentsForMe(since: string): Promise<{ id: string; created_at: string; body: string; branch_name: string; author: string }[]> {
+  const uid = await getUserId()
+  if (!uid) return []
+  const assigned = check(await supabase.from('branch_assignments').select('branch_id, branches(name)').eq('user_id', uid)) as Row[]
+  if (!assigned.length) return []
+  const names = new Map(assigned.map(a => [a.branch_id as string, ((a.branches as Row | null)?.name as string) ?? 'Projet']))
+  const rows = check(await supabase.from('branch_comments').select('id, branch_id, user_id, body, created_at')
+    .in('branch_id', [...names.keys()]).neq('user_id', uid).gt('created_at', since).order('created_at')) as Row[]
+  if (!rows.length) return []
+  const uids = [...new Set(rows.map(r => r.user_id as string))]
+  const profs = check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email').in('id', uids)) as Row[]
+  const byId = new Map(profs.map(p => [p.id as string, p]))
+  return rows.map(r => ({
+    id: r.id as string, created_at: r.created_at as string, body: r.body as string,
+    branch_name: names.get(r.branch_id as string) ?? 'Projet', author: displayName(byId.get(r.user_id as string) ?? null, 'Quelqu\'un'),
+  }))
+}
+
 export async function addComment(branchId: string, body: string): Promise<void> {
   check(await supabase.from('branch_comments').insert({ branch_id: branchId, body }))
 }

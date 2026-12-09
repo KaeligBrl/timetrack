@@ -94,6 +94,30 @@ export default function Assistant() {
     }
   }, [])
 
+  // Nouveaux commentaires sur mes projets assignés, chaque minute
+  useEffect(() => {
+    const KEY = 'tt_comments_seen_at'
+    let since: string
+    try { since = localStorage.getItem(KEY) ?? new Date().toISOString() } catch { since = new Date().toISOString() }
+    async function poll() {
+      try {
+        const list = await api.getNewCommentsForMe(since)
+        if (!list.length) return
+        if (list.length <= 3) {
+          for (const c of list) notify(`💬 ${c.author} · ${c.branch_name}`, c.body.length > 120 ? c.body.slice(0, 117) + '…' : c.body)
+        } else {
+          notify('💬 Nouveaux commentaires', `${list.length} nouveaux commentaires sur tes projets.`)
+        }
+        since = list[list.length - 1].created_at
+        try { localStorage.setItem(KEY, since) } catch { /* */ }
+      } catch { /* hors ligne */ }
+    }
+    try { localStorage.setItem(KEY, since) } catch { /* */ }
+    poll()
+    const id = window.setInterval(poll, 60 * 1000)
+    return () => window.clearInterval(id)
+  }, [])
+
   // Rappels + alertes, chaque minute
   useEffect(() => {
     let stopped = false
