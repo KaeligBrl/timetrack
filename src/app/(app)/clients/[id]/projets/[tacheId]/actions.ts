@@ -165,7 +165,8 @@ export async function addCommentAction(formData: FormData): Promise<void> {
   const supabase = await createServerClient()
   const from = supabase.from as unknown as (t: string) => { insert: (v: Record<string, unknown>) => Promise<unknown> }
   const parent_id = (formData.get('parent_id') as string | null) || null
-  await from.call(supabase, 'branch_comments').insert(parent_id ? { branch_id, body, parent_id } : { branch_id, body })
+  const mentions = ((formData.get('mentions') as string | null) || '').split(',').filter(Boolean)
+  await from.call(supabase, 'branch_comments').insert({ branch_id, body, mentions, ...(parent_id ? { parent_id } : {}) })
   revalidatePath(`/clients/${project_slug}/projets/${branch_id}`)
   revalidatePath(`/clients/${project_slug}`)
 }
@@ -190,7 +191,8 @@ export async function updateCommentAction(formData: FormData): Promise<void> {
   if (!id || !body) return
   const supabase = await createServerClient()
   const from = supabase.from as unknown as (t: string) => { update: (v: Record<string, unknown>) => { eq: (c: string, v: string) => Promise<unknown> } }
-  await from.call(supabase, 'branch_comments').update({ body, edited_at: new Date().toISOString() }).eq('id', id)
+  const mentions = ((formData.get('mentions') as string | null) || '').split(',').filter(Boolean)
+  await from.call(supabase, 'branch_comments').update({ body, mentions, edited_at: new Date().toISOString() }).eq('id', id)
   revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
   revalidatePath(`/clients/${project_slug}`)
 }

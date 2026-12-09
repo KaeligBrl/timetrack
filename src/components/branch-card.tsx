@@ -298,7 +298,8 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
           </div>
         </div>
 
-        <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} currentUserId={currentUserId} />
+        <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} currentUserId={currentUserId}
+          people={branch.branch_assignments.map((a) => ({ id: a.user_id, name: [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || 'Membre' }))} />
 
         {/* Budget devis */}
         <div className="border-t pt-2 space-y-1.5">

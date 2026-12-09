@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import type { BranchComment } from '../lib/types'
+import MentionInput, { MentionText, mentionsIn, type Mentionable } from './MentionInput'
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -8,6 +9,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 
 export default function CommentThread({ branchId, compact = false }: { branchId: string; compact?: boolean }) {
   const [comments, setComments] = useState<BranchComment[]>([])
   const [me, setMe] = useState<string | null>(null)
+  const [people, setPeople] = useState<Mentionable[]>([])
   const [text, setText] = useState('')
   const [replyTo, setReplyTo] = useState<string | null>(null)
   const [replyText, setReplyText] = useState('')
@@ -18,15 +20,15 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => { api.getComments(branchId).then(setComments).catch(() => undefined) }, [branchId])
-  useEffect(() => { load(); api.getUserId().then(setMe) }, [load])
+  useEffect(() => { load(); api.getUserId().then(setMe); api.getBranchAssignees(branchId).then(setPeople).catch(() => undefined) }, [load, branchId])
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null)
     try { await fn(); load() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const send = () => text.trim() && run(async () => { await api.addComment(branchId, text.trim()); setText('') })
-  const reply = (parent: string) => replyText.trim() && run(async () => { await api.addComment(branchId, replyText.trim(), parent); setReplyText(''); setReplyTo(null) })
-  const save = (id: string) => editText.trim() && run(async () => { await api.updateComment(id, editText.trim()); setEditId(null) })
+  const send = () => text.trim() && run(async () => { await api.addComment(branchId, text.trim(), null, mentionsIn(text, people)); setText('') })
+  const reply = (parent: string) => replyText.trim() && run(async () => { await api.addComment(branchId, replyText.trim(), parent, mentionsIn(replyText, people)); setReplyText(''); setReplyTo(null) })
+  const save = (id: string) => editText.trim() && run(async () => { await api.updateComment(id, editText.trim(), mentionsIn(editText, people)); setEditId(null) })
   const toggleResolved = (c: BranchComment) => run(async () => { await api.setCommentResolved(c.id, !c.resolved_at) })
   const [showResolved, setShowResolved] = useState(false)
   const remove = (id: string) => run(async () => { await api.deleteComment(id); setConfirmId(null) })
@@ -46,13 +48,12 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
             <span className="tiny-11"><span className="strong">{c.user_name}</span> <span className="muted">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span>{!isReply && c.resolved_at && <span className="text-green strong"> · ✓ Traité{c.resolved_by_name ? ` par ${c.resolved_by_name}` : ''}</span>}</span>
             {editId === c.id ? (
               <div className="row gap6">
-                <input className="input" autoFocus value={editText} onChange={e => setEditText(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') save(c.id); if (e.key === 'Escape') setEditId(null) }} />
+                <MentionInput autoFocus value={editText} onChange={setEditText} people={people} onSubmit={() => save(c.id)} onCancel={() => setEditId(null)} />
                 <button className="link-accent" disabled={busy} onClick={() => save(c.id)}>OK</button>
                 <button className="link-muted" onClick={() => setEditId(null)}>✕</button>
               </div>
             ) : (
-              <span className="small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.body}</span>
+              <span className="small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}><MentionText text={c.body} people={people} /></span>
             )}
             {editId !== c.id && (
               <span className="row gap8 tiny-11">
@@ -81,8 +82,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
           {repliesOf(c.id).map(r => renderItem(r, true))}
           {replyTo === c.id && (
             <div className="row gap6" style={{ marginLeft: 18 }}>
-              <input className="input" autoFocus placeholder={`Répondre à ${c.user_name}…`} value={replyText} onChange={e => setReplyText(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') reply(c.id); if (e.key === 'Escape') setReplyTo(null) }} />
+              <MentionInput autoFocus placeholder={`Répondre à ${c.user_name}… (@ pour mentionner)`} value={replyText} onChange={setReplyText} people={people} onSubmit={() => reply(c.id)} onCancel={() => setReplyTo(null)} />
               <button className="link-accent" disabled={busy || !replyText.trim()} onClick={() => reply(c.id)}>Envoyer</button>
             </div>
           )}
@@ -94,7 +94,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
         </button>
       )}
       <div className="row gap6">
-        <input className="input" placeholder="Ajouter un commentaire…" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') send() }} />
+        <MentionInput placeholder="Ajouter un commentaire… (@ pour mentionner)" value={text} onChange={setText} people={people} onSubmit={send} />
         <button className="link-accent" disabled={busy || !text.trim()} onClick={send}>Envoyer</button>
       </div>
       {error && <p className="error small">{error}</p>}

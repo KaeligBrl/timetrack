@@ -1,5 +1,6 @@
 'use client'
 import { useState, useTransition } from 'react'
+import { MentionInput, MentionText, mentionsIn, type Mentionable } from '@/components/mention-input'
 import { addCommentAction, updateCommentAction, deleteCommentAction, resolveCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
 
 export type InlineComment = {
@@ -15,8 +16,8 @@ const btnCls = 'h-7 rounded-md border px-2 text-xs hover:bg-muted disabled:opaci
 const linkCls = 'text-[11px] text-muted-foreground hover:text-foreground'
 
 /** Fil de commentaires d'un projet : écrire, répondre, modifier et supprimer ses messages. */
-export function BranchCommentsInline({ branchId, projectSlug, comments, currentUserId, title = true }: {
-  branchId: string; projectSlug: string; comments: InlineComment[]; currentUserId?: string | null; title?: boolean
+export function BranchCommentsInline({ branchId, projectSlug, comments, currentUserId, title = true, people = [] }: {
+  branchId: string; projectSlug: string; comments: InlineComment[]; currentUserId?: string | null; title?: boolean; people?: Mentionable[]
 }) {
   const [pending, start] = useTransition()
   const [text, setText] = useState('')
@@ -27,9 +28,9 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
   const [confirmId, setConfirmId] = useState<string | null>(null)
 
   const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); f.set('project_slug', projectSlug); f.set('branch_id', branchId); f.set('tache_id', branchId); return f }
-  const send = () => text.trim() && start(async () => { await addCommentAction(fd({ body: text.trim() })); setText('') })
-  const reply = (parent: string) => replyText.trim() && start(async () => { await addCommentAction(fd({ body: replyText.trim(), parent_id: parent })); setReplyText(''); setReplyTo(null) })
-  const save = (id: string) => editText.trim() && start(async () => { await updateCommentAction(fd({ comment_id: id, body: editText.trim() })); setEditId(null) })
+  const send = () => text.trim() && start(async () => { await addCommentAction(fd({ body: text.trim(), mentions: mentionsIn(text, people).join(',') })); setText('') })
+  const reply = (parent: string) => replyText.trim() && start(async () => { await addCommentAction(fd({ body: replyText.trim(), parent_id: parent, mentions: mentionsIn(replyText, people).join(',') })); setReplyText(''); setReplyTo(null) })
+  const save = (id: string) => editText.trim() && start(async () => { await updateCommentAction(fd({ comment_id: id, body: editText.trim(), mentions: mentionsIn(editText, people).join(',') })); setEditId(null) })
   const [showResolved, setShowResolved] = useState(false)
   const toggleResolved = (c: InlineComment) => start(async () => { await resolveCommentAction(fd({ comment_id: c.id, resolved: c.resolved_at ? '0' : '1' })) })
   const remove = (id: string) => start(async () => { await deleteCommentAction(fd({ comment_id: id })); setConfirmId(null) })
@@ -48,13 +49,12 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
           <p><span className="font-semibold">{c.author}</span> <span className="text-muted-foreground">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span>{!isReply && c.resolved_at && <span className="font-semibold text-green-600 dark:text-green-400"> · ✓ Traité{c.resolved_by_name ? ` par ${c.resolved_by_name}` : ''}</span>}</p>
           {editId === c.id ? (
             <div className="mt-1 flex gap-1.5">
-              <input autoFocus value={editText} onChange={(e) => setEditText(e.target.value)} className={inputCls}
-                onKeyDown={(e) => { if (e.key === 'Enter') save(c.id); if (e.key === 'Escape') setEditId(null) }} />
+              <MentionInput autoFocus value={editText} onChange={setEditText} people={people} className={inputCls + ' w-full'} onSubmit={() => save(c.id)} onCancel={() => setEditId(null)} />
               <button type="button" className={btnCls} disabled={pending} onClick={() => save(c.id)}>OK</button>
               <button type="button" className={btnCls} onClick={() => setEditId(null)}>✕</button>
             </div>
           ) : (
-            <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
+            <p className="whitespace-pre-wrap break-words text-sm"><MentionText text={c.body} people={people} /></p>
           )}
           {editId !== c.id && (
             <div className="mt-0.5 flex gap-3">
@@ -82,8 +82,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
           {repliesOf(c.id).map((r) => item(r, true))}
           {replyTo === c.id && (
             <div className="ml-4 flex gap-1.5">
-              <input autoFocus placeholder={`Répondre à ${c.author}…`} value={replyText} onChange={(e) => setReplyText(e.target.value)} className={inputCls}
-                onKeyDown={(e) => { if (e.key === 'Enter') reply(c.id); if (e.key === 'Escape') setReplyTo(null) }} />
+              <MentionInput autoFocus placeholder={`Répondre à ${c.author}… (@ pour mentionner)`} value={replyText} onChange={setReplyText} people={people} className={inputCls + ' w-full'} onSubmit={() => reply(c.id)} onCancel={() => setReplyTo(null)} />
               <button type="button" className={btnCls} disabled={pending || !replyText.trim()} onClick={() => reply(c.id)}>Envoyer</button>
             </div>
           )}
@@ -95,8 +94,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
         </button>
       )}
       <div className="flex gap-1.5">
-        <input placeholder="Ajouter un commentaire…" value={text} onChange={(e) => setText(e.target.value)} className={inputCls}
-          onKeyDown={(e) => { if (e.key === 'Enter') send() }} />
+        <MentionInput placeholder="Ajouter un commentaire… (@ pour mentionner)" value={text} onChange={setText} people={people} className={inputCls + ' w-full'} onSubmit={send} />
         <button type="button" className={btnCls} disabled={pending || !text.trim()} onClick={send}>Envoyer</button>
       </div>
     </div>

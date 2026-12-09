@@ -383,3 +383,11 @@ select.input { padding-right: 4px; }
 .sidebar-profile:hover, .sidebar-profile.active { background: rgba(var(--accent-rgb), 0.1); }
 .nav-add.spinning { animation: nav-spin .8s linear infinite; }
 @keyframes nav-spin { to { transform: rotate(360deg); } }
+
+/* ── @mentions ─────────────────────────────────────────────────────────── */
+.mention-wrap { position: relative; flex: 1; min-width: 0; }
+.mention-wrap .input { width: 100%; }
+.mention-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 50; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px; display: flex; flex-direction: column; }
+.mention-item { display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; border: 0; background: none; border-radius: 6px; font-size: 13px; color: inherit; cursor: pointer; }
+.mention-item:hover, .mention-item.on { background: var(--accent-bg); }
+.mention { color: var(--accent); font-weight: 600; }

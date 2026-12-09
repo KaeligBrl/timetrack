@@ -315,6 +315,7 @@ export default async function TacheDetailPage({ params }: Props) {
         <CardContent>
           {comments.length === 0 && <p className="mb-2 text-sm text-muted-foreground">Aucun commentaire pour l&apos;instant.</p>}
           <BranchCommentsInline branchId={tacheId} projectSlug={projectSlug} currentUserId={user?.id ?? null} title={false}
+            people={branch.branch_assignments.map((a) => ({ id: a.user_id, name: [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || 'Membre' }))}
             comments={comments.map((c) => ({ ...c, resolved_by_name: c.resolved_by ? authors.get(c.resolved_by)?.name ?? 'Membre' : null, author: authors.get(c.user_id)?.name ?? 'Membre', color: authors.get(c.user_id)?.color ?? null }))} />
         </CardContent>
       </Card>

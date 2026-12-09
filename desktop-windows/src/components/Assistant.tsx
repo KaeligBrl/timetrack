@@ -104,7 +104,7 @@ export default function Assistant() {
         const list = await api.getNewCommentsForMe(since)
         if (!list.length) return
         if (list.length <= 3) {
-          for (const c of list) notify(`💬 ${c.author} · ${c.branch_name}`, c.body.length > 120 ? c.body.slice(0, 117) + '…' : c.body)
+          for (const c of list) notify(c.mentioned ? `📣 ${c.author} t'a mentionné(e) · ${c.branch_name}` : `💬 ${c.author} · ${c.branch_name}`, c.body.length > 120 ? c.body.slice(0, 117) + '…' : c.body)
         } else {
           notify('💬 Nouveaux commentaires', `${list.length} nouveaux commentaires sur tes projets.`)
         }
