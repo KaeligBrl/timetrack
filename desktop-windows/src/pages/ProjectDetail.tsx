@@ -582,11 +582,18 @@ function BranchBudgetRow({ branch, taux, onChanged }: { branch: Branch; taux: nu
 // ── Commentaires (visibles sur la carte) ─────────────────────────────────────
 
 function BranchCommentsInline({ branchId }: { branchId: string }) {
+  const [open, setOpen] = useState(false)
+  const [count, setCount] = useState<number | null>(null)
+  useEffect(() => {
+    api.getComments(branchId).then(cs => setCount(cs.filter(c => !c.parent_id && !c.resolved_at).length)).catch(() => undefined)
+  }, [branchId, open])
   return (
     <div className="stack6">
       <div className="divider" />
-      <span className="muted strong tiny-11">Commentaires</span>
-      <CommentThread branchId={branchId} compact />
+      <button className="link-muted strong tiny-11" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {open ? '▾' : '▸'} Commentaires{count ? ` · ${count} à traiter` : ''}
+      </button>
+      {open && <CommentThread branchId={branchId} compact />}
     </div>
   )
 }

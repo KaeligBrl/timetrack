@@ -32,12 +32,19 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
   const reply = (parent: string) => replyText.trim() && start(async () => { await addCommentAction(fd({ body: replyText.trim(), parent_id: parent, mentions: mentionsIn(replyText, people).join(',') })); setReplyText(''); setReplyTo(null) })
   const save = (id: string) => editText.trim() && start(async () => { await updateCommentAction(fd({ comment_id: id, body: editText.trim(), mentions: mentionsIn(editText, people).join(',') })); setEditId(null) })
   const [showResolved, setShowResolved] = useState(false)
-  const toggleResolved = (c: InlineComment) => start(async () => { await resolveCommentAction(fd({ comment_id: c.id, resolved: c.resolved_at ? '0' : '1' })) })
+  const [open, setOpen] = useState(!title)
+  const [undoId, setUndoId] = useState<string | null>(null)
+  const toggleResolved = (c: InlineComment) => start(async () => {
+    await resolveCommentAction(fd({ comment_id: c.id, resolved: c.resolved_at ? '0' : '1' }))
+    if (!c.resolved_at) { setUndoId(c.id); setTimeout(() => setUndoId((u) => (u === c.id ? null : u)), 10000) }
+  })
+  const undo = (id: string) => start(async () => { await resolveCommentAction(fd({ comment_id: id, resolved: '0' })); setUndoId(null) })
   const remove = (id: string) => start(async () => { await deleteCommentAction(fd({ comment_id: id })); setConfirmId(null) })
 
   const allRoots = comments.filter((c) => !c.parent_id || !comments.some((p) => p.id === c.parent_id))
   const resolvedCount = allRoots.filter((c) => c.resolved_at).length
   const roots = allRoots.filter((c) => showResolved || !c.resolved_at)
+  const todo = allRoots.length - resolvedCount
   const repliesOf = (id: string) => comments.filter((c) => c.parent_id === id)
 
   const item = (c: InlineComment, isReply = false) => {
@@ -75,7 +82,12 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
 
   return (
     <div className="border-t pt-2 space-y-1.5">
-      {title && <p className="text-xs font-medium text-muted-foreground">Commentaires ({comments.length})</p>}
+      {title && (
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-xs font-medium text-muted-foreground hover:text-foreground">
+          {open ? '▾' : '▸'} Commentaires{todo ? ` · ${todo} à traiter` : ''}
+        </button>
+      )}
+      {open && <>
       {roots.map((c) => (
         <div key={c.id} className="space-y-1">
           {item(c)}
@@ -88,6 +100,10 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
           )}
         </div>
       ))}
+      {undoId && (
+        <p className="flex gap-2 text-[11px]"><span className="font-semibold text-green-600 dark:text-green-400">✓ Commentaire marqué traité</span>
+          <button type="button" className="font-medium text-primary hover:underline" disabled={pending} onClick={() => undo(undoId)}>Annuler</button></p>
+      )}
       {resolvedCount > 0 && (
         <button type="button" className={linkCls} onClick={() => setShowResolved((s) => !s)}>
           {showResolved ? 'Masquer les commentaires traités' : `Afficher les commentaires traités (${resolvedCount})`}
@@ -97,6 +113,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
         <MentionInput placeholder="Ajouter un commentaire… (@ pour mentionner)" value={text} onChange={setText} people={people} className={inputCls + ' w-full'} onSubmit={send} />
         <button type="button" className={btnCls} disabled={pending || !text.trim()} onClick={send}>Envoyer</button>
       </div>
+      </>}
     </div>
   )
 }

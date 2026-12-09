@@ -29,7 +29,12 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   const send = () => text.trim() && run(async () => { await api.addComment(branchId, text.trim(), null, mentionsIn(text, people)); setText('') })
   const reply = (parent: string) => replyText.trim() && run(async () => { await api.addComment(branchId, replyText.trim(), parent, mentionsIn(replyText, people)); setReplyText(''); setReplyTo(null) })
   const save = (id: string) => editText.trim() && run(async () => { await api.updateComment(id, editText.trim(), mentionsIn(editText, people)); setEditId(null) })
-  const toggleResolved = (c: BranchComment) => run(async () => { await api.setCommentResolved(c.id, !c.resolved_at) })
+  const [undoId, setUndoId] = useState<string | null>(null)
+  const toggleResolved = (c: BranchComment) => run(async () => {
+    await api.setCommentResolved(c.id, !c.resolved_at)
+    if (!c.resolved_at) { setUndoId(c.id); setTimeout(() => setUndoId(u => (u === c.id ? null : u)), 10000) }
+  })
+  const undo = (id: string) => run(async () => { await api.setCommentResolved(id, false); setUndoId(null) })
   const [showResolved, setShowResolved] = useState(false)
   const remove = (id: string) => run(async () => { await api.deleteComment(id); setConfirmId(null) })
 
@@ -88,6 +93,10 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
           )}
         </div>
       ))}
+      {undoId && (
+        <span className="row gap8 tiny-11"><span className="text-green strong">✓ Commentaire marqué traité</span>
+          <button className="link-accent" disabled={busy} onClick={() => undo(undoId)}>Annuler</button></span>
+      )}
       {resolvedCount > 0 && (
         <button className="link-muted tiny-11" style={{ alignSelf: 'flex-start' }} onClick={() => setShowResolved(s => !s)}>
           {showResolved ? 'Masquer les commentaires traités' : `Afficher les commentaires traités (${resolvedCount})`}
