@@ -13,6 +13,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   const [replyText, setReplyText] = useState('')
   const [editId, setEditId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
+  const [confirmId, setConfirmId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -26,7 +27,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   const send = () => text.trim() && run(async () => { await api.addComment(branchId, text.trim()); setText('') })
   const reply = (parent: string) => replyText.trim() && run(async () => { await api.addComment(branchId, replyText.trim(), parent); setReplyText(''); setReplyTo(null) })
   const save = (id: string) => editText.trim() && run(async () => { await api.updateComment(id, editText.trim()); setEditId(null) })
-  const remove = (id: string) => run(async () => { await api.deleteComment(id) })
+  const remove = (id: string) => run(async () => { await api.deleteComment(id); setConfirmId(null) })
 
   const roots = comments.filter(c => !c.parent_id || !comments.some(p => p.id === c.parent_id))
   const repliesOf = (id: string) => comments.filter(c => c.parent_id === id)
@@ -53,7 +54,11 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
               <span className="row gap8 tiny-11">
                 {!isReply && <button className="link-muted" onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReplyText('') }}>Répondre</button>}
                 {mine && <button className="link-muted" onClick={() => { setEditId(c.id); setEditText(c.body) }}>Modifier</button>}
-                {mine && <button className="link-muted" disabled={busy} onClick={() => remove(c.id)}>Supprimer</button>}
+                {mine && (confirmId === c.id ? (
+                  <span className="row gap6"><span className="text-red">Supprimer{repliesOf(c.id).length ? ' avec ses réponses' : ''} ?</span>
+                    <button className="link-accent" disabled={busy} onClick={() => remove(c.id)}>Oui</button>
+                    <button className="link-muted" onClick={() => setConfirmId(null)}>Non</button></span>
+                ) : <button className="link-muted" onClick={() => setConfirmId(c.id)}>Supprimer</button>)}
               </span>
             )}
           </div>

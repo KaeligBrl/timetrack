@@ -23,12 +23,13 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
   const [replyText, setReplyText] = useState('')
   const [editId, setEditId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
+  const [confirmId, setConfirmId] = useState<string | null>(null)
 
   const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); f.set('project_slug', projectSlug); f.set('branch_id', branchId); f.set('tache_id', branchId); return f }
   const send = () => text.trim() && start(async () => { await addCommentAction(fd({ body: text.trim() })); setText('') })
   const reply = (parent: string) => replyText.trim() && start(async () => { await addCommentAction(fd({ body: replyText.trim(), parent_id: parent })); setReplyText(''); setReplyTo(null) })
   const save = (id: string) => editText.trim() && start(async () => { await updateCommentAction(fd({ comment_id: id, body: editText.trim() })); setEditId(null) })
-  const remove = (id: string) => start(async () => { await deleteCommentAction(fd({ comment_id: id })) })
+  const remove = (id: string) => start(async () => { await deleteCommentAction(fd({ comment_id: id })); setConfirmId(null) })
 
   const roots = comments.filter((c) => !c.parent_id || !comments.some((p) => p.id === c.parent_id))
   const repliesOf = (id: string) => comments.filter((c) => c.parent_id === id)
@@ -54,7 +55,11 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
             <div className="mt-0.5 flex gap-3">
               {!isReply && <button type="button" className={linkCls} onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReplyText('') }}>Répondre</button>}
               {mine && <button type="button" className={linkCls} onClick={() => { setEditId(c.id); setEditText(c.body) }}>Modifier</button>}
-              {mine && <button type="button" className={linkCls} disabled={pending} onClick={() => remove(c.id)}>Supprimer</button>}
+              {mine && (confirmId === c.id ? (
+                <span className="flex gap-2 text-[11px]"><span className="text-destructive">Supprimer{repliesOf(c.id).length ? ' avec ses réponses' : ''} ?</span>
+                  <button type="button" className="font-medium text-destructive hover:underline" disabled={pending} onClick={() => remove(c.id)}>Oui</button>
+                  <button type="button" className={linkCls} onClick={() => setConfirmId(null)}>Non</button></span>
+              ) : <button type="button" className={linkCls} onClick={() => setConfirmId(c.id)}>Supprimer</button>)}
             </div>
           )}
         </div>
