@@ -21,7 +21,7 @@ Vocabulaire actuel de l'app : « Client » (table `projects`) et « Projet » (t
 
 ## Anti-objectifs (ce serait un échec même si ça marche)
 
-- Casser ou ralentir le timer.
+- Casser ou ralentir le timer, ou changer ce que chacun y voit.
 - Exiger plus de clics que le Sheet pour les gestes fréquents : changer un état, une priorité, s'ajouter à l'équipe.
 - Dupliquer les clients ou les utilisateurs dans une autre base.
 
@@ -56,8 +56,8 @@ Pour l'import : **export CSV ponctuel et script d'import (retenu)**, plutôt qu'
   - `created_at`, `updated_at`, `completed_at` (rempli quand on passe à `done`, vidé sinon)
 - `task_members` : `(task_id, user_id)` en clé primaire, avec cascade à la suppression de la tâche.
 - RLS : tout utilisateur `authenticated` peut lire, créer, modifier et supprimer `tasks` et `task_members`, à l'image du Sheet partagé.
-- **Visibilité des clients (décision de l'utilisateur, option A) :** toute l'équipe voit **tous les clients**, dans les tâches comme dans le timer. La liste sert chaque semaine au point du lundi. La policy SELECT de `projects` passe à « tout utilisateur `authenticated` ». Le **contenu** côté timer (projets/`branches`, temps, budget, membres) garde ses règles actuelles par appartenance (`is_project_member`). Un non-membre voit donc le client dans la liste, mais pas ses projets ni ses temps, tant qu'il n'y a pas été ajouté. Le builder vérifie que les pages client de l'app et du web gèrent proprement ce cas (message « Vous n'êtes pas membre de ce client » plutôt qu'une page vide ou une erreur).
-- Création d'un client depuis les tâches : on réutilise la création existante (le slug est géré par le trigger), et le créateur devient membre côté timer.
+- **Visibilité des clients (décision de l'utilisateur, option B) :** le timer reste **strictement inchangé** (chacun ne voit que ses clients, via `is_project_member`). Côté tâches seulement, toute l'équipe voit **tous les clients**, grâce à une RPC `list_all_clients()` en `SECURITY DEFINER` qui renvoie `id, name, color, status`. Les policies de `projects` ne bougent pas. La liste sert chaque semaine au point du lundi.
+- Création d'un client depuis les tâches : RPC `create_client_for_tasks(p_name text)` en `SECURITY DEFINER`, qui insère dans `projects` (le slug est géré par le trigger) **sans ajouter de membre**. Le client n'apparaît donc dans le timer de personne tant qu'on ne l'y a pas ajouté. Si un client du même nom existe déjà (même nom normalisé), on renvoie son id au lieu d'en créer un. Le builder vérifie que `created_by` et les contraintes de `projects` le permettent : `created_by` = l'utilisateur, sans entrée dans `project_members`.
 
 ### Navigation
 
@@ -91,7 +91,7 @@ Pour l'import : **export CSV ponctuel et script d'import (retenu)**, plutôt qu'
 - Avant l'import, **montrer à l'utilisateur le tableau de correspondance** (noms non trouvés, clients à créer) et attendre son accord.
 - L'import produit un SQL généré, que l'utilisateur exécute dans Supabase comme les migrations.
 - États : « À faire » → `todo`, « En cours » → `in_progress`, « Attente retour » → `waiting`. Une ligne déjà « Terminé » est importée en `done`, avec `completed_at` = date d'import. Tout autre libellé, une Prio inconnue ou une dead line illisible sont signalés dans le tableau de correspondance. Par défaut : `todo`, P2, sans date, et le texte d'origine est recopié dans les notes. Les formats réels (séparateur d'équipe, format des dates, « P1 » ou « 1 ») sont lus sur l'export au moment de l'import (choix du builder).
-- Les clients créés par l'import sont `active`, et la personne qui importe en devient membre côté timer.
+- Les clients créés par l'import passent par la même logique que `create_client_for_tasks` : `active`, sans membre côté timer.
 
 ## Laissé au builder
 
