@@ -49,7 +49,7 @@ export async function deleteUser(userId: string) {
 
 // ── Préférences ───────────────────────────────────────────────────────────────
 
-export const DEFAULT_PREFS: Preferences = { week_start: 'monday', week_end: 'friday', day_start: '08:30', day_end: '17:00', taux_horaire: null }
+export const DEFAULT_PREFS: Preferences = { week_start: 'monday', week_end: 'friday', day_start: '08:30', day_end: '17:00', pause_start: null, pause_end: null, taux_horaire: null }
 
 export async function getPreferences(): Promise<Preferences> {
   try {
@@ -61,6 +61,8 @@ export async function getPreferences(): Promise<Preferences> {
       week_end: row.week_end ?? 'friday',
       day_start: row.day_start ?? '08:30',
       day_end: row.day_end ?? '17:00',
+      pause_start: row.pause_start ?? null,
+      pause_end: row.pause_end ?? null,
       taux_horaire: row.taux_horaire ?? null,
     }
   } catch {
@@ -74,6 +76,7 @@ export async function savePreferences(p: Preferences) {
     p_week_start: p.week_start, p_week_end: p.week_end,
     p_day_start: p.day_start, p_day_end: p.day_end,
     p_taux_horaire: p.taux_horaire,
+    p_pause_start: p.pause_start ?? '', p_pause_end: p.pause_end ?? '',
   })
 }
 

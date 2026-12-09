@@ -497,6 +497,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
 
 function BranchBudgetRow({ branch, taux, onChanged }: { branch: Branch; taux: number | null; onChanged: () => Promise<void> }) {
   const [editing, setEditing] = useState(false)
+  const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -528,15 +529,17 @@ function BranchBudgetRow({ branch, taux, onChanged }: { branch: Branch; taux: nu
     <div className="stack6">
       <div className="divider" />
       <div className="row">
-        <span className="muted strong tiny-11">Budget devis</span>
+        <button className="link-muted strong tiny-11" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+          {open || editing ? '▾' : '▸'} Budget devis{!open && !editing && branch.budget_ht != null ? ` · ${formatEur(branch.budget_ht)} HT` : ''}
+        </button>
         <div className="spacer" />
         {!editing && (
-          <button className="link-muted" onClick={() => { setInput(branch.budget_ht != null ? String(branch.budget_ht) : ''); setEditing(true) }}>
+          <button className="link-muted" onClick={() => { setOpen(true); setInput(branch.budget_ht != null ? String(branch.budget_ht) : ''); setEditing(true) }}>
             {branch.budget_ht != null ? 'Modifier' : '+ Ajouter'}
           </button>
         )}
       </div>
-      {editing ? (
+      {!open && !editing ? null : editing ? (
         <div className="row gap6">
           <input className="input" placeholder="Budget HT (€)" value={input} onChange={e => setInput(e.target.value)} autoFocus />
           <button className="link-accent" disabled={saving} onClick={save}>OK</button>

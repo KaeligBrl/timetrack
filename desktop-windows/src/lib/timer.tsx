@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import * as api from './api'
 import type { ActiveTimer } from './types'
+import { slotEnd } from './workHours'
 
 interface PausedState {
   branchId: string
@@ -45,12 +46,6 @@ function writeJson(key: string, value: unknown) {
   } catch { /* stockage indisponible */ }
 }
 
-function parseDayEnd(dayEnd: string, ref: Date): Date | null {
-  const [h, m] = dayEnd.split(':').map(Number)
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return null
-  return new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), h, m, 0, 0)
-}
-
 export function TimerProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ActiveTimer | null>(null)
   const [paused, setPaused] = useState<PausedState | null>(() => readJson<PausedState>(PAUSE_KEY))
@@ -72,8 +67,8 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     if (entry) {
       const prefs = await api.getPreferences()
       const start = new Date(entry.started_at)
-      const end = parseDayEnd(prefs.day_end, start)
-      if (end && end > start && end < new Date()) {
+      const end = slotEnd(start, prefs)
+      if (end && end < new Date()) {
         try {
           await api.updateTimeEntryRange(entry.id, start, end)
           entry = null

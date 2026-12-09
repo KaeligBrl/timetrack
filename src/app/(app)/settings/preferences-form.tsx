@@ -34,6 +34,8 @@ export function PreferencesForm() {
   const [weekEnd, setWeekEnd] = useState<WeekDay>(defaults.weekEnd)
   const [dayStart, setDayStart] = useState(defaults.dayStart)
   const [dayEnd, setDayEnd] = useState(defaults.dayEnd)
+  const [pauseStart, setPauseStart] = useState('')
+  const [pauseEnd, setPauseEnd] = useState('')
   const [tauxHoraire, setTauxHoraire] = useState<string>('')
   const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -79,6 +81,8 @@ export function PreferencesForm() {
           if (weekdays.some(d => d.value === data.week_end)) setWeekEnd(data.week_end)
           if (data.day_start) setDayStart(data.day_start)
           if (data.day_end) setDayEnd(data.day_end)
+          if (data.pause_start) setPauseStart(data.pause_start)
+          if (data.pause_end) setPauseEnd(data.pause_end)
           if (data.taux_horaire != null) setTauxHoraire(String(data.taux_horaire))
           syncToLocalStorage(data.theme, data.date_format, data.week_start, data.week_end, data.day_start, data.day_end)
         }
@@ -121,6 +125,8 @@ export function PreferencesForm() {
           p_week_end: weekEnd,
           p_day_start: dayStart,
           p_day_end: dayEnd,
+          p_pause_start: pauseStart,
+          p_pause_end: pauseEnd,
           p_taux_horaire: tauxHoraire ? parseFloat(tauxHoraire.replace(',', '.')) : null,
         }),
       }
@@ -192,6 +198,14 @@ export function PreferencesForm() {
           <label className="space-y-2 text-sm font-medium">
             Fin de la journée
             <input type="time" value={dayEnd} onChange={e => setDayEnd(e.target.value)} className={timeClass} />
+          </label>
+          <label className="space-y-2 text-sm font-medium">
+            Début de pause
+            <input type="time" value={pauseStart} onChange={e => setPauseStart(e.target.value)} className={timeClass} />
+          </label>
+          <label className="space-y-2 text-sm font-medium">
+            Fin de pause
+            <input type="time" value={pauseEnd} onChange={e => setPauseEnd(e.target.value)} className={timeClass} />
           </label>
           <p className="text-xs text-muted-foreground sm:col-span-2">
             Valeurs par défaut : du lundi au vendredi, de 08:30 à 17:00.

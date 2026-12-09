@@ -102,6 +102,8 @@ export interface Preferences {
   week_end: string
   day_start: string
   day_end: string
+  pause_start: string | null
+  pause_end: string | null
   taux_horaire: number | null
 }
 

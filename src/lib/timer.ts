@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, TimeEntry } from '@/types/database'
+import { slotEnd } from '@/lib/workHours'
 
 type SupabaseDb = SupabaseClient<Database>
 
@@ -63,16 +64,14 @@ export async function autoStopOverdueTimer(
 
   // 2. User preferences for day_end
   const { data: prefs } = await supabase.rpc('get_preferences')
-  const dayEndStr: string = (prefs as Record<string, string> | null)?.day_end ?? '18:00'
+  const p = (prefs as Record<string, string | null> | null) ?? {}
 
-  // 3. Compute day_end as a Date on the day the timer started
+  // 3. Fin du créneau (début de pause ou fin de journée) le jour du démarrage
   const startedAt = new Date(entry.started_at)
-  const [endH, endM] = dayEndStr.split(':').map(Number)
-  const dayEnd = new Date(startedAt)
-  dayEnd.setHours(endH, endM, 0, 0)
+  const dayEnd = slotEnd(startedAt, { day_end: p.day_end ?? '18:00', pause_start: p.pause_start, pause_end: p.pause_end })
 
-  // 4. Only auto-stop if day_end is in the past
-  if (dayEnd >= new Date()) return null
+  // 4. Only auto-stop if that boundary is in the past
+  if (!dayEnd || dayEnd >= new Date()) return null
 
   const endedAt = dayEnd.toISOString()
   const duration = Math.max(0, Math.round((dayEnd.getTime() - startedAt.getTime()) / 1000))

@@ -75,6 +75,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
 
   // ── Budget inline edit ──────────────────────────────────────────────────────
   const [editingBudget, setEditingBudget] = useState(false)
+  const [budgetOpen, setBudgetOpen] = useState(false)
   const [budgetValue, setBudgetValue] = useState(branch.budget_ht?.toString() ?? '')
   const [isSavingBudget, startBudgetTransition] = useTransition()
 
@@ -295,14 +296,17 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
         {/* Budget devis */}
         <div className="border-t pt-2 space-y-1.5">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-muted-foreground">Budget devis</p>
+            <button type="button" onClick={() => setBudgetOpen(o => !o)} aria-expanded={budgetOpen}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground">
+              {budgetOpen || editingBudget ? '▾' : '▸'} Budget devis{!budgetOpen && !editingBudget && branch.budget_ht ? ` · ${formatEur(branch.budget_ht)} HT` : ''}
+            </button>
             {canEdit && !editingBudget && (
-              <button type="button" onClick={() => setEditingBudget(true)} className="text-xs text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => { setBudgetOpen(true); setEditingBudget(true) }} className="text-xs text-muted-foreground hover:text-foreground">
                 {branch.budget_ht ? 'Modifier' : '+ Ajouter'}
               </button>
             )}
           </div>
-          {editingBudget ? (
+          {!budgetOpen && !editingBudget ? null : editingBudget ? (
             <form onSubmit={handleBudgetSubmit} className="flex gap-1.5">
               <Input type="number" min="0" step="0.01" placeholder="Budget HT (€)" value={budgetValue}
                 onChange={(e) => setBudgetValue(e.target.value)} className="h-7 text-xs" autoFocus />

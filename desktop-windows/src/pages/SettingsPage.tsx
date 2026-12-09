@@ -90,6 +90,11 @@ function PreferencesTab() {
           <label className="field"><span className="field-label">Début de journée</span><input className="input input-time" placeholder="08:30" value={prefs.day_start} onChange={e => setPrefs(p => ({ ...p, day_start: e.target.value }))} /></label>
           <label className="field"><span className="field-label">Fin de journée</span><input className="input input-time" placeholder="17:00" value={prefs.day_end} onChange={e => setPrefs(p => ({ ...p, day_end: e.target.value }))} /></label>
         </div>
+        <div className="row gap16">
+          <label className="field"><span className="field-label">Début de pause</span><input className="input input-time" placeholder="12:30" value={prefs.pause_start ?? ''} onChange={e => setPrefs(p => ({ ...p, pause_start: e.target.value || null }))} /></label>
+          <label className="field"><span className="field-label">Fin de pause</span><input className="input input-time" placeholder="14:00" value={prefs.pause_end ?? ''} onChange={e => setPrefs(p => ({ ...p, pause_end: e.target.value || null }))} /></label>
+        </div>
+        <span className="muted tiny-11">Un timer en cours s'arrête automatiquement au début de la pause et à la fin de journée.</span>
         <span className="muted tiny-11">Format horaire HH:MM (ex: 08:30, 17:00)</span>
       </fieldset>
 
