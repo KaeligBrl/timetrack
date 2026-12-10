@@ -16,6 +16,9 @@ import ProjectsPage from './pages/ProjectsPage'
 import ChangelogModal from './components/ChangelogModal'
 import TrayTimer from './components/TrayTimer'
 import Assistant, { notify } from './components/Assistant'
+import TasksPage from './pages/TasksPage'
+
+const MODULE_KEY = 'shebam_module'
 import ReportsPage from './pages/ReportsPage'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
@@ -24,6 +27,8 @@ import './App.css'
 
 type View =
   | { type: 'dashboard' }
+  | { type: 'home' }
+  | { type: 'tasks'; mine?: boolean; clientId?: string | null }
   | { type: 'timer' }
   | { type: 'profile' }
   | { type: 'settings' }
@@ -55,7 +60,26 @@ export default function App() {
 }
 
 function MainWindow() {
-  const [view, setView] = useState<View>({ type: 'dashboard' })
+  const [view, setView] = useState<View>(() => {
+    let m: string | null = null
+    try { m = localStorage.getItem(MODULE_KEY) } catch { /* */ }
+    return m === 'tasks' ? { type: 'tasks' } : m === 'timer' ? { type: 'dashboard' } : { type: 'home' }
+  })
+  const tasksMode = view.type === 'tasks'
+  function goModule(m: 'timer' | 'tasks') {
+    try { localStorage.setItem(MODULE_KEY, m) } catch { /* */ }
+    setView(m === 'tasks' ? { type: 'tasks' } : { type: 'dashboard' })
+  }
+  const [taskClients, setTaskClients] = useState<{ id: string; name: string; color: string | null; open: number }[]>([])
+  const loadTaskClients = useCallback(async () => {
+    try {
+      const [ts, cs] = await Promise.all([api.listTasks(), api.listAllClients()])
+      const open = new Map<string, number>()
+      for (const t of ts) if (t.status !== 'done' && t.client_id) open.set(t.client_id, (open.get(t.client_id) ?? 0) + 1)
+      setTaskClients(cs.filter(c => open.has(c.id)).map(c => ({ ...c, open: open.get(c.id)! })))
+    } catch { /* hors ligne */ }
+  }, [])
+  useEffect(() => { if (tasksMode) loadTaskClients() }, [tasksMode, loadTaskClients])
   const [projects, setProjects] = useState<Project[]>([])
   const [loadingProjects, setLoadingProjects] = useState(true)
   const [userName, setUserName] = useState('Mon profil')
@@ -161,6 +185,24 @@ function MainWindow() {
     <div className="app-layout">
       <aside className="sidebar">
         <nav className="sidebar-nav">
+          <div className="module-switch">
+            <button className={!tasksMode && view.type !== 'home' ? 'on' : ''} onClick={() => goModule('timer')}>⏱ Timer</button>
+            <button className={tasksMode ? 'on' : ''} onClick={() => goModule('tasks')}>✅ Tâches</button>
+          </div>
+          {tasksMode ? (
+            <>
+              <div className="nav-section">
+                <NavItem icon="☰" label="Toutes les tâches" active={!view.mine && !view.clientId} onClick={() => setView({ type: 'tasks' })} />
+                <NavItem icon="◉" label="Mes tâches" active={!!view.mine} onClick={() => setView({ type: 'tasks', mine: true })} />
+              </div>
+              <div className="nav-section">
+                <div className="nav-section-title">Clients</div>
+                {taskClients.length === 0 ? <div className="nav-hint">Aucune tâche ouverte</div> : taskClients.map(c => (
+                  <NavItem key={c.id} icon="▰" iconColor={c.color} label={`${c.name} (${c.open})`} active={view.clientId === c.id} onClick={() => setView({ type: 'tasks', clientId: c.id })} />
+                ))}
+              </div>
+            </>
+          ) : (<>
           <div className="nav-section">
             <NavItem icon="▦" label="Dashboard" active={view.type === 'dashboard'} onClick={() => setView({ type: 'dashboard' })} />
             {projects.length > 0 && (
@@ -188,6 +230,7 @@ function MainWindow() {
           <div className="nav-section">
             <NavItem icon="▤" label="Rapports" active={view.type === 'reports'} onClick={() => setView({ type: 'reports' })} />
           </div>
+          </>)}
         </nav>
 
         <div className="sidebar-bottom-nav">
@@ -215,7 +258,7 @@ function MainWindow() {
             <Avatar name={userName} size={28} colorIndex={0} hex={userColor} />
             <span className="sidebar-user">{userName}</span>
           </button>
-          <button className="icon-btn" title="Se déconnecter" onClick={() => supabase.auth.signOut()}>⇥</button>
+          <button className="icon-btn" title="Se déconnecter" onClick={() => { try { localStorage.removeItem(MODULE_KEY) } catch { /* */ } setView({ type: 'home' }); supabase.auth.signOut() }}>⇥</button>
         </div>
         {appVersion && (
           <button className="sidebar-version" title="Voir les nouveautés" onClick={() => setShowChangelog(true)}>
@@ -225,6 +268,16 @@ function MainWindow() {
       </aside>
 
       <main className="main-content">
+        {view.type === 'home' && (
+          <div className="page stack16" style={{ alignItems: 'center', paddingTop: 48 }}>
+            <h1>Où veux-tu aller ?</h1>
+            <div className="home-choice">
+              <button className="home-card" onClick={() => goModule('timer')}><span className="big">⏱</span><strong>Timer</strong><span className="muted small">Suivre le temps passé sur les projets clients</span></button>
+              <button className="home-card" onClick={() => goModule('tasks')}><span className="big">✅</span><strong>Tâches</strong><span className="muted small">La liste des choses à faire de l'équipe</span></button>
+            </div>
+          </div>
+        )}
+        {view.type === 'tasks' && <TasksPage memberId={view.mine ? '__me__' : null} clientId={view.clientId ?? null} onChanged={loadTaskClients} />}
         {view.type === 'dashboard' && (
           <Dashboard
             projects={projects}
