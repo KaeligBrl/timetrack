@@ -75,6 +75,8 @@ function MainWindow() {
   })
   const tasksMode = view.type === 'tasks' || view.type === 'task-lists' || view.type === 'appointments' || view.type === 'quotes'
   const [taskNav, setTaskNav] = useState(0)
+  const [timerClientsOpen, setTimerClientsOpen] = useState(() => { try { return localStorage.getItem('shebam_timer_clients_open') !== '0' } catch { return true } })
+  const toggleTimerClients = () => setTimerClientsOpen(o => { try { localStorage.setItem('shebam_timer_clients_open', o ? '0' : '1') } catch { /* */ } return !o })
   const [clientsOpen, setClientsOpen] = useState(() => { try { return localStorage.getItem('shebam_todo_clients_open') === '1' } catch { return false } })
   const toggleClients = () => setClientsOpen(o => { try { localStorage.setItem('shebam_todo_clients_open', o ? '0' : '1') } catch { /* */ } return !o })
   function goModule(m: 'timer' | 'tasks') {
@@ -228,12 +230,18 @@ function MainWindow() {
 
           <div className="nav-section">
             <div className="nav-section-title nav-section-title-row">
-              <button className={`nav-section-link${view.type === 'projects' ? ' active' : ''}`} onClick={() => setView({ type: 'projects' })}>Clients</button>
+              <span className="row" style={{ gap: 4 }}>
+                <button className="nav-section-toggle" style={{ width: 'auto' }} aria-expanded={timerClientsOpen} title={timerClientsOpen ? 'Replier' : 'Déplier'} onClick={toggleTimerClients}>
+                  <span className={`chevron${timerClientsOpen ? ' open' : ''}`}>▸</span>
+                </button>
+                <button className={`nav-section-link${view.type === 'projects' ? ' active' : ''}`} onClick={() => setView({ type: 'projects' })}>Clients ({projects.length})</button>
+              </span>
               <span className="row">
               <button className={`nav-add${refreshing ? ' spinning' : ''}`} title="Actualiser la liste des clients" disabled={refreshing} onClick={refreshProjects}>↻</button>
               <button className="nav-add" title="Nouveau client" onClick={() => setShowNewProject(true)}>+</button>
               </span>
             </div>
+            {timerClientsOpen && (<>
             {loadingProjects ? (
               <div className="nav-hint">Chargement…</div>
             ) : projects.length === 0 ? (
@@ -241,6 +249,7 @@ function MainWindow() {
             ) : projects.map(p => (
               <NavItem key={p.id} icon="▰" iconColor={p.color} label={p.name} active={isProject(p.id)} onClick={() => setView({ type: 'project', project: p })} />
             ))}
+            </>)}
           </div>
 
           <div className="nav-section">

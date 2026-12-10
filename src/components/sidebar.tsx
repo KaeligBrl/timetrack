@@ -7,6 +7,7 @@ import { SidebarTimerButton } from '@/components/sidebar-timer-button'
 import { ActiveTimerBadge } from '@/components/active-timer-badge'
 import { CreateProjectDialog } from '@/components/create-project-dialog'
 import { RefreshButton } from '@/components/refresh-button'
+import { SidebarAccordion } from '@/components/sidebar-accordion'
 import { getRegisteredProjectMembers } from '@/lib/project-members'
 import type { TimeEntry } from '@/types/database'
 import { ModuleSwitch, ModuleNav, TasksNav, SignOutForm } from '@/components/module-switch'
@@ -49,14 +50,12 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
         <Link href="/dashboard" className={linkClass}>Dashboard</Link>
         <Link href="/rapports" className={linkClass}>Rapports</Link>
 
-        <div className="pt-2">
-          <div className="flex items-center justify-between px-3 pb-1">
-            <Link href="/clients" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Clients</Link>
-            <span className="flex items-center gap-1">
-              <RefreshButton title="Actualiser la liste des clients" />
-              <CreateProjectDialog availableUsers={availableUsers} compact />
-            </span>
-          </div>
+        <SidebarAccordion storageKey="shebam_timer_clients_open"
+          title={<Link href="/clients" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Clients <span className="font-normal">({projects.length})</span></Link>}
+          actions={<span className="flex items-center gap-1">
+            <RefreshButton title="Actualiser la liste des clients" />
+            <CreateProjectDialog availableUsers={availableUsers} compact />
+          </span>}>
           {projects.length === 0 ? (
             <p className="px-3 py-1 text-xs text-muted-foreground">Aucun client</p>
           ) : (
@@ -70,7 +69,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
               </Link>
             ))
           )}
-        </div>
+        </SidebarAccordion>
 
         {user && <ActiveTimerBadge initialEntry={initialActiveTimer} userId={user.id} />}
         <SidebarTimerButton projects={projects} />
