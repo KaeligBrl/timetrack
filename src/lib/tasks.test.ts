@@ -19,8 +19,8 @@ describe('tasks', () => {
   it('masque les terminées par défaut', () => {
     expect(filterTasks([t({ status: 'done' }), t({ id: 'x' })], {}).map((x) => x.id)).toEqual(['x'])
   })
-  it('montre les terminées si demandé', () => {
-    expect(filterTasks([t({ id: 'd', status: 'done' })], { showDone: true }).map((x) => x.id)).toEqual(['d'])
+  it('« Terminées » montre uniquement les terminées', () => {
+    expect(filterTasks([t({ id: 'd', status: 'done' }), t({ id: 'o' })], { showDone: true }).map((x) => x.id)).toEqual(['d'])
   })
   it('« Mes tâches » exclut les tâches sans membre', () => {
     expect(filterTasks([t({ id: 'a', member_ids: [] }), t({ id: 'b', member_ids: ['me'] })], { memberId: 'me' }).map((x) => x.id)).toEqual(['b'])

@@ -75,7 +75,8 @@ export interface TaskFilter {
 
 export function filterTasks(tasks: Task[], f: TaskFilter): Task[] {
   return tasks.filter((t) => {
-    if (!f.showDone && f.status !== DONE && t.status === DONE) return false
+    // « Terminées » coché : uniquement les terminées ; sinon elles sont masquées
+    if (f.showDone ? t.status !== DONE : f.status !== DONE && t.status === DONE) return false
     if (f.memberId && !t.member_ids.includes(f.memberId)) return false
     if (f.client && (t.client ?? '').toLowerCase() !== f.client.toLowerCase()) return false
     if (f.status && t.status !== f.status) return false

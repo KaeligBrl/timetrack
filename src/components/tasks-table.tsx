@@ -115,7 +115,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
         </select>
         <label className="flex items-center gap-1.5 text-muted-foreground">
           <input type="checkbox" checked={filter.showDone} onChange={(e) => setParam({ terminees: e.target.checked ? '1' : null })} />
-          Afficher les terminées
+          Terminées uniquement
         </label>
       </div>
 
