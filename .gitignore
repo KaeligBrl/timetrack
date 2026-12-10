@@ -42,3 +42,4 @@ yarn-error.log*
 next-env.d.ts
 desktop/node_modules
 desktop/src-tauri/target
+scripts/out/
