@@ -10,7 +10,8 @@ import { RefreshButton } from '@/components/refresh-button'
 import { getRegisteredProjectMembers } from '@/lib/project-members'
 import type { TimeEntry } from '@/types/database'
 import { ModuleSwitch, ModuleNav, TasksNav, SignOutForm } from '@/components/module-switch'
-import { getTasks, getAllClients } from '@/lib/tasks-data'
+import { getTasks } from '@/lib/tasks-data'
+import { openByClient } from '@/lib/tasks'
 
 interface SidebarProps {
   /** Pre-fetched active timer entry from the app layout — avoids a first-render flash. */
@@ -28,10 +29,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const availableUsers = await getRegisteredProjectMembers(supabase).catch(() => [])
   const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name, color').eq('id', user.id).maybeSingle() : { data: null }
   // Clients avec des tâches ouvertes (module Tâches)
-  const [allTasks, allClients] = await Promise.all([getTasks(supabase).catch(() => []), getAllClients(supabase).catch(() => [])])
-  const openCount = new Map<string, number>()
-  for (const t of allTasks) if (t.status !== 'done' && t.client_id) openCount.set(t.client_id, (openCount.get(t.client_id) ?? 0) + 1)
-  const taskClients = allClients.filter((c) => openCount.has(c.id)).map((c) => ({ ...c, open: openCount.get(c.id)! }))
+  const taskClients = openByClient(await getTasks(supabase).catch(() => []))
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
   // Version déployée : commit Git fourni par Vercel au build.

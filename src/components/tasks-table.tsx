@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { STATUS_LABEL, STATUS_ORDER, STATUS_TONE, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '@/lib/tasks'
-import type { ClientLite, Person } from '@/lib/tasks-data'
+import type { Person } from '@/lib/tasks-data'
 import {
-  createTaskAction, updateTaskAction, setTaskMembersAction, deleteTaskAction, createClientForTasksAction,
+  createTaskAction, updateTaskAction, setTaskMembersAction, deleteTaskAction,
 } from '@/app/(app)/taches/actions'
 
 const TONE: Record<string, string> = {
@@ -19,9 +19,7 @@ const PRIO_TONE: Record<number, string> = {
   3: 'bg-muted text-foreground',
 }
 const sel = 'h-7 rounded-md border-0 px-2 text-xs font-medium focus:ring-1 focus:ring-ring'
-const NEW_CLIENT = '__new__'
-
-type Filter = { clientId: string | null; mine: boolean; status: TaskStatus | null; showDone: boolean }
+type Filter = { client: string | null; mine: boolean; status: TaskStatus | null; showDone: boolean }
 
 function fd(o: Record<string, string>) {
   const f = new FormData()
@@ -29,13 +27,12 @@ function fd(o: Record<string, string>) {
   return f
 }
 
-export function TasksTable({ tasks: initial, clients: initialClients, team, currentUserId, filter }: {
-  tasks: Task[]; clients: ClientLite[]; team: Person[]; currentUserId: string | null; filter: Filter
+export function TasksTable({ tasks: initial, clients, team, currentUserId, filter }: {
+  tasks: Task[]; clients: string[]; team: Person[]; currentUserId: string | null; filter: Filter
 }) {
   const router = useRouter()
   const pathname = usePathname()
   const [tasks, setTasks] = useState(initial)
-  const [clients, setClients] = useState(initialClients)
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; field: 'subject' | 'notes' } | null>(null)
@@ -43,18 +40,16 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
   const [teamOpen, setTeamOpen] = useState<string | null>(null)
 
   useEffect(() => setTasks(initial), [initial])
-  useEffect(() => setClients(initialClients), [initialClients])
   useEffect(() => {
     const onFocus = () => router.refresh()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [router])
 
-  const clientById = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients])
   const personById = useMemo(() => new Map(team.map((p) => [p.id, p])), [team])
 
   const visible = sortTasks(filterTasks(tasks, {
-    memberId: filter.mine ? currentUserId : null, clientId: filter.clientId, status: filter.status, showDone: filter.showDone,
+    memberId: filter.mine ? currentUserId : null, client: filter.client, status: filter.status, showDone: filter.showDone,
   }))
 
   function setParam(patch: Record<string, string | null>) {
@@ -68,7 +63,7 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
     setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)))
   }
 
-  function update(t: Task, field: 'client_id' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes', value: string) {
+  function update(t: Task, field: 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes', value: string) {
     const patch: Partial<Task> = field === 'priority' ? { priority: Number(value) as 1 | 2 | 3 }
       : { [field]: value || null } as Partial<Task>
     patchLocal(t.id, patch)
@@ -76,16 +71,6 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
       const r = await updateTaskAction(fd({ id: t.id, field, value }))
       setError(r.error ?? null)
     })
-  }
-
-  async function pickClient(t: Task, value: string) {
-    if (value !== NEW_CLIENT) return update(t, 'client_id', value)
-    const name = window.prompt('Nom du nouveau client')?.trim()
-    if (!name) return
-    const r = await createClientForTasksAction(fd({ name }))
-    if (r.error || !r.id) { setError(r.error ?? 'Erreur'); return }
-    if (!clientById.has(r.id)) setClients((cs) => [...cs, { id: r.id!, name, color: null }].sort((a, b) => a.name.localeCompare(b.name, 'fr')))
-    update(t, 'client_id', r.id)
   }
 
   function toggleMember(t: Task, uid: string) {
@@ -96,7 +81,7 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
 
   function addTask() {
     start(async () => {
-      const r = await createTaskAction(fd({ client_id: filter.clientId ?? '', member_id: filter.mine && currentUserId ? currentUserId : '' }))
+      const r = await createTaskAction(fd({ client: filter.client ?? '', member_id: filter.mine && currentUserId ? currentUserId : '' }))
       if (r.error) { setError(r.error); return }
       router.refresh()
       if (r.id) setEditing({ id: r.id, field: 'subject' })
@@ -109,7 +94,7 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
     start(async () => { await deleteTaskAction(fd({ id })) })
   }
 
-  const title = filter.mine ? 'Mes tâches' : filter.clientId ? (clientById.get(filter.clientId)?.name ?? 'Client') : 'Toutes les tâches'
+  const title = filter.mine ? 'Mes tâches' : filter.client ? filter.client : 'Toutes les tâches'
 
   return (
     <div className="space-y-4">
@@ -127,9 +112,9 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
           <button type="button" onClick={() => setParam({ moi: null })} className={`rounded px-3 py-1 ${!filter.mine ? 'bg-muted font-medium' : ''}`}>Toutes</button>
           <button type="button" onClick={() => setParam({ moi: '1' })} className={`rounded px-3 py-1 ${filter.mine ? 'bg-muted font-medium' : ''}`}>Mes tâches</button>
         </div>
-        <select value={filter.clientId ?? ''} onChange={(e) => setParam({ client: e.target.value || null })} className="h-8 rounded-md border bg-background px-2">
+        <select value={filter.client ?? ''} onChange={(e) => setParam({ client: e.target.value || null })} className="h-8 rounded-md border bg-background px-2">
           <option value="">Tous les clients</option>
-          {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {clients.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <select value={filter.status ?? ''} onChange={(e) => setParam({ etat: e.target.value || null })} className="h-8 rounded-md border bg-background px-2">
           <option value="">Tous les états</option>
@@ -143,6 +128,7 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
+      <datalist id="task-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
@@ -164,11 +150,10 @@ export function TasksTable({ tasks: initial, clients: initialClients, team, curr
             {visible.map((t) => (
               <tr key={t.id} className={`border-b last:border-0 ${t.status === 'done' ? 'opacity-60' : ''}`}>
                 <td className="px-3 py-1.5">
-                  <select value={t.client_id ?? ''} onChange={(e) => pickClient(t, e.target.value)} className={`${sel} max-w-[160px] bg-muted`}>
-                    <option value="">—</option>
-                    {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    <option value={NEW_CLIENT}>+ Nouveau client…</option>
-                  </select>
+                  <input list="task-clients" defaultValue={t.client ?? ''} key={t.client ?? ''} placeholder="—"
+                    onBlur={(e) => { const raw = e.target.value.trim(); const v = clients.find((c) => c.toLowerCase() === raw.toLowerCase()) ?? raw; if (v !== (t.client ?? '')) update(t, 'client', v) }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                    className="h-7 w-[150px] rounded-md bg-muted px-2 text-xs font-medium focus:ring-1 focus:ring-ring" />
                 </td>
                 <td className="px-3 py-1.5">
                   {editing?.id === t.id && editing.field === 'subject'

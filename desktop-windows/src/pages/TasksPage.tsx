@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../lib/api'
-import { STATUS_LABEL, STATUS_ORDER, STATUS_TONE, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
+import { clientNames, STATUS_LABEL, STATUS_ORDER, STATUS_TONE, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
-const NEW_CLIENT = '__new__'
-type Field = 'client_id' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
+type Field = 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
 
 /** Liste des tâches de l'équipe (module séparé du timer). */
 export default function TasksPage({ memberId = null, clientId = null, onChanged }: {
   memberId?: string | null; clientId?: string | null; onChanged?: () => void
 }) {
   const [tasks, setTasks] = useState<Task[]>([])
-  const [clients, setClients] = useState<api.TaskClient[]>([])
   const [team, setTeam] = useState<api.TaskPerson[]>([])
   const [me, setMe] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -20,7 +18,6 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
   const [status, setStatus] = useState<TaskStatus | null>(null)
   const [showDone, setShowDone] = useState(false)
   const [editing, setEditing] = useState<{ id: string; field: 'subject' | 'notes' } | null>(null)
-  const [newClientFor, setNewClientFor] = useState<string | null>(null)
   const [teamOpen, setTeamOpen] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
 
@@ -29,8 +26,8 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
 
   const load = useCallback(async () => {
     try {
-      const [t, c, p, uid] = await Promise.all([api.listTasks(), api.listAllClients(), api.listTeam(), api.getUserId()])
-      setTasks(t); setClients(c); setTeam(p); setMe(uid); setError(null)
+      const [t, p, uid] = await Promise.all([api.listTasks(), api.listTeam(), api.getUserId()])
+      setTasks(t); setTeam(p); setMe(uid); setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -45,9 +42,9 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
     return () => window.removeEventListener('focus', onFocus)
   }, [load])
 
-  const clientById = useMemo(() => new Map(clients.map(c => [c.id, c])), [clients])
+  const clients = useMemo(() => clientNames(tasks), [tasks])
   const personById = useMemo(() => new Map(team.map(p => [p.id, p])), [team])
-  const visible = sortTasks(filterTasks(tasks, { memberId: mine ? me : null, clientId: client, status, showDone }))
+  const visible = sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, showDone }))
 
   async function guard(fn: () => Promise<void>) {
     try { await fn(); onChanged?.() } catch (e) { setError(e instanceof Error ? e.message : String(e)); load() }
@@ -60,16 +57,6 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
     guard(() => api.updateTask(t.id, { [field]: v } as Partial<Task>))
   }
 
-  async function createClient(t: Task, name: string) {
-    setNewClientFor(null)
-    if (!name.trim()) return
-    await guard(async () => {
-      const id = await api.createClientForTasks(name.trim())
-      if (!clientById.has(id)) setClients(cs => [...cs, { id, name: name.trim(), color: null }].sort((a, b) => a.name.localeCompare(b.name, 'fr')))
-      update(t, 'client_id', id)
-    })
-  }
-
   function toggleMember(t: Task, uid: string) {
     const ids = t.member_ids.includes(uid) ? t.member_ids.filter(x => x !== uid) : [...t.member_ids, uid]
     setTasks(ts => ts.map(x => (x.id === t.id ? { ...x, member_ids: ids } : x)))
@@ -78,7 +65,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
 
   async function addTask() {
     await guard(async () => {
-      const id = await api.createTask({ client_id: client, member_ids: mine && me ? [me] : [] })
+      const id = await api.createTask({ client, member_ids: mine && me ? [me] : [] })
       await load()
       setEditing({ id, field: 'subject' })
     })
@@ -90,7 +77,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
     guard(() => api.deleteTask(id))
   }
 
-  const title = mine ? 'Mes tâches' : client ? (clientById.get(client)?.name ?? 'Client') : 'Toutes les tâches'
+  const title = mine ? 'Mes tâches' : client ? client : 'Toutes les tâches'
 
   return (
     <div className="page stack16">
@@ -109,7 +96,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
         </div>
         <select className="input" style={{ width: 'auto' }} value={client ?? ''} onChange={e => setClient(e.target.value || null)}>
           <option value="">Tous les clients</option>
-          {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {clients.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
         <select className="input" style={{ width: 'auto' }} value={status ?? ''} onChange={e => setStatus((e.target.value || null) as TaskStatus | null)}>
           <option value="">Tous les états</option>
@@ -120,6 +107,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
 
       {error && <p className="error">{error}</p>}
 
+      <datalist id="task-clients">{clients.map(c => <option key={c} value={c} />)}</datalist>
       <div className="tasks-table-wrap">
         <table className="tasks-table">
           <thead>
@@ -130,15 +118,9 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
             {visible.map(t => (
               <tr key={t.id} className={t.status === 'done' ? 'done' : ''}>
                 <td>
-                  {newClientFor === t.id
-                    ? <InlineText initial="" placeholder="Nom du client" onDone={v => createClient(t, v)} />
-                    : (
-                      <select className="cell-select tone-grey" value={t.client_id ?? ''} onChange={e => e.target.value === NEW_CLIENT ? setNewClientFor(t.id) : update(t, 'client_id', e.target.value)}>
-                        <option value="">—</option>
-                        {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        <option value={NEW_CLIENT}>+ Nouveau client…</option>
-                      </select>
-                    )}
+                  <input className="cell-input input" list="task-clients" style={{ width: 150 }} key={t.client ?? ''} defaultValue={t.client ?? ''} placeholder="—"
+                    onBlur={e => { const raw = e.target.value.trim(); const v = clients.find(c => c.toLowerCase() === raw.toLowerCase()) ?? raw; if (v !== (t.client ?? '')) update(t, 'client', v) }}
+                    onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
                 </td>
                 <td>
                   {editing?.id === t.id && editing.field === 'subject'

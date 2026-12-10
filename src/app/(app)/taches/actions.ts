@@ -7,13 +7,13 @@ async function db() {
   const s = await createServerClient()
   return s as unknown as { from: (t: string) => any; rpc: (fn: string, a?: Record<string, unknown>) => any }
 }
-const FIELDS = ['client_id', 'subject', 'status', 'priority', 'due_date', 'notes'] as const
+const FIELDS = ['client', 'subject', 'status', 'priority', 'due_date', 'notes'] as const
 
 export async function createTaskAction(fd: FormData): Promise<{ id?: string; error?: string }> {
   const s = await db()
-  const client_id = (fd.get('client_id') as string) || null
+  const client = ((fd.get('client') as string) || '').trim() || null
   const member = (fd.get('member_id') as string) || null
-  const { data, error } = await s.from('tasks').insert({ subject: 'Nouvelle tâche', client_id }).select('id').single()
+  const { data, error } = await s.from('tasks').insert({ subject: 'Nouvelle tâche', client }).select('id').single()
   if (error || !data) return { error: error?.message ?? 'Erreur' }
   if (member) await s.from('task_members').insert({ task_id: data.id, user_id: member })
   revalidatePath('/taches')
@@ -49,11 +49,3 @@ export async function deleteTaskAction(fd: FormData): Promise<void> {
   revalidatePath('/taches')
 }
 
-export async function createClientForTasksAction(fd: FormData): Promise<{ id?: string; error?: string }> {
-  const name = ((fd.get('name') as string) || '').trim()
-  if (!name) return { error: 'Nom requis' }
-  const s = await db()
-  const { data, error } = await s.rpc('create_client_for_tasks', { p_name: name })
-  revalidatePath('/taches')
-  return error ? { error: error.message } : { id: data as string }
-}

@@ -30,7 +30,7 @@ export function ModuleNav({ timer, tasks }: { timer: ReactNode; tasks: ReactNode
 }
 
 /** Navigation du module Tâches. */
-export function TasksNav({ clients }: { clients: { id: string; name: string; color: string | null; open: number }[] }) {
+export function TasksNav({ clients }: { clients: { name: string; open: number }[] }) {
   const linkClass = 'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground'
   return (
     <>
@@ -40,8 +40,8 @@ export function TasksNav({ clients }: { clients: { id: string; name: string; col
         <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">Clients</p>
         {clients.length === 0 && <p className="px-3 py-1 text-xs text-muted-foreground">Aucune tâche ouverte</p>}
         {clients.map((c) => (
-          <Link key={c.id} href={`/taches?client=${c.id}`} className={linkClass}>
-            <span className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary" style={c.color ? { background: c.color } : undefined} />
+          <Link key={c.name} href={`/taches?client=${encodeURIComponent(c.name)}`} className={linkClass}>
+            <span className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary" />
             <span className="flex-1 truncate">{c.name}</span>
             <span className="text-xs text-muted-foreground">{c.open}</span>
           </Link>

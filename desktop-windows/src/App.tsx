@@ -17,6 +17,7 @@ import ChangelogModal from './components/ChangelogModal'
 import TrayTimer from './components/TrayTimer'
 import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
+import { openByClient } from './lib/tasks'
 
 const MODULE_KEY = 'shebam_module'
 import ReportsPage from './pages/ReportsPage'
@@ -28,7 +29,7 @@ import './App.css'
 type View =
   | { type: 'dashboard' }
   | { type: 'home' }
-  | { type: 'tasks'; mine?: boolean; clientId?: string | null }
+  | { type: 'tasks'; mine?: boolean; client?: string | null }
   | { type: 'timer' }
   | { type: 'profile' }
   | { type: 'settings' }
@@ -71,13 +72,10 @@ function MainWindow() {
     try { localStorage.setItem(MODULE_KEY, m) } catch { /* */ }
     setView(m === 'tasks' ? { type: 'tasks' } : { type: 'dashboard' })
   }
-  const [taskClients, setTaskClients] = useState<{ id: string; name: string; color: string | null; open: number }[]>([])
+  const [taskClients, setTaskClients] = useState<{ name: string; open: number }[]>([])
   const loadTaskClients = useCallback(async () => {
     try {
-      const [ts, cs] = await Promise.all([api.listTasks(), api.listAllClients()])
-      const open = new Map<string, number>()
-      for (const t of ts) if (t.status !== 'done' && t.client_id) open.set(t.client_id, (open.get(t.client_id) ?? 0) + 1)
-      setTaskClients(cs.filter(c => open.has(c.id)).map(c => ({ ...c, open: open.get(c.id)! })))
+      setTaskClients(openByClient(await api.listTasks()))
     } catch { /* hors ligne */ }
   }, [])
   useEffect(() => { if (tasksMode) loadTaskClients() }, [tasksMode, loadTaskClients])
@@ -193,13 +191,13 @@ function MainWindow() {
           {tasksMode ? (
             <>
               <div className="nav-section">
-                <NavItem icon="☰" label="Toutes les tâches" active={!view.mine && !view.clientId} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks' }) }} />
+                <NavItem icon="☰" label="Toutes les tâches" active={!view.mine && !view.client} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks' }) }} />
                 <NavItem icon="◉" label="Mes tâches" active={!!view.mine} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', mine: true }) }} />
               </div>
               <div className="nav-section">
                 <div className="nav-section-title">Clients</div>
                 {taskClients.length === 0 ? <div className="nav-hint">Aucune tâche ouverte</div> : taskClients.map(c => (
-                  <NavItem key={c.id} icon="▰" iconColor={c.color} label={`${c.name} (${c.open})`} active={view.clientId === c.id} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', clientId: c.id }) }} />
+                  <NavItem key={c.name} icon="▰" label={`${c.name} (${c.open})`} active={view.client === c.name} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', client: c.name }) }} />
                 ))}
               </div>
             </>
@@ -278,7 +276,7 @@ function MainWindow() {
             </div>
           </div>
         )}
-        {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.clientId ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.clientId ?? null} onChanged={loadTaskClients} />}
+        {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.client ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.client ?? null} onChanged={loadTaskClients} />}
         {view.type === 'dashboard' && (
           <Dashboard
             projects={projects}

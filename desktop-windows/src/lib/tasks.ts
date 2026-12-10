@@ -5,7 +5,7 @@ export type TaskStatus = 'todo' | 'in_progress' | 'waiting' | 'done'
 
 export interface Task {
   id: string
-  client_id: string | null
+  client: string | null
   subject: string
   status: TaskStatus
   priority: 1 | 2 | 3
@@ -47,7 +47,7 @@ export function sortTasks(tasks: Task[]): Task[] {
 
 export interface TaskFilter {
   memberId?: string | null
-  clientId?: string | null
+  client?: string | null
   status?: TaskStatus | null
   showDone?: boolean
 }
@@ -56,10 +56,27 @@ export function filterTasks(tasks: Task[], f: TaskFilter): Task[] {
   return tasks.filter((t) => {
     if (!f.showDone && f.status !== 'done' && t.status === 'done') return false
     if (f.memberId && !t.member_ids.includes(f.memberId)) return false
-    if (f.clientId && t.client_id !== f.clientId) return false
+    if (f.client && (t.client ?? '').toLowerCase() !== f.client.toLowerCase()) return false
     if (f.status && t.status !== f.status) return false
     return true
   })
+}
+
+/** Noms de clients distincts des tâches (insensible à la casse), triés. */
+export function clientNames(tasks: Task[]): string[] {
+  const m = new Map<string, string>()
+  for (const t of tasks) { const c = t.client?.trim(); if (c && !m.has(c.toLowerCase())) m.set(c.toLowerCase(), c) }
+  return [...m.values()].sort((a, b) => a.localeCompare(b, 'fr'))
+}
+
+/** Nombre de tâches ouvertes par client. */
+export function openByClient(tasks: Task[]): { name: string; open: number }[] {
+  const m = new Map<string, { name: string; open: number }>()
+  for (const t of tasks) {
+    const c = t.client?.trim(); if (!c || t.status === 'done') continue
+    const e = m.get(c.toLowerCase()) ?? { name: c, open: 0 }; e.open++; m.set(c.toLowerCase(), e)
+  }
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 }
 
 /** Date locale du jour au format AAAA-MM-JJ. */
