@@ -4,6 +4,7 @@ import type {
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
 import { displayName } from './types'
+import type { Task, TaskStatus } from './tasks'
 
 type Row = Record<string, unknown>
 
@@ -608,4 +609,57 @@ export async function getBranchUsage(branchId: string): Promise<{ allocated_hour
   const entries = check(await q) as Row[]
   const logged = entries.reduce((s, e) => s + (e.ended_at ? durationOf(e) : Math.floor((Date.now() - new Date(e.started_at as string).getTime()) / 1000)), 0)
   return { allocated_hours: Number(b.allocated_hours ?? 0), logged_seconds: logged }
+}
+
+// ── Tâches (liste Shebam, séparée du timer) ───────────────────────────────────
+
+export interface TaskPerson { id: string; name: string; color: string | null }
+export interface TaskClient { id: string; name: string; color: string | null }
+
+export async function listTasks(): Promise<Task[]> {
+  const rows = check(await supabase.from('tasks')
+    .select('id, client_id, subject, status, priority, due_date, notes, created_at, completed_at, task_members(user_id)')) as Row[]
+  return rows.map(r => ({
+    id: r.id as string, client_id: (r.client_id as string | null) ?? null, subject: r.subject as string,
+    status: r.status as TaskStatus, priority: Number(r.priority) as 1 | 2 | 3,
+    due_date: (r.due_date as string | null) ?? null, notes: (r.notes as string | null) ?? null,
+    created_at: r.created_at as string, completed_at: (r.completed_at as string | null) ?? null,
+    member_ids: ((r.task_members as { user_id: string }[] | null) ?? []).map(m => m.user_id),
+  }))
+}
+
+export async function listAllClients(): Promise<TaskClient[]> {
+  const data = await rpcFetch('list_all_clients', {})
+  return ((data ?? []) as Row[]).map(c => ({ id: c.id as string, name: c.name as string, color: (c.color as string | null) ?? null }))
+}
+
+export async function listTeam(): Promise<TaskPerson[]> {
+  const rows = check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color')) as Row[]
+  return rows.map(p => ({ id: p.id as string, name: displayName(p, 'Membre'), color: (p.color as string | null) ?? null }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+}
+
+export async function createTask(input: { client_id?: string | null; subject?: string; member_ids?: string[] }): Promise<string> {
+  const rows = check(await supabase.from('tasks').insert({ subject: input.subject ?? 'Nouvelle tâche', client_id: input.client_id ?? null }).select('id')) as { id: string }[]
+  const id = rows[0]?.id
+  if (!id) throw new Error('ID de tâche introuvable')
+  if (input.member_ids?.length) await setTaskMembers(id, input.member_ids)
+  return id
+}
+
+export async function updateTask(id: string, patch: Partial<Omit<Task, 'id' | 'member_ids' | 'created_at' | 'completed_at'>>) {
+  check(await supabase.from('tasks').update(patch).eq('id', id))
+}
+
+export async function setTaskMembers(id: string, ids: string[]) {
+  check(await supabase.from('task_members').delete().eq('task_id', id))
+  if (ids.length) check(await supabase.from('task_members').insert(ids.map(user_id => ({ task_id: id, user_id }))))
+}
+
+export async function deleteTask(id: string) {
+  check(await supabase.from('tasks').delete().eq('id', id))
+}
+
+export async function createClientForTasks(name: string): Promise<string> {
+  return (await rpcFetch('create_client_for_tasks', { p_name: name })) as string
 }
