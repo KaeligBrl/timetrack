@@ -96,7 +96,13 @@ export async function getProjects(): Promise<Project[]> {
 }
 
 export async function getAllProjects(): Promise<Project[]> {
-  return check(await supabase.from('projects').select(PROJECT_COLS).order('name')) as Project[]
+  // Tous statuts, mais seulement les clients du timer (dont je suis membre) :
+  // les clients créés pour la liste des tâches n'y apparaissent pas.
+  const uid = await getUserId()
+  if (!uid) return []
+  const rows = check(await supabase.from('projects').select(`${PROJECT_COLS}, me:project_members!inner(user_id)`)
+    .eq('me.user_id', uid).order('name')) as (Project & { me?: unknown })[]
+  return rows.map(({ me: _me, ...p }) => p as Project)
 }
 
 export async function getProjectTimeSummary(projectId: string): Promise<ProjectTimeSummary | null> {
