@@ -3,7 +3,7 @@ import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import DateCell from '../components/DateCell'
 import { useRowReorder } from '../lib/useRowReorder'
-import { chipStyle, clientNames, dropPositionAt, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
+import { chipStyle, clientNames, dropPositionAt, nextSort, sortByColumn, type SortKey, type SortState, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
 type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
 
@@ -49,7 +49,9 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
 
   const clients = useMemo(() => [...new Set([...lists.clients.map(c => c.name), ...clientNames(tasks)])].sort((a, b) => a.localeCompare(b, 'fr')), [tasks, lists])
   const personById = useMemo(() => new Map(team.map(p => [p.id, p])), [team])
-  const visible = sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, showDone }))
+  const [sort, setSort] = useState<SortState>(() => { try { const v = localStorage.getItem('shebam_tasks_sort'); return v ? JSON.parse(v) : null } catch { return null } })
+  const changeSort = (k: SortKey) => setSort(cur => { const n = nextSort(cur, k); try { localStorage.setItem('shebam_tasks_sort', JSON.stringify(n)) } catch { /* */ } return n })
+  const visible = sortByColumn(sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, showDone })), sort, { statusOrder: lists.statuses.map(x => x.key), personName: id => personById.get(id)?.name ?? '' })
   const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
     const pos = dropPositionAt(visible, dragId, targetId, after)
     const dragged = tasks.find(x => x.id === dragId)
@@ -122,15 +124,15 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
       <div className="tasks-table-wrap">
         <table className="tasks-table">
           <thead>
-            <tr><th style={{ width: 22 }} /><th>Client</th><th>Sujet</th><th>Équipe</th><th>État</th><th>Prio</th><th>Dead line</th><th>Notes</th><th /></tr>
+            <tr><th style={{ width: 22 }} /><th><SortHeader label="Client" k="client" sort={sort} onSort={changeSort} /></th><th><SortHeader label="Sujet" k="subject" sort={sort} onSort={changeSort} /></th><th><SortHeader label="Équipe" k="team" sort={sort} onSort={changeSort} /></th><th><SortHeader label="État" k="status" sort={sort} onSort={changeSort} /></th><th><SortHeader label="Prio" k="priority" sort={sort} onSort={changeSort} /></th><th><SortHeader label="Dead line" k="due_date" sort={sort} onSort={changeSort} /></th><th><SortHeader label="Notes" k="notes" sort={sort} onSort={changeSort} /></th><th /></tr>
           </thead>
           <tbody>
             {!loading && visible.length === 0 && <tr><td colSpan={9} className="muted center" style={{ padding: 32 }}>Aucune tâche ici.</td></tr>}
             {visible.map(t => (
-              <tr key={t.id} data-row-id={t.id} onPointerDown={e => startDrag(e, t.id)}
+              <tr key={t.id} data-row-id={t.id} onPointerDown={e => { if (!sort) startDrag(e, t.id) }}
                 className={[t.status === 'done' ? 'done' : '', drag?.id === t.id ? 'dragging' : '', drag && drag.overId === t.id && drag.id !== t.id ? (drag.after ? 'drop-after' : 'drop-over') : ''].join(' ')}>
                 <td>
-                  <span className="drag-handle" data-drag-handle title="Maintenir et glisser pour déplacer la ligne">⋮⋮</span>
+                  {sort ? <span className="drag-handle" style={{ opacity: 0.25, cursor: 'default' }} title="Tri par colonne actif : clique à nouveau sur l’en-tête pour revenir à l’ordre manuel">⋮⋮</span> : <span className="drag-handle" data-drag-handle title="Maintenir et glisser pour déplacer la ligne">⋮⋮</span>}
                 </td>
                 <td>
                   <input className="cell-input input" list="task-clients" style={{ width: 150 }} key={t.client ?? ''} defaultValue={t.client ?? ''} placeholder="—"
@@ -201,5 +203,14 @@ function InlineText({ initial, onDone, placeholder }: { initial: string; onDone:
     <input className="input cell-input" autoFocus placeholder={placeholder} value={v} onChange={e => setV(e.target.value)}
       onBlur={() => finish(v)}
       onKeyDown={e => { if (e.key === 'Enter') finish(v); if (e.key === 'Escape') finish(initial) }} />
+  )
+}
+
+function SortHeader({ label, k, sort, onSort }: { label: string; k: SortKey; sort: SortState; onSort: (k: SortKey) => void }) {
+  const on = sort?.key === k
+  return (
+    <button className="th-sort" style={on ? { color: 'var(--text)' } : undefined} onClick={() => onSort(k)} title="Trier (re-cliquer pour inverser, puis revenir à l’ordre manuel)">
+      {label} <span style={{ opacity: on ? 1 : 0.3 }}>{on ? (sort!.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+    </button>
   )
 }

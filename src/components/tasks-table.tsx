@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { chipStyle, dropPositionAt, filterTasks, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
+import { chipStyle, dropPositionAt, filterTasks, nextSort, sortByColumn, type SortKey, type SortState, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
 import { DateCell } from '@/components/date-cell'
 import { useRowReorder } from '@/lib/useRowReorder'
@@ -39,9 +39,12 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
 
   const personById = useMemo(() => new Map(team.map((p) => [p.id, p])), [team])
 
-  const visible = sortTasks(filterTasks(tasks, {
+  const [sort, setSort] = useState<SortState>(null)
+  useEffect(() => { try { const v = localStorage.getItem('shebam_tasks_sort'); if (v) setSort(JSON.parse(v)) } catch { /* */ } }, [])
+  const changeSort = (k: SortKey) => setSort((cur) => { const n = nextSort(cur, k); try { localStorage.setItem('shebam_tasks_sort', JSON.stringify(n)) } catch { /* */ } return n })
+  const visible = sortByColumn(sortTasks(filterTasks(tasks, {
     memberId: filter.mine ? currentUserId : null, client: filter.client, status: filter.status, showDone: filter.showDone,
-  }))
+  })), sort, { statusOrder: statuses.map((x) => x.key), personName: (id) => personById.get(id)?.name ?? '' })
 
   const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
     const pos = dropPositionAt(visible, dragId, targetId, after)
@@ -132,13 +135,13 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <th className="w-6" />
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Sujet</th>
-              <th className="px-3 py-2 font-medium">Équipe</th>
-              <th className="px-3 py-2 font-medium">État</th>
-              <th className="px-3 py-2 font-medium">Prio</th>
-              <th className="px-3 py-2 font-medium">Dead line</th>
-              <th className="px-3 py-2 font-medium">Notes</th>
+              <th className="px-3 py-2 font-medium"><SortHeader label="Client" k="client" sort={sort} onSort={changeSort} /></th>
+              <th className="px-3 py-2 font-medium"><SortHeader label="Sujet" k="subject" sort={sort} onSort={changeSort} /></th>
+              <th className="px-3 py-2 font-medium"><SortHeader label="Équipe" k="team" sort={sort} onSort={changeSort} /></th>
+              <th className="px-3 py-2 font-medium"><SortHeader label="État" k="status" sort={sort} onSort={changeSort} /></th>
+              <th className="px-3 py-2 font-medium"><SortHeader label="Prio" k="priority" sort={sort} onSort={changeSort} /></th>
+              <th className="px-3 py-2 font-medium"><SortHeader label="Dead line" k="due_date" sort={sort} onSort={changeSort} /></th>
+              <th className="px-3 py-2 font-medium"><SortHeader label="Notes" k="notes" sort={sort} onSort={changeSort} /></th>
               <th className="w-10" />
             </tr>
           </thead>
@@ -147,10 +150,10 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
               <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">Aucune tâche ici.</td></tr>
             )}
             {visible.map((t) => (
-              <tr key={t.id} data-row-id={t.id} onPointerDown={(e) => startDrag(e, t.id)}
+              <tr key={t.id} data-row-id={t.id} onPointerDown={(e) => { if (!sort) startDrag(e, t.id) }}
                 className={`border-b last:border-0 ${t.status === 'done' ? 'opacity-60' : ''} ${drag?.id === t.id ? 'bg-muted opacity-50' : ''} ${drag && drag.overId === t.id && drag.id !== t.id ? (drag.after ? 'shadow-[inset_0_-3px_0_hsl(var(--primary))]' : 'shadow-[inset_0_3px_0_hsl(var(--primary))]') : ''}`}>
                 <td className="pl-2">
-                  <span data-drag-handle title="Maintenir et glisser pour déplacer la ligne" className="cursor-grab select-none px-1 text-muted-foreground hover:text-foreground">⋮⋮</span>
+                  {sort ? <span title="Tri par colonne actif : clique à nouveau sur l’en-tête pour revenir à l’ordre manuel" className="px-1 text-muted-foreground/30">⋮⋮</span> : <span data-drag-handle title="Maintenir et glisser pour déplacer la ligne" className="cursor-grab select-none px-1 text-muted-foreground hover:text-foreground">⋮⋮</span>}
                 </td>
                 <td className="px-3 py-1.5">
                   <input list="task-clients" defaultValue={t.client ?? ''} key={t.client ?? ''} placeholder="—"
@@ -230,5 +233,15 @@ function InlineText({ initial, onDone }: { initial: string; onDone: (v: string) 
     <input autoFocus value={v} onChange={(e) => setV(e.target.value)} className="h-7 w-full rounded-md border bg-transparent px-2 text-sm"
       onBlur={() => finish(v)}
       onKeyDown={(e) => { if (e.key === 'Enter') finish(v); if (e.key === 'Escape') finish(initial) }} />
+  )
+}
+
+function SortHeader({ label, k, sort, onSort }: { label: string; k: SortKey; sort: SortState; onSort: (k: SortKey) => void }) {
+  const on = sort?.key === k
+  return (
+    <button type="button" onClick={() => onSort(k)} title="Trier (re-cliquer pour inverser, puis revenir à l’ordre manuel)"
+      className={`inline-flex items-center gap-1 hover:text-foreground ${on ? 'text-foreground' : ''}`}>
+      {label}<span className={on ? '' : 'opacity-30'}>{on ? (sort!.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+    </button>
   )
 }

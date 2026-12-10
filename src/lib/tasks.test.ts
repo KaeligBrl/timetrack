@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, chipStyle, nextPrioValue, positionBetween, dropPosition, dropPositionAt, type Task } from './tasks'
+import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, chipStyle, nextPrioValue, positionBetween, dropPosition, dropPositionAt, sortByColumn, nextSort, type Task } from './tasks'
 
 let n = 0
 const t = (o: Partial<Task> = {}): Task => ({
@@ -72,5 +72,21 @@ describe('tasks', () => {
     expect(dropPositionAt(list, 'a', 'b', true)).toBe(2.5)
     expect(dropPositionAt(list, 'c', 'a', false)).toBe(0)
     expect(dropPositionAt(list, 'b', 'b', true)).toBeNull()
+  })
+  it('tri par colonne, vides en dernier dans les deux sens', () => {
+    const list = [t({ id: 'b', client: 'Bravo' }), t({ id: 'n', client: null }), t({ id: 'a', client: 'alpha' })]
+    expect(sortByColumn(list, { key: 'client', dir: 'asc' }).map((x) => x.id)).toEqual(['a', 'b', 'n'])
+    expect(sortByColumn(list, { key: 'client', dir: 'desc' }).map((x) => x.id)).toEqual(['b', 'a', 'n'])
+  })
+  it('tri par état selon l’ordre des états et par dead line', () => {
+    const list = [t({ id: 'w', status: 'waiting', due_date: '2026-12-01' }), t({ id: 't', status: 'todo', due_date: null }), t({ id: 'd', status: 'done', due_date: '2026-11-01' })]
+    expect(sortByColumn(list, { key: 'status', dir: 'asc' }, { statusOrder: ['todo', 'waiting', 'done'] }).map((x) => x.id)).toEqual(['t', 'w', 'd'])
+    expect(sortByColumn(list, { key: 'due_date', dir: 'asc' }).map((x) => x.id)).toEqual(['d', 'w', 't'])
+  })
+  it('clic en-tête : asc → desc → manuel', () => {
+    expect(nextSort(null, 'client')).toEqual({ key: 'client', dir: 'asc' })
+    expect(nextSort({ key: 'client', dir: 'asc' }, 'client')).toEqual({ key: 'client', dir: 'desc' })
+    expect(nextSort({ key: 'client', dir: 'desc' }, 'client')).toBeNull()
+    expect(nextSort({ key: 'client', dir: 'desc' }, 'priority')).toEqual({ key: 'priority', dir: 'asc' })
   })
 })

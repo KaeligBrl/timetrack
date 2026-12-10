@@ -129,6 +129,35 @@ export function dropPositionAt(list: Task[], dragId: string, targetId: string, a
     : positionBetween(i > 0 ? pos(i - 1) : null, pos(i))
 }
 
+export type SortKey = 'client' | 'subject' | 'team' | 'status' | 'priority' | 'due_date' | 'notes'
+export type SortState = { key: SortKey; dir: 'asc' | 'desc' } | null
+
+/** Tri par colonne (clic sur l'en-tête). Valeurs vides toujours en dernier ; à égalité, ordre actuel conservé. */
+export function sortByColumn(tasks: Task[], sort: SortState, ctx: { statusOrder?: string[]; personName?: (id: string) => string } = {}): Task[] {
+  if (!sort) return tasks
+  const val = (t: Task): string | number | null => {
+    switch (sort.key) {
+      case 'status': { const i = ctx.statusOrder?.indexOf(t.status) ?? -1; return i < 0 ? null : i }
+      case 'priority': return t.priority
+      case 'team': return t.member_ids.length ? t.member_ids.map((id) => ctx.personName?.(id) ?? id).sort().join(', ').toLowerCase() : null
+      default: { const v = t[sort.key]; return v ? String(v).toLowerCase() : null }
+    }
+  }
+  const sign = sort.dir === 'asc' ? 1 : -1
+  return tasks.map((t, i) => ({ t, i, v: val(t) })).sort((a, b) => {
+    if (a.v === null || b.v === null) return a.v === b.v ? a.i - b.i : a.v === null ? 1 : -1
+    if (a.v === b.v) return a.i - b.i
+    const c = typeof a.v === 'number' && typeof b.v === 'number' ? a.v - b.v : String(a.v).localeCompare(String(b.v), 'fr')
+    return c * sign
+  }).map((x) => x.t)
+}
+
+/** Clic sur un en-tête : croissant → décroissant → ordre manuel. */
+export function nextSort(cur: SortState, key: SortKey): SortState {
+  if (!cur || cur.key !== key) return { key, dir: 'asc' }
+  return cur.dir === 'asc' ? { key, dir: 'desc' } : null
+}
+
 /** Date locale du jour au format AAAA-MM-JJ. */
 export function todayIso(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

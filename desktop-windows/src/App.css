@@ -443,3 +443,6 @@ select.input { padding-right: 4px; }
 .nav-section-toggle { display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; }
 .nav-section-toggle .chevron { display: inline-block; transition: transform .15s; }
 .nav-section-toggle .chevron.open { transform: rotate(90deg); }
+.th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.th-sort:hover { color: var(--text); }
+.module-icon { font-size: 10px; }
