@@ -40,7 +40,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   return (
     <aside className="flex w-56 flex-col border-r bg-card px-4 py-6">
       <div className="mb-4">
-        <span className="text-lg font-semibold">SheTime</span>
+        <span className="text-lg font-semibold">She’app</span>
       </div>
       <div className="mb-6"><ModuleSwitch /></div>
 
@@ -95,7 +95,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
           className="block px-3 text-[10px] text-muted-foreground hover:text-foreground hover:underline"
           title="Voir les nouveautés"
         >
-          SheTime web · {commitSha ? commitSha.slice(0, 7) : 'dev'} — Nouveautés
+          She’app web · {commitSha ? commitSha.slice(0, 7) : 'dev'} — Nouveautés
         </Link>
         <SignOutForm action={signOut}>
           <Button type="submit" variant="ghost" className="w-full justify-start text-muted-foreground">

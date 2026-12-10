@@ -165,7 +165,7 @@ function MainWindow() {
         let seen: string | null = null
         try { seen = localStorage.getItem('tt_update_notified') } catch { /* */ }
         if (seen !== v) {
-          notify('SheTime — mise à jour disponible', `La version ${v} est prête. Clique sur « ↑ Mise à jour » dans la barre latérale pour l'installer.`)
+          notify('She’app — mise à jour disponible', `La version ${v} est prête. Clique sur « ↑ Mise à jour » dans la barre latérale pour l'installer.`)
           try { localStorage.setItem('tt_update_notified', v) } catch { /* */ }
         }
       }).catch(() => undefined)
@@ -264,7 +264,7 @@ function MainWindow() {
         )}
         {updateError && (
           <p className="update-error" title={updateError}>
-            La mise à jour a échoué. Fermez SheTime, glissez-la dans le dossier Applications si ce n'est pas déjà fait, puis réessayez.
+            La mise à jour a échoué. Fermez She’app, glissez-la dans le dossier Applications si ce n'est pas déjà fait, puis réessayez.
             <span>{updateError}</span>
           </p>
         )}
@@ -278,7 +278,7 @@ function MainWindow() {
         </div>
         {appVersion && (
           <button className="sidebar-version" title="Voir les nouveautés" onClick={() => setShowChangelog(true)}>
-            SheTime v{appVersion}{updateVersion ? ' · mise à jour dispo' : ''} — Nouveautés
+            She’app v{appVersion}{updateVersion ? ' · mise à jour dispo' : ''} — Nouveautés
           </button>
         )}
       </aside>

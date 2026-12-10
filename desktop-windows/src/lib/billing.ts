@@ -33,7 +33,7 @@ export function billingPdf(entries: ReportEntry[], month: Date): jsPDF {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(16)
   doc.text(`Relevé de temps — ${monthLabel(month)}`, M, 20)
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110)
-  doc.text(`SheTime · 1 jour = ${HOURS_PER_DAY} h`, M, 26)
+  doc.text(`She'app · 1 jour = ${HOURS_PER_DAY} h`, M, 26)
   doc.setTextColor(0)
   let y = 32
   const groups = new Map<string, ReportEntry[]>()

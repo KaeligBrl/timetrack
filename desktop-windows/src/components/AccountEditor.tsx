@@ -86,7 +86,7 @@ export default function AccountEditor({ onSaved }: { onSaved?: () => void }) {
                 </label>
                 {color && <button className="btn btn-plain btn-small" onClick={() => setColor(null)}>Automatique</button>}
               </div>
-              <span className="muted tiny-11">Elle identifie vos avatars partout dans SheTime, pour toute l'équipe.</span>
+              <span className="muted tiny-11">Elle identifie vos avatars partout dans She’app, pour toute l'équipe.</span>
             </div>
             <label className="field">
               <span className="field-label">Adresse e-mail</span>

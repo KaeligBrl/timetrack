@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse(billingCsv(list), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="SheTime-facturation-${m}.csv"`,
+      'Content-Disposition': `attachment; filename="Sheapp-facturation-${m}.csv"`,
     },
   })
 }

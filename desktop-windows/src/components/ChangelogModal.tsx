@@ -40,7 +40,7 @@ export default function ChangelogModal({ open, onClose, currentVersion, updateVe
     <Modal open={open} onClose={onClose} width={560}>
       <div className="modal-header">
         <div className="stack2">
-          <h3>Nouveautés de SheTime</h3>
+          <h3>Nouveautés de She’app</h3>
           <span className="muted small">
             {currentVersion ? `Version installée : v${currentVersion}` : 'Historique des versions'}
           </span>

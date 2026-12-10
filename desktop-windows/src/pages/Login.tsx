@@ -46,7 +46,7 @@ export default function Login() {
       <form className={`login-card${mode === 'signup' ? ' signup' : ''}`} onSubmit={submit}>
         <div className="login-logo">
           <span className="login-logo-circle">◷</span>
-          <span className="login-logo-text">SheTime</span>
+          <span className="login-logo-text">She’app</span>
         </div>
         <div className="login-tabs">
           <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => switchMode('login')}>Connexion</button>

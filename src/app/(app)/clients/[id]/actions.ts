@@ -67,7 +67,7 @@ export async function updateBranchBudgetAction(formData: FormData): Promise<void
 }
 
 /**
- * Adds an existing SheTime user to the current project.
+ * Adds an existing She’app user to the current project.
  * Supabase RLS ensures that only the project creator can perform this action.
  */
 export async function addProjectMemberAction(formData: FormData): Promise<void> {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Nom affiché (Dock, menu, notifications). Le fichier reste SheTime.app pour ne pas casser la mise à jour automatique. -->
+  <key>CFBundleName</key>
+  <string>She’app</string>
+  <key>CFBundleDisplayName</key>
+  <string>She’app</string>
+</dict>
+</plist>

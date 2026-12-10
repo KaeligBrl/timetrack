@@ -145,7 +145,7 @@ function FirstProjectModal({ open, onClose, onCreated }: { open: boolean; onClos
       <div className="onboarding">
         <div className="onboarding-head">
           <span className="onboarding-emoji">🚀</span>
-          <h2>Bienvenue sur SheTime !</h2>
+          <h2>Bienvenue sur She’app !</h2>
           <p className="muted">Créez votre premier client pour commencer à suivre votre temps.</p>
         </div>
         <Field label="Nom du client">

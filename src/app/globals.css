@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    /* SheTime — light theme, aligned with Swift DesignTokens */
+    /* She’app — light theme, aligned with Swift DesignTokens */
     --background: 210 40% 96.1%;      /* #F1F5F9 ttBg */
     --foreground: 222 84% 5%;         /* #0F172A ttText */
     --card: 0 0% 100%;                /* white ttSurface */

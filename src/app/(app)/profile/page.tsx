@@ -17,7 +17,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div><h1 className="text-2xl font-semibold">Mon profil</h1><p className="mt-1 text-sm text-muted-foreground">Gérez les informations associées à votre compte SheTime.</p></div>
+      <div><h1 className="text-2xl font-semibold">Mon profil</h1><p className="mt-1 text-sm text-muted-foreground">Gérez les informations associées à votre compte She’app.</p></div>
       <Card>
         <CardHeader><CardTitle>Informations personnelles</CardTitle><CardDescription>Votre prénom et votre nom seront affichés dans les projets et l’historique du client.</CardDescription></CardHeader>
         <CardContent>
@@ -30,7 +30,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>Ma couleur</CardTitle><CardDescription>Elle identifie vos avatars partout dans SheTime, pour toute l’équipe. Choisissez celle que vous voulez.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Ma couleur</CardTitle><CardDescription>Elle identifie vos avatars partout dans She’app, pour toute l’équipe. Choisissez celle que vous voulez.</CardDescription></CardHeader>
         <CardContent>
           {params.color === 'saved' && <p className="mb-4 text-sm text-green-700">Couleur enregistrée.</p>}
           <form action={updateColorAction} className="flex flex-wrap items-center gap-3">

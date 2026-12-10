@@ -73,7 +73,7 @@ export default async function SharedProjectPage({ params }: { params: Promise<{ 
           )
         })}
       </ul>
-      <p className="mt-8 text-center text-xs text-muted-foreground">Page de suivi en lecture seule · SheTime</p>
+      <p className="mt-8 text-center text-xs text-muted-foreground">Page de suivi en lecture seule · She’app</p>
     </main>
   )
 }

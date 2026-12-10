@@ -49,7 +49,7 @@ export function FirstProjectDialog({ availableUsers }: Props) {
       <div className="p-6 space-y-4">
         <div className="text-center space-y-2 pb-2">
           <div className="text-4xl">🚀</div>
-          <h2 className="text-lg font-semibold">Bienvenue sur SheTime !</h2>
+          <h2 className="text-lg font-semibold">Bienvenue sur She’app !</h2>
           <p className="text-sm text-muted-foreground">
             Créez votre premier client pour commencer à suivre votre temps.
           </p>

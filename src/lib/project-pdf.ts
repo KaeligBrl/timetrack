@@ -25,7 +25,7 @@ type Project = PdfProject
 type Branch = PdfBranch
 type ProjectEntry = PdfEntry
 
-// Couleurs SheTime (RGB)
+// Couleurs She’app (RGB)
 const ACCENT: [number, number, number] = [13, 148, 136]
 const TEXT: [number, number, number] = [15, 23, 42]
 const MUTED: [number, number, number] = [100, 116, 139]
@@ -112,7 +112,7 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
   doc.setTextColor(...ACCENT)
-  doc.text('SheTime', M, 16)
+  doc.text("She'app", M, 16)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(...MUTED)
   doc.text(`Généré le ${date(generatedAt)}`, W - M, 16, { align: 'right' })
@@ -277,7 +277,7 @@ export function buildProjectPdf({ project, branches, entries, taux, generatedAt 
     doc.setPage(p)
     doc.setFontSize(8)
     doc.setTextColor(...MUTED)
-    doc.text(`${clean(project.name)} — récapitulatif SheTime`, M, pageH - 8)
+    doc.text(`${clean(project.name)} — récapitulatif She'app`, M, pageH - 8)
     doc.text(`${p} / ${pages}`, W - M, pageH - 8, { align: 'right' })
   }
   return doc
@@ -292,7 +292,7 @@ function hexToRgb(hex: string | null): [number, number, number] | null {
 
 export function pdfFileName(project: Project): string {
   const slug = project.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '')
-  return `SheTime-${slug || 'client'}-recapitulatif.pdf`
+  return `Sheapp-${slug || 'client'}-recapitulatif.pdf`
 }
 
 /** Génère le PDF et le télécharge dans le navigateur. */

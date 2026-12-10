@@ -79,7 +79,7 @@ export default function Assistant() {
                 await t.start(last.id)
                 notify('▶ Timer démarré', last.name)
               } else {
-                notify('SheTime', 'Lance d\'abord un timer depuis un projet.')
+                notify('She’app', 'Lance d\'abord un timer depuis un projet.')
               }
             } catch { /* */ }
           }

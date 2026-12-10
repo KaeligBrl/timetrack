@@ -21,7 +21,7 @@ async function getReleases(): Promise<Release[] | null> {
   }
 }
 
-/** Journal des versions SheTime, alimenté par les notes générées par la CI. */
+/** Journal des versions She’app, alimenté par les notes générées par la CI. */
 export default async function NouveautesPage() {
   const releases = await getReleases()
   const commitSha = process.env.VERCEL_GIT_COMMIT_SHA ?? null
@@ -31,7 +31,7 @@ export default async function NouveautesPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Nouveautés</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Historique des versions de SheTime (app Mac / Windows et site).
+          Historique des versions de She’app (app Mac / Windows et site).
           {commitSha && <> Site déployé : <span className="font-mono">{commitSha.slice(0, 7)}</span>.</>}
         </p>
       </div>
