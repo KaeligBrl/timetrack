@@ -1,12 +1,14 @@
 'use client'
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { PLACE_SUGGESTIONS, hhmm, splitAppointments, type Appointment } from '@/lib/todo'
+import { PLACE_SUGGESTIONS, hhmm, sortRowsBy, splitAppointments, type Appointment } from '@/lib/todo'
 import { todayIso } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
 import { todoAction } from '@/app/(app)/taches/actions'
 import { DateCell } from '@/components/date-cell'
-import { DeleteCell, EditText, TeamCell, fd } from '@/components/todo-cells'
+import { DeleteCell, EditText, SortTh, TeamCell, fd, useColSort } from '@/components/todo-cells'
+
+type AKey = 'date' | 'time' | 'client' | 'place' | 'subject' | 'team' | 'notes'
 
 export function AppointmentsTable({ items: initial, clients, team, currentUserId }: {
   items: Appointment[]; clients: string[]; team: Person[]; currentUserId: string | null
@@ -19,7 +21,11 @@ export function AppointmentsTable({ items: initial, clients, team, currentUserId
   useEffect(() => setItems(initial), [initial])
 
   const { upcoming, past } = splitAppointments(items, todayIso())
-  const rows = showPast ? past : upcoming
+  const [sort, changeSort] = useColSort<AKey>('shebam_rdv_sort')
+  const byId = new Map(team.map((p) => [p.id, p.name]))
+  const rows = sortRowsBy(showPast ? past : upcoming, sort, (a, k) =>
+    k === 'date' ? `${a.date} ${hhmm(a.time) || '99:99'}` : k === 'time' ? hhmm(a.time)
+    : k === 'team' ? a.member_ids.map((id) => byId.get(id) ?? '').sort().join(', ') : a[k])
 
   function save(a: Appointment, patch: Partial<Appointment>) {
     setItems((xs) => xs.map((x) => (x.id === a.id ? { ...x, ...patch } : x)))
@@ -56,7 +62,11 @@ export function AppointmentsTable({ items: initial, clients, team, currentUserId
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-            <tr>{['Date', 'Heure', 'Client', 'Lieu', 'Objet', 'Équipe', 'Notes', ''].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
+            <tr>
+              {([['date', 'Date'], ['time', 'Heure'], ['client', 'Client'], ['place', 'Lieu'], ['subject', 'Objet'], ['team', 'Équipe'], ['notes', 'Notes']] as [AKey, string][])
+                .map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} />)}
+              <th />
+            </tr>
           </thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">Aucun rendez-vous ici.</td></tr>}

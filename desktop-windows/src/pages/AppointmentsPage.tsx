@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import { todayIso } from '../lib/tasks'
-import { PLACE_SUGGESTIONS, hhmm, splitAppointments, type Appointment } from '../lib/todo'
+import { PLACE_SUGGESTIONS, hhmm, sortRowsBy, splitAppointments, type Appointment } from '../lib/todo'
 import DateCell from '../components/DateCell'
-import { DeleteCell, EditText, TeamCell } from '../components/TodoCells'
+import { DeleteCell, EditText, SortTh, TeamCell, useColSort } from '../components/TodoCells'
+
+type AKey = 'date' | 'time' | 'client' | 'place' | 'subject' | 'team' | 'notes'
 
 export default function AppointmentsPage() {
   const [items, setItems] = useState<Appointment[]>([])
@@ -30,7 +32,11 @@ export default function AppointmentsPage() {
   }
 
   const { upcoming, past } = splitAppointments(items, todayIso())
-  const rows = showPast ? past : upcoming
+  const [sort, changeSort] = useColSort<AKey>('shebam_rdv_sort')
+  const byId = new Map(team.map(p => [p.id, p.name]))
+  const rows = sortRowsBy(showPast ? past : upcoming, sort, (a, k) =>
+    k === 'date' ? `${a.date} ${hhmm(a.time) || '99:99'}` : k === 'time' ? hhmm(a.time)
+    : k === 'team' ? a.member_ids.map(id => byId.get(id) ?? '').sort().join(', ') : a[k])
 
   return (
     <div className="page stack16">
@@ -49,7 +55,10 @@ export default function AppointmentsPage() {
       <datalist id="rdv-places">{PLACE_SUGGESTIONS.map(p => <option key={p} value={p} />)}</datalist>
       <div className="tasks-table-wrap">
         <table className="tasks-table">
-          <thead><tr><th>Date</th><th>Heure</th><th>Client</th><th>Lieu</th><th>Objet</th><th>Équipe</th><th>Notes</th><th /></tr></thead>
+          <thead><tr>
+            {([['date', 'Date'], ['time', 'Heure'], ['client', 'Client'], ['place', 'Lieu'], ['subject', 'Objet'], ['team', 'Équipe'], ['notes', 'Notes']] as [AKey, string][])
+              .map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} />)}
+            <th /></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={8} className="muted center" style={{ padding: 32 }}>Aucun rendez-vous ici.</td></tr>}
             {rows.map(a => (

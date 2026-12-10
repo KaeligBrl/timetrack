@@ -1,11 +1,14 @@
 'use client'
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { QUOTE_STATUSES, quoteStats, sortQuotes, type Quote, type QuoteStatus } from '@/lib/todo'
+import { QUOTE_STATUSES, quoteStats, sortQuotes, sortRowsBy, type Quote, type QuoteStatus } from '@/lib/todo'
 import { chipStyle } from '@/lib/tasks'
 import { todoAction } from '@/app/(app)/taches/actions'
 import { DateCell } from '@/components/date-cell'
-import { DeleteCell, EditText, fd } from '@/components/todo-cells'
+import { DeleteCell, EditText, SortTh, fd, useColSort } from '@/components/todo-cells'
+
+type QKey = 'name' | 'client' | 'status' | 'sent_on' | 'decided_on' | 'notes'
+const Q_ORDER = QUOTE_STATUSES.map((s) => s.key)
 
 export function QuotesTable({ items: initial, clients }: { items: Quote[]; clients: string[] }) {
   const router = useRouter()
@@ -16,7 +19,9 @@ export function QuotesTable({ items: initial, clients }: { items: Quote[]; clien
   useEffect(() => setItems(initial), [initial])
 
   const stats = quoteStats(items)
-  const rows = sortQuotes(items).filter((q) => !filter || q.status === filter)
+  const [sort, changeSort] = useColSort<QKey>('shebam_quotes_sort')
+  const rows = sortRowsBy(sortQuotes(items).filter((q) => !filter || q.status === filter), sort,
+    (q, k) => (k === 'status' ? Q_ORDER.indexOf(q.status) : q[k]))
 
   function save(q: Quote, patch: Partial<Quote>) {
     setItems((xs) => xs.map((x) => (x.id === q.id ? { ...x, ...patch } : x)))
@@ -50,7 +55,11 @@ export function QuotesTable({ items: initial, clients }: { items: Quote[]; clien
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-            <tr>{['Devis', 'Client', 'Statut', 'Envoyé le', 'Décidé le', 'Notes', ''].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
+            <tr>
+              {([['name', 'Devis'], ['client', 'Client'], ['status', 'Statut'], ['sent_on', 'Envoyé le'], ['decided_on', 'Décidé le'], ['notes', 'Notes']] as [QKey, string][])
+                .map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} />)}
+              <th />
+            </tr>
           </thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">Aucun devis ici.</td></tr>}

@@ -43,3 +43,26 @@ export function DeleteCell({ onDelete }: { onDelete: () => void }) {
     ? <span className="row gap6 tiny-11"><span className="text-red">Supprimer ?</span><button className="link-accent" onClick={() => { setC(false); onDelete() }}>Oui</button><button className="link-muted" onClick={() => setC(false)}>Non</button></span>
     : <button className="icon-btn muted" title="Supprimer" onClick={() => setC(true)}>✕</button>
 }
+
+/** En-tête de colonne triable (▲ / ▼ / ↕). */
+export function SortTh<K extends string>({ label, k, sort, onSort }: { label: string; k: K; sort: { key: K; dir: 'asc' | 'desc' } | null; onSort: (k: K) => void }) {
+  const on = sort?.key === k
+  return (
+    <th>
+      <button className="th-sort" style={on ? { color: 'var(--text)' } : undefined} onClick={() => onSort(k)} title="Trier (re-cliquer pour inverser, puis revenir à l’ordre par défaut)">
+        {label} <span style={{ opacity: on ? 1 : 0.3 }}>{on ? (sort!.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+      </button>
+    </th>
+  )
+}
+
+/** Tri mémorisé sur cet ordinateur. */
+export function useColSort<K extends string>(storageKey: string) {
+  const [sort, setSort] = useState<{ key: K; dir: 'asc' | 'desc' } | null>(() => { try { const v = localStorage.getItem(storageKey); return v ? JSON.parse(v) : null } catch { return null } })
+  const change = (k: K) => setSort(cur => {
+    const n = !cur || cur.key !== k ? { key: k, dir: 'asc' as const } : cur.dir === 'asc' ? { key: k, dir: 'desc' as const } : null
+    try { localStorage.setItem(storageKey, JSON.stringify(n)) } catch { /* */ }
+    return n
+  })
+  return [sort, change] as const
+}

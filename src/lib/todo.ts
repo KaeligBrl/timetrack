@@ -53,3 +53,27 @@ export function quoteStats(list: Quote[]): Record<QuoteStatus, number> {
   for (const q of list) r[q.status]++
   return r
 }
+
+// ── Tri par colonne (devis, rendez-vous) ────────────────────────────────────
+export type ColSort<K extends string> = { key: K; dir: 'asc' | 'desc' } | null
+
+/** Clic sur un en-tête : croissant → décroissant → tri par défaut. */
+export function nextColSort<K extends string>(cur: ColSort<K>, key: K): ColSort<K> {
+  if (!cur || cur.key !== key) return { key, dir: 'asc' }
+  return cur.dir === 'asc' ? { key, dir: 'desc' } : null
+}
+
+/** Trie selon la valeur donnée par `get` ; vides toujours en dernier, égalités dans l'ordre actuel. */
+export function sortRowsBy<T, K extends string>(rows: T[], sort: ColSort<K>, get: (row: T, key: K) => string | number | null | undefined): T[] {
+  if (!sort) return rows
+  const sign = sort.dir === 'asc' ? 1 : -1
+  return rows.map((r, i) => {
+    const v = get(r, sort.key)
+    return { r, i, v: v === '' || v === undefined ? null : typeof v === 'string' ? v.toLowerCase() : v }
+  }).sort((a, b) => {
+    if (a.v === null || b.v === null) return a.v === b.v ? a.i - b.i : a.v === null ? 1 : -1
+    if (a.v === b.v) return a.i - b.i
+    const c = typeof a.v === 'number' && typeof b.v === 'number' ? a.v - b.v : String(a.v).localeCompare(String(b.v), 'fr')
+    return c * sign
+  }).map((x) => x.r)
+}

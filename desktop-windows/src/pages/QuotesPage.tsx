@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import { chipStyle } from '../lib/tasks'
-import { QUOTE_STATUSES, quoteStats, sortQuotes, type Quote, type QuoteStatus } from '../lib/todo'
+import { QUOTE_STATUSES, quoteStats, sortQuotes, sortRowsBy, type Quote, type QuoteStatus } from '../lib/todo'
 import DateCell from '../components/DateCell'
-import { DeleteCell, EditText } from '../components/TodoCells'
+import { DeleteCell, EditText, SortTh, useColSort } from '../components/TodoCells'
+
+type QKey = 'name' | 'client' | 'status' | 'sent_on' | 'decided_on' | 'notes'
+const Q_ORDER = QUOTE_STATUSES.map(s => s.key)
 
 export default function QuotesPage() {
   const [items, setItems] = useState<Quote[]>([])
@@ -28,7 +31,8 @@ export default function QuotesPage() {
   }
 
   const stats = quoteStats(items)
-  const rows = sortQuotes(items).filter(q => !filter || q.status === filter)
+  const [sort, changeSort] = useColSort<QKey>('shebam_quotes_sort')
+  const rows = sortRowsBy(sortQuotes(items).filter(q => !filter || q.status === filter), sort, (q, k) => (k === 'status' ? Q_ORDER.indexOf(q.status) : q[k]))
 
   return (
     <div className="page stack16">
@@ -46,7 +50,10 @@ export default function QuotesPage() {
       <datalist id="quote-clients">{clients.map(c => <option key={c} value={c} />)}</datalist>
       <div className="tasks-table-wrap">
         <table className="tasks-table" style={{ minWidth: 820 }}>
-          <thead><tr><th>Devis</th><th>Client</th><th>Statut</th><th>Envoyé le</th><th>Décidé le</th><th>Notes</th><th /></tr></thead>
+          <thead><tr>
+            {([['name', 'Devis'], ['client', 'Client'], ['status', 'Statut'], ['sent_on', 'Envoyé le'], ['decided_on', 'Décidé le'], ['notes', 'Notes']] as [QKey, string][])
+              .map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} />)}
+            <th /></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={7} className="muted center" style={{ padding: 32 }}>Aucun devis ici.</td></tr>}
             {rows.map(q => {

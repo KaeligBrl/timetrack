@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Person } from '@/lib/tasks-data'
 
 /** Texte modifiable en place (clic → champ ; Entrée/blur enregistre, Échap annule). */
@@ -65,4 +65,29 @@ export function fd(table: string, op: string, id: string | null, data: Record<st
   f.set('table', table); f.set('op', op); f.set('data', JSON.stringify(data))
   if (id) f.set('id', id)
   return f
+}
+
+/** En-tête de colonne triable (▲ / ▼ / ↕). */
+export function SortTh<K extends string>({ label, k, sort, onSort }: { label: string; k: K; sort: { key: K; dir: 'asc' | 'desc' } | null; onSort: (k: K) => void }) {
+  const on = sort?.key === k
+  return (
+    <th className="px-3 py-2 font-medium">
+      <button type="button" onClick={() => onSort(k)} title="Trier (re-cliquer pour inverser, puis revenir à l’ordre par défaut)"
+        className={`inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground ${on ? 'text-foreground' : ''}`}>
+        {label}<span className={on ? '' : 'opacity-30'}>{on ? (sort!.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+      </button>
+    </th>
+  )
+}
+
+/** Tri mémorisé dans ce navigateur. */
+export function useColSort<K extends string>(storageKey: string) {
+  const [sort, setSort] = useState<{ key: K; dir: 'asc' | 'desc' } | null>(null)
+  useEffect(() => { try { const v = localStorage.getItem(storageKey); if (v) setSort(JSON.parse(v)) } catch { /* */ } }, [storageKey])
+  const change = (k: K) => setSort((cur) => {
+    const n = !cur || cur.key !== k ? { key: k, dir: 'asc' as const } : cur.dir === 'asc' ? { key: k, dir: 'desc' as const } : null
+    try { localStorage.setItem(storageKey, JSON.stringify(n)) } catch { /* */ }
+    return n
+  })
+  return [sort, change] as const
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitAppointments, sortQuotes, quoteStats, hhmm, type Appointment, type Quote } from './todo'
+import { splitAppointments, sortQuotes, quoteStats, hhmm, sortRowsBy, nextColSort, type Appointment, type Quote } from './todo'
 
 const a = (o: Partial<Appointment>): Appointment => ({ id: 'x', date: '2026-12-10', time: null, client: null, place: null, subject: 'R', notes: null, member_ids: [], ...o })
 const q = (o: Partial<Quote>): Quote => ({ id: 'x', name: 'D', client: null, status: 'pending', sent_on: null, decided_on: null, notes: null, created_at: '2026-12-01T00:00:00Z', ...o })
@@ -21,4 +21,11 @@ describe('todo', () => {
     expect(quoteStats([q({}), q({ status: 'accepted' }), q({ status: 'accepted' })])).toEqual({ pending: 1, accepted: 2, refused: 0 })
   })
   it('heure courte', () => { expect(hhmm('07:00:00')).toBe('07:00'); expect(hhmm(null)).toBe('') })
+  it('tri générique : dates, vides en dernier, inversion', () => {
+    const rows = [q({ id: 'a', sent_on: '2026-12-05' }), q({ id: 'n', sent_on: null }), q({ id: 'b', sent_on: '2026-11-01' })]
+    const get = (r: Quote, k: 'sent_on') => r[k]
+    expect(sortRowsBy(rows, { key: 'sent_on', dir: 'asc' }, get).map((x) => x.id)).toEqual(['b', 'a', 'n'])
+    expect(sortRowsBy(rows, { key: 'sent_on', dir: 'desc' }, get).map((x) => x.id)).toEqual(['a', 'b', 'n'])
+    expect(nextColSort<'x'>({ key: 'x', dir: 'desc' }, 'x')).toBeNull()
+  })
 })
