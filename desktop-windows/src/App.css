@@ -446,3 +446,6 @@ select.input { padding-right: 4px; }
 .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .th-sort:hover { color: var(--text); }
 .module-icon { font-size: 10px; }
+/* Sélecteurs à plusieurs choix (Devis, Rendez-vous, Tâches) : largeur selon le contenu, sans retour à la ligne */
+.segmented.segmented-wide { width: auto; flex-shrink: 0; }
+.segmented.segmented-wide button { flex: none; white-space: nowrap; padding: 4px 12px; }
