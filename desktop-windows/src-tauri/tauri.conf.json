@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "She'app",
+  "productName": "Sheapp",
   "mainBinaryName": "Sheapp",
   "version": "0.1.0",
   "identifier": "com.kaeligb.timetrack",
