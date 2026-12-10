@@ -4,6 +4,7 @@ import type {
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
 import { displayName } from './types'
+import type { Appointment, Quote } from './todo'
 import { DEFAULT_PRIOS, DEFAULT_STATUSES, type ClientOpt, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from './tasks'
 
 type Row = Record<string, unknown>
@@ -698,4 +699,42 @@ export async function taskListOp(table: TaskListTable, op: 'add' | 'update' | 'd
     else if (op === 'update') check(await q.update(data).eq(LIST_ID[table], id))
     else check(await q.delete().eq(LIST_ID[table], id))
   } catch (e) { throw friendlyListError(e) }
+}
+
+// ── To Do : rendez-vous et devis ──────────────────────────────────────────────
+
+export async function listAppointments(): Promise<Appointment[]> {
+  const rows = check(await supabase.from('appointments').select('id, date, time, client, place, subject, notes, appointment_members(user_id)')) as Row[]
+  return rows.map(r => ({
+    id: r.id as string, date: r.date as string, time: (r.time as string | null) ?? null, client: (r.client as string | null) ?? null,
+    place: (r.place as string | null) ?? null, subject: r.subject as string, notes: (r.notes as string | null) ?? null,
+    member_ids: ((r.appointment_members as { user_id: string }[] | null) ?? []).map(m => m.user_id),
+  }))
+}
+
+export async function listQuotes(): Promise<Quote[]> {
+  return check(await supabase.from('quotes').select('id, name, client, status, sent_on, decided_on, notes, created_at')) as Quote[]
+}
+
+const blankToNull = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? (v.trim() || null) : v]))
+
+export async function addTodo(table: 'appointments' | 'quotes', data: Record<string, unknown>, memberId?: string | null): Promise<string> {
+  const rows = check(await supabase.from(table).insert(blankToNull(data)).select('id')) as { id: string }[]
+  const id = rows[0]?.id
+  if (id && memberId && table === 'appointments') check(await supabase.from('appointment_members').insert({ appointment_id: id, user_id: memberId }))
+  return id
+}
+
+export async function updateTodo(table: 'appointments' | 'quotes', id: string, patch: Record<string, unknown>) {
+  check(await supabase.from(table).update(blankToNull(patch)).eq('id', id))
+}
+
+export async function deleteTodo(table: 'appointments' | 'quotes', id: string) {
+  check(await supabase.from(table).delete().eq('id', id))
+}
+
+export async function setAppointmentMembers(id: string, ids: string[]) {
+  check(await supabase.from('appointment_members').delete().eq('appointment_id', id))
+  if (ids.length) check(await supabase.from('appointment_members').insert(ids.map(user_id => ({ appointment_id: id, user_id }))))
 }

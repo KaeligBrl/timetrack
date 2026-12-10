@@ -4,7 +4,7 @@ import { getTasks, getTeam, getTaskLists } from '@/lib/tasks-data'
 import { TasksTable } from '@/components/tasks-table'
 import { clientNames, type TaskStatus } from '@/lib/tasks'
 
-export const metadata: Metadata = { title: 'Tâches' }
+export const metadata: Metadata = { title: 'To Do' }
 
 type SP = { client?: string; moi?: string; etat?: string; terminees?: string }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../lib/api'
+import DateCell from '../components/DateCell'
 import { chipStyle, clientNames, dropPosition, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
 type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
@@ -176,7 +177,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
                   </select>
                 </td>
                 <td>
-                  <input type="date" className={`cell-date${isOverdue(t) ? ' overdue' : ''}`} value={t.due_date ?? ''} onChange={e => update(t, 'due_date', e.target.value)} />
+                  <DateCell value={t.due_date} danger={isOverdue(t)} onChange={v => update(t, 'due_date', v)} />
                 </td>
                 <td>
                   {editing?.id === t.id && editing.field === 'notes'

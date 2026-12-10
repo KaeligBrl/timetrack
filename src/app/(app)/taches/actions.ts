@@ -83,3 +83,41 @@ export async function listAction(fd: FormData): Promise<{ error?: string }> {
   revalidatePath('/taches')
   return error ? { error: friendly(error.message) } : {}
 }
+
+// ── Rendez-vous et devis ────────────────────────────────────────────────────
+const TODO = {
+  appointments: ['date', 'time', 'client', 'place', 'subject', 'notes'],
+  quotes: ['name', 'client', 'status', 'sent_on', 'decided_on', 'notes'],
+} as const
+type TodoTable = keyof typeof TODO
+
+/** Crée / modifie / supprime un rendez-vous ou un devis ; « members » = équipe d'un rendez-vous. */
+export async function todoAction(fd: FormData): Promise<{ id?: string; error?: string }> {
+  const table = fd.get('table') as TodoTable
+  const op = fd.get('op') as 'add' | 'update' | 'delete' | 'members'
+  if (!TODO[table]) return { error: 'Table inconnue' }
+  const raw = JSON.parse((fd.get('data') as string) || '{}') as Record<string, unknown>
+  const data = Object.fromEntries(Object.entries(raw)
+    .filter(([k]) => (TODO[table] as readonly string[]).includes(k))
+    .map(([k, v]) => [k, typeof v === 'string' ? (v.trim() || null) : v]))
+  const id = fd.get('id') as string | null
+  const s = await db()
+  let error: { message: string } | null = null
+  let newId: string | undefined
+  if (op === 'add') {
+    const r = await s.from(table).insert(data).select('id').single()
+    error = r.error; newId = r.data?.id
+    const me = raw.member_id as string | undefined
+    if (!error && newId && me && table === 'appointments') await s.from('appointment_members').insert({ appointment_id: newId, user_id: me })
+  } else if (op === 'update') {
+    error = (await s.from(table).update(data).eq('id', id)).error
+  } else if (op === 'delete') {
+    error = (await s.from(table).delete().eq('id', id)).error
+  } else if (op === 'members' && table === 'appointments') {
+    const ids = (raw.member_ids as string[] | undefined) ?? []
+    await s.from('appointment_members').delete().eq('appointment_id', id)
+    if (ids.length) error = (await s.from('appointment_members').insert(ids.map((user_id) => ({ appointment_id: id, user_id })))).error
+  }
+  revalidatePath('/taches', 'layout')
+  return error ? { error: error.message } : { id: newId }
+}

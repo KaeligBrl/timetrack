@@ -1,0 +1,68 @@
+'use client'
+import { useRef, useState } from 'react'
+import type { Person } from '@/lib/tasks-data'
+
+/** Texte modifiable en place (clic → champ ; Entrée/blur enregistre, Échap annule). */
+export function EditText({ value, onSave, placeholder = '—', list, className = '' }: {
+  value: string | null; onSave: (v: string) => void; placeholder?: string; list?: string; className?: string
+}) {
+  const [editing, setEditing] = useState(false)
+  const done = useRef(false)
+  if (!editing) {
+    return <button type="button" onClick={() => { done.current = false; setEditing(true) }} className={`w-full min-h-7 text-left hover:underline ${className}`}>
+      {value || <span className="opacity-40">{placeholder}</span>}
+    </button>
+  }
+  const finish = (v: string | null) => { if (done.current) return; done.current = true; setEditing(false); if (v !== null && v.trim() !== (value ?? '')) onSave(v.trim()) }
+  return <input autoFocus list={list} defaultValue={value ?? ''} className="h-7 w-full rounded-md border bg-transparent px-2 text-sm"
+    onBlur={(e) => finish(e.target.value)}
+    onKeyDown={(e) => { if (e.key === 'Enter') finish((e.target as HTMLInputElement).value); if (e.key === 'Escape') finish(null) }} />
+}
+
+/** Pastilles d'équipe + menu à cocher. */
+export function TeamCell({ ids, team, onChange }: { ids: string[]; team: Person[]; onChange: (ids: string[]) => void }) {
+  const [open, setOpen] = useState(false)
+  const byId = new Map(team.map((p) => [p.id, p]))
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => setOpen(!open)} className="flex min-h-7 flex-wrap items-center gap-1 text-left">
+        {ids.length === 0 && <span className="text-xs text-muted-foreground">+ Ajouter</span>}
+        {ids.map((id) => {
+          const p = byId.get(id)
+          return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
+            <span className="h-2 w-2 rounded-full" style={{ background: p?.color ?? '#94a3b8' }} />{p?.name.split(' ')[0] ?? '?'}
+          </span>
+        })}
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-30 mt-1 min-w-[200px] rounded-md border bg-popover p-1 shadow-lg" onMouseLeave={() => setOpen(false)}>
+          {team.map((p) => (
+            <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted">
+              <input type="checkbox" checked={ids.includes(p.id)} onChange={() => onChange(ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id])} />
+              <span className="h-2 w-2 rounded-full" style={{ background: p.color ?? '#94a3b8' }} />{p.name}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Bouton supprimer avec confirmation. */
+export function DeleteCell({ onDelete }: { onDelete: () => void }) {
+  const [c, setC] = useState(false)
+  return c ? (
+    <span className="flex items-center gap-2 whitespace-nowrap text-xs">
+      <span className="text-destructive">Supprimer ?</span>
+      <button type="button" className="font-medium text-destructive hover:underline" onClick={() => { setC(false); onDelete() }}>Oui</button>
+      <button type="button" className="text-muted-foreground hover:underline" onClick={() => setC(false)}>Non</button>
+    </span>
+  ) : <button type="button" title="Supprimer" onClick={() => setC(true)} className="text-muted-foreground hover:text-destructive">✕</button>
+}
+
+export function fd(table: string, op: string, id: string | null, data: Record<string, unknown> = {}) {
+  const f = new FormData()
+  f.set('table', table); f.set('op', op); f.set('data', JSON.stringify(data))
+  if (id) f.set('id', id)
+  return f
+}

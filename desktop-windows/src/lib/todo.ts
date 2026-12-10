@@ -1,0 +1,55 @@
+// To Do — rendez-vous et devis : logique pure partagée (copie identique dans desktop-windows/src/lib/todo.ts).
+
+export interface Appointment {
+  id: string
+  date: string
+  time: string | null
+  client: string | null
+  place: string | null
+  subject: string
+  notes: string | null
+  member_ids: string[]
+}
+
+export type QuoteStatus = 'pending' | 'accepted' | 'refused'
+export interface Quote {
+  id: string
+  name: string
+  client: string | null
+  status: QuoteStatus
+  sent_on: string | null
+  decided_on: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const QUOTE_STATUSES: { key: QuoteStatus; label: string; color: string }[] = [
+  { key: 'pending', label: 'En attente', color: '#94a3b8' },
+  { key: 'accepted', label: 'Accepté', color: '#16a34a' },
+  { key: 'refused', label: 'Refusé', color: '#dc2626' },
+]
+
+/** Lieux proposés (comme dans le Sheet) ; texte libre accepté. */
+export const PLACE_SUGGESTIONS = ['☎️ Visio / téléphone', '🅷 Chez nous', '🅰 Chez le client']
+
+/** Heure « HH:MM » (Postgres renvoie « HH:MM:SS »). */
+export const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
+
+/** Rendez-vous à venir (aujourd'hui inclus) triés du plus proche, puis passés du plus récent. */
+export function splitAppointments(list: Appointment[], today: string): { upcoming: Appointment[]; past: Appointment[] } {
+  const key = (a: Appointment) => `${a.date} ${hhmm(a.time) || '99:99'}`
+  const sorted = [...list].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
+  return { upcoming: sorted.filter((a) => a.date >= today), past: sorted.filter((a) => a.date < today).reverse() }
+}
+
+/** Devis en attente d'abord, puis les plus récents. */
+export function sortQuotes(list: Quote[]): Quote[] {
+  const rank = (q: Quote) => (q.status === 'pending' ? 0 : 1)
+  return [...list].sort((a, b) => rank(a) - rank(b) || (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))
+}
+
+export function quoteStats(list: Quote[]): Record<QuoteStatus, number> {
+  const r: Record<QuoteStatus, number> = { pending: 0, accepted: 0, refused: 0 }
+  for (const q of list) r[q.status]++
+  return r
+}

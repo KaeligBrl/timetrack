@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { chipStyle, dropPosition, filterTasks, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
+import { DateCell } from '@/components/date-cell'
 import {
   createTaskAction, updateTaskAction, setTaskMembersAction, deleteTaskAction,
 } from '@/app/(app)/taches/actions'
@@ -199,8 +200,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                   </select>
                 </td>
                 <td className="px-3 py-1.5">
-                  <input type="date" value={t.due_date ?? ''} onChange={(e) => update(t, 'due_date', e.target.value)}
-                    className={`h-7 rounded-md border bg-transparent px-1 text-xs ${isOverdue(t) ? 'border-destructive font-semibold text-destructive' : ''}`} />
+                  <DateCell value={t.due_date} danger={isOverdue(t)} onChange={(v) => update(t, 'due_date', v)} />
                 </td>
                 <td className="px-3 py-1.5 text-muted-foreground">
                   {editing?.id === t.id && editing.field === 'notes'

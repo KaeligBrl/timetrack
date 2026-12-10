@@ -42,3 +42,17 @@ export async function getTaskLists(supabase: unknown): Promise<TaskLists> {
     clients,
   }
 }
+
+export async function getAppointments(supabase: unknown): Promise<import('@/lib/todo').Appointment[]> {
+  const { data } = await db(supabase).from('appointments')
+    .select('id, date, time, client, place, subject, notes, appointment_members(user_id)')
+  return ((data ?? []) as any[]).map((r) => ({
+    id: r.id, date: r.date, time: r.time, client: r.client, place: r.place, subject: r.subject, notes: r.notes,
+    member_ids: ((r.appointment_members ?? []) as { user_id: string }[]).map((m) => m.user_id),
+  }))
+}
+
+export async function getQuotes(supabase: unknown): Promise<import('@/lib/todo').Quote[]> {
+  const { data } = await db(supabase).from('quotes').select('id, name, client, status, sent_on, decided_on, notes, created_at')
+  return (data ?? []) as import('@/lib/todo').Quote[]
+}

@@ -19,7 +19,7 @@ export function ModuleSwitch() {
   return (
     <div className="flex rounded-md bg-muted p-0.5">
       <button type="button" className={cls(!onTasks)} onClick={() => go('timer')}>⏱ Timer</button>
-      <button type="button" className={cls(onTasks)} onClick={() => go('tasks')}>✅ Tâches</button>
+      <button type="button" className={cls(onTasks)} onClick={() => go('tasks')}>✅ To Do</button>
     </div>
   )
 }
@@ -36,6 +36,8 @@ export function TasksNav({ clients }: { clients: { name: string; open: number }[
     <>
       <Link href="/taches" className={linkClass}>Toutes les tâches</Link>
       <Link href="/taches?moi=1" className={linkClass}>Mes tâches</Link>
+      <Link href="/taches/rdv" className={linkClass}>Rendez-vous</Link>
+      <Link href="/taches/devis" className={linkClass}>Devis</Link>
       <Link href="/taches/listes" className={linkClass}>Listes</Link>
       <div className="pt-2">
         <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">Clients</p>

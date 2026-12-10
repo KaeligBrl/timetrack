@@ -31,8 +31,8 @@ export default function AccueilPage() {
         </button>
         <button type="button" className={card} onClick={() => go('tasks')}>
           <span className="text-5xl">✅</span>
-          <span className="text-lg font-semibold">Tâches</span>
-          <span className="text-sm text-muted-foreground">La liste des choses à faire de l&apos;équipe</span>
+          <span className="text-lg font-semibold">To Do</span>
+          <span className="text-sm text-muted-foreground">Tâches, rendez-vous et devis de l&apos;équipe</span>
         </button>
       </div>
     </div>

@@ -1,0 +1,24 @@
+import { describe, it, expect } from 'vitest'
+import { splitAppointments, sortQuotes, quoteStats, hhmm, type Appointment, type Quote } from './todo'
+
+const a = (o: Partial<Appointment>): Appointment => ({ id: 'x', date: '2026-12-10', time: null, client: null, place: null, subject: 'R', notes: null, member_ids: [], ...o })
+const q = (o: Partial<Quote>): Quote => ({ id: 'x', name: 'D', client: null, status: 'pending', sent_on: null, decided_on: null, notes: null, created_at: '2026-12-01T00:00:00Z', ...o })
+
+describe('todo', () => {
+  it('sépare rdv à venir et passés', () => {
+    const r = splitAppointments([a({ id: 'p', date: '2026-12-01' }), a({ id: 'l', date: '2026-12-12', time: '07:00:00' }), a({ id: 't', date: '2026-12-10', time: '14:30:00' }), a({ id: 's', date: '2026-12-10', time: '09:00:00' })], '2026-12-10')
+    expect(r.upcoming.map((x) => x.id)).toEqual(['s', 't', 'l'])
+    expect(r.past.map((x) => x.id)).toEqual(['p'])
+  })
+  it('rdv sans heure après ceux avec heure le même jour', () => {
+    expect(splitAppointments([a({ id: 'n' }), a({ id: 'h', time: '18:00' })], '2026-12-01').upcoming.map((x) => x.id)).toEqual(['h', 'n'])
+  })
+  it('devis en attente d’abord puis récents', () => {
+    const r = sortQuotes([q({ id: 'old', status: 'accepted', created_at: '2026-01-01' }), q({ id: 'new', status: 'refused', created_at: '2026-06-01' }), q({ id: 'p', created_at: '2025-01-01' })])
+    expect(r.map((x) => x.id)).toEqual(['p', 'new', 'old'])
+  })
+  it('compte les devis par statut', () => {
+    expect(quoteStats([q({}), q({ status: 'accepted' }), q({ status: 'accepted' })])).toEqual({ pending: 1, accepted: 2, refused: 0 })
+  })
+  it('heure courte', () => { expect(hhmm('07:00:00')).toBe('07:00'); expect(hhmm(null)).toBe('') })
+})

@@ -18,6 +18,8 @@ import TrayTimer from './components/TrayTimer'
 import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
 import TaskListsPage from './pages/TaskListsPage'
+import AppointmentsPage from './pages/AppointmentsPage'
+import QuotesPage from './pages/QuotesPage'
 import { openByClient } from './lib/tasks'
 
 const MODULE_KEY = 'shebam_module'
@@ -32,6 +34,8 @@ type View =
   | { type: 'home' }
   | { type: 'tasks'; mine?: boolean; client?: string | null }
   | { type: 'task-lists' }
+  | { type: 'appointments' }
+  | { type: 'quotes' }
   | { type: 'timer' }
   | { type: 'profile' }
   | { type: 'settings' }
@@ -68,7 +72,7 @@ function MainWindow() {
     try { m = localStorage.getItem(MODULE_KEY) } catch { /* */ }
     return m === 'tasks' ? { type: 'tasks' } : m === 'timer' ? { type: 'dashboard' } : { type: 'home' }
   })
-  const tasksMode = view.type === 'tasks' || view.type === 'task-lists'
+  const tasksMode = view.type === 'tasks' || view.type === 'task-lists' || view.type === 'appointments' || view.type === 'quotes'
   const [taskNav, setTaskNav] = useState(0)
   function goModule(m: 'timer' | 'tasks') {
     try { localStorage.setItem(MODULE_KEY, m) } catch { /* */ }
@@ -188,13 +192,15 @@ function MainWindow() {
         <nav className="sidebar-nav">
           <div className="module-switch">
             <button className={!tasksMode && view.type !== 'home' ? 'on' : ''} onClick={() => goModule('timer')}>⏱ Timer</button>
-            <button className={tasksMode ? 'on' : ''} onClick={() => goModule('tasks')}>✅ Tâches</button>
+            <button className={tasksMode ? 'on' : ''} onClick={() => goModule('tasks')}>✅ To Do</button>
           </div>
           {tasksMode ? (
             <>
               <div className="nav-section">
                 <NavItem icon="☰" label="Toutes les tâches" active={view.type === 'tasks' && !view.mine && !view.client} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks' }) }} />
                 <NavItem icon="◉" label="Mes tâches" active={view.type === 'tasks' && !!view.mine} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', mine: true }) }} />
+                <NavItem icon="◷" label="Rendez-vous" active={view.type === 'appointments'} onClick={() => setView({ type: 'appointments' })} />
+                <NavItem icon="€" label="Devis" active={view.type === 'quotes'} onClick={() => setView({ type: 'quotes' })} />
                 <NavItem icon="≡" label="Listes" active={view.type === 'task-lists'} onClick={() => setView({ type: 'task-lists' })} />
               </div>
               <div className="nav-section">
@@ -275,11 +281,13 @@ function MainWindow() {
             <h1>Où veux-tu aller ?</h1>
             <div className="home-choice">
               <button className="home-card" onClick={() => goModule('timer')}><span className="big">⏱</span><strong>Timer</strong><span className="muted small">Suivre le temps passé sur les projets clients</span></button>
-              <button className="home-card" onClick={() => goModule('tasks')}><span className="big">✅</span><strong>Tâches</strong><span className="muted small">La liste des choses à faire de l'équipe</span></button>
+              <button className="home-card" onClick={() => goModule('tasks')}><span className="big">✅</span><strong>To Do</strong><span className="muted small">Tâches, rendez-vous et devis de l'équipe</span></button>
             </div>
           </div>
         )}
         {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.client ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.client ?? null} onChanged={loadTaskClients} onOpenLists={() => setView({ type: 'task-lists' })} />}
+        {view.type === 'appointments' && <AppointmentsPage />}
+        {view.type === 'quotes' && <QuotesPage />}
         {view.type === 'task-lists' && <TaskListsPage onBack={() => setView({ type: 'tasks' })} />}
         {view.type === 'dashboard' && (
           <Dashboard
