@@ -436,3 +436,10 @@ select.input { padding-right: 4px; }
 .lists-row input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
 .lists-chip { padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
 .lists-add { display: flex; gap: 8px; padding: 8px 14px; }
+.tasks-table tr.drop-after td { box-shadow: inset 0 -3px 0 var(--accent); }
+.tasks-table tr.drop-over td { box-shadow: inset 0 3px 0 var(--accent); }
+.tasks-table tr.dragging td { background: var(--control); }
+.tasks-table tbody tr { cursor: grab; }
+.nav-section-toggle { display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; }
+.nav-section-toggle .chevron { display: inline-block; transition: transform .15s; }
+.nav-section-toggle .chevron.open { transform: rotate(90deg); }

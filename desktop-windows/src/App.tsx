@@ -75,6 +75,8 @@ function MainWindow() {
   })
   const tasksMode = view.type === 'tasks' || view.type === 'task-lists' || view.type === 'appointments' || view.type === 'quotes'
   const [taskNav, setTaskNav] = useState(0)
+  const [clientsOpen, setClientsOpen] = useState(() => { try { return localStorage.getItem('shebam_todo_clients_open') === '1' } catch { return false } })
+  const toggleClients = () => setClientsOpen(o => { try { localStorage.setItem('shebam_todo_clients_open', o ? '0' : '1') } catch { /* */ } return !o })
   function goModule(m: 'timer' | 'tasks') {
     try { localStorage.setItem(MODULE_KEY, m) } catch { /* */ }
     setView(m === 'tasks' ? { type: 'tasks' } : { type: 'dashboard' })
@@ -206,10 +208,14 @@ function MainWindow() {
                 <NavItem icon="≡" label="Listes" active={view.type === 'task-lists'} onClick={() => setView({ type: 'task-lists' })} />
               </div>
               <div className="nav-section">
-                <div className="nav-section-title">Clients</div>
+                <button className="nav-section-title nav-section-toggle" aria-expanded={clientsOpen} onClick={toggleClients}>
+                  <span className={`chevron${clientsOpen ? ' open' : ''}`}>▸</span> Clients ({taskClients.length})
+                </button>
+                {clientsOpen && (<>
                 {taskClients.length === 0 ? <div className="nav-hint">Aucune tâche ouverte</div> : taskClients.map(c => (
                   <NavItem key={c.name} icon="▰" label={`${c.name} (${c.open})`} active={view.type === 'tasks' && view.client === c.name} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', client: c.name }) }} />
                 ))}
+                </>)}
               </div>
             </>
           ) : (<>

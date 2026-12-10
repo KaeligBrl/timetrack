@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, chipStyle, nextPrioValue, positionBetween, dropPosition, type Task } from './tasks'
+import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, chipStyle, nextPrioValue, positionBetween, dropPosition, dropPositionAt, type Task } from './tasks'
 
 let n = 0
 const t = (o: Partial<Task> = {}): Task => ({
@@ -65,5 +65,12 @@ describe('tasks', () => {
     expect(dropPosition(list, 'c', 'b')).toBe(1.5)
     expect(dropPosition(list, 'c', 'a')).toBe(0)
     expect(dropPosition(list, 'a', 'a')).toBeNull()
+  })
+  it('déposer avant ou après une ligne', () => {
+    const list = [t({ id: 'a', position: 1 }), t({ id: 'b', position: 2 }), t({ id: 'c', position: 3 })]
+    expect(dropPositionAt(list, 'a', 'c', true)).toBe(4)
+    expect(dropPositionAt(list, 'a', 'b', true)).toBe(2.5)
+    expect(dropPositionAt(list, 'c', 'a', false)).toBe(0)
+    expect(dropPositionAt(list, 'b', 'b', true)).toBeNull()
   })
 })

@@ -117,6 +117,18 @@ export function dropPosition(list: Task[], dragId: string, targetId: string): nu
   return positionBetween(rest[i - 1]?.position ?? null, rest[i].position ?? i)
 }
 
+/** Nouvelle position quand `dragId` est déposé avant (after=false) ou après (after=true) `targetId`. */
+export function dropPositionAt(list: Task[], dragId: string, targetId: string, after: boolean): number | null {
+  if (dragId === targetId) return null
+  const rest = list.filter((t) => t.id !== dragId)
+  const i = rest.findIndex((t) => t.id === targetId)
+  if (i < 0) return null
+  const pos = (k: number) => rest[k]?.position ?? k
+  return after
+    ? positionBetween(pos(i), i + 1 < rest.length ? pos(i + 1) : null)
+    : positionBetween(i > 0 ? pos(i - 1) : null, pos(i))
+}
+
 /** Date locale du jour au format AAAA-MM-JJ. */
 export function todayIso(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

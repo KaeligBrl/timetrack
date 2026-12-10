@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { chipStyle, dropPosition, filterTasks, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
+import { chipStyle, dropPositionAt, filterTasks, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
 import { DateCell } from '@/components/date-cell'
+import { useRowReorder } from '@/lib/useRowReorder'
 import {
   createTaskAction, updateTaskAction, setTaskMembersAction, deleteTaskAction,
 } from '@/app/(app)/taches/actions'
@@ -28,8 +29,6 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
   const [editing, setEditing] = useState<{ id: string; field: 'subject' | 'notes' } | null>(null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   const [teamOpen, setTeamOpen] = useState<string | null>(null)
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [overId, setOverId] = useState<string | null>(null)
 
   useEffect(() => setTasks(initial), [initial])
   useEffect(() => {
@@ -43,6 +42,12 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
   const visible = sortTasks(filterTasks(tasks, {
     memberId: filter.mine ? currentUserId : null, client: filter.client, status: filter.status, showDone: filter.showDone,
   }))
+
+  const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
+    const pos = dropPositionAt(visible, dragId, targetId, after)
+    const dragged = tasks.find((x) => x.id === dragId)
+    if (dragged && pos !== null) update(dragged, 'position', String(pos))
+  })
 
   function setParam(patch: Record<string, string | null>) {
     const p = new URLSearchParams(window.location.search)
@@ -142,20 +147,10 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
               <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">Aucune tâche ici.</td></tr>
             )}
             {visible.map((t) => (
-              <tr key={t.id}
-                onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(t.id) } }}
-                onDragLeave={() => setOverId((o) => (o === t.id ? null : o))}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  const id = dragId; setDragId(null); setOverId(null)
-                  const pos = id ? dropPosition(visible, id, t.id) : null
-                  const dragged = id ? tasks.find((x) => x.id === id) : null
-                  if (dragged && pos !== null) update(dragged, 'position', String(pos))
-                }}
-                className={`border-b last:border-0 ${t.status === 'done' ? 'opacity-60' : ''} ${dragId === t.id ? 'opacity-40' : ''} ${overId === t.id && dragId !== t.id ? 'border-t-2 border-t-primary' : ''}`}>
+              <tr key={t.id} data-row-id={t.id} onPointerDown={(e) => startDrag(e, t.id)}
+                className={`border-b last:border-0 ${t.status === 'done' ? 'opacity-60' : ''} ${drag?.id === t.id ? 'bg-muted opacity-50' : ''} ${drag && drag.overId === t.id && drag.id !== t.id ? (drag.after ? 'shadow-[inset_0_-3px_0_hsl(var(--primary))]' : 'shadow-[inset_0_3px_0_hsl(var(--primary))]') : ''}`}>
                 <td className="pl-2">
-                  <span draggable onDragStart={(e) => { setDragId(t.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDragId(null); setOverId(null) }}
-                    title="Glisser pour déplacer" className="cursor-grab select-none text-muted-foreground hover:text-foreground">⋮⋮</span>
+                  <span data-drag-handle title="Maintenir et glisser pour déplacer la ligne" className="cursor-grab select-none px-1 text-muted-foreground hover:text-foreground">⋮⋮</span>
                 </td>
                 <td className="px-3 py-1.5">
                   <input list="task-clients" defaultValue={t.client ?? ''} key={t.client ?? ''} placeholder="—"

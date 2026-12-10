@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import DateCell from '../components/DateCell'
-import { chipStyle, clientNames, dropPosition, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
+import { useRowReorder } from '../lib/useRowReorder'
+import { chipStyle, clientNames, dropPositionAt, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
 type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
 
@@ -23,8 +24,6 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
   const [teamOpen, setTeamOpen] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   const [lists, setLists] = useState<api.TaskLists>({ statuses: DEFAULT_STATUSES, prios: DEFAULT_PRIOS, clients: [] })
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [overId, setOverId] = useState<string | null>(null)
 
   useEffect(() => { setMine(!!memberId) }, [memberId])
   useEffect(() => { setClient(clientId) }, [clientId])
@@ -51,6 +50,11 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
   const clients = useMemo(() => [...new Set([...lists.clients.map(c => c.name), ...clientNames(tasks)])].sort((a, b) => a.localeCompare(b, 'fr')), [tasks, lists])
   const personById = useMemo(() => new Map(team.map(p => [p.id, p])), [team])
   const visible = sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, showDone }))
+  const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
+    const pos = dropPositionAt(visible, dragId, targetId, after)
+    const dragged = tasks.find(x => x.id === dragId)
+    if (dragged && pos !== null) update(dragged, 'position', String(pos))
+  })
 
   async function guard(fn: () => Promise<void>) {
     try { await fn(); onChanged?.() } catch (e) { setError(e instanceof Error ? e.message : String(e)); load() }
@@ -123,21 +127,10 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
           <tbody>
             {!loading && visible.length === 0 && <tr><td colSpan={9} className="muted center" style={{ padding: 32 }}>Aucune tâche ici.</td></tr>}
             {visible.map(t => (
-              <tr key={t.id}
-                onDragOver={e => { if (dragId) { e.preventDefault(); setOverId(t.id) } }}
-                onDragLeave={() => setOverId(o => (o === t.id ? null : o))}
-                onDrop={e => {
-                  e.preventDefault()
-                  const id = dragId; setDragId(null); setOverId(null)
-                  const pos = id ? dropPosition(visible, id, t.id) : null
-                  const dragged = id ? tasks.find(x => x.id === id) : null
-                  if (dragged && pos !== null) update(dragged, 'position', String(pos))
-                }}
-                className={[t.status === 'done' ? 'done' : '', dragId === t.id ? 'dragging' : '', overId === t.id && dragId !== t.id ? 'drop-over' : ''].join(' ')}>
+              <tr key={t.id} data-row-id={t.id} onPointerDown={e => startDrag(e, t.id)}
+                className={[t.status === 'done' ? 'done' : '', drag?.id === t.id ? 'dragging' : '', drag && drag.overId === t.id && drag.id !== t.id ? (drag.after ? 'drop-after' : 'drop-over') : ''].join(' ')}>
                 <td>
-                  <span className="drag-handle" draggable title="Glisser pour déplacer"
-                    onDragStart={e => { setDragId(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id) }}
-                    onDragEnd={() => { setDragId(null); setOverId(null) }}>⋮⋮</span>
+                  <span className="drag-handle" data-drag-handle title="Maintenir et glisser pour déplacer la ligne">⋮⋮</span>
                 </td>
                 <td>
                   <input className="cell-input input" list="task-clients" style={{ width: 150 }} key={t.client ?? ''} defaultValue={t.client ?? ''} placeholder="—"
