@@ -26,8 +26,9 @@ const values = rows.map((r) => `(${q(r.client)}, ${q(r.subject)}, ARRAY[${r.team
 
 console.log(`-- Import TODO Shebam (${rows.length} lignes) — généré par scripts/import-todo.mjs
 BEGIN;
-CREATE TEMP TABLE todo_import (client text, subject text, team text[], status text, priority smallint, due date, notes text) ON COMMIT DROP;
-INSERT INTO todo_import VALUES
+DROP TABLE IF EXISTS public.todo_import;
+CREATE TABLE public.todo_import (client text, subject text, team text[], status text, priority smallint, due date, notes text);
+INSERT INTO public.todo_import VALUES
   ${values.join(',\n  ')};
 
 -- Clients : on réutilise l'existant (même nom sans accents/casse), sinon on le crée sans membre côté timer.
@@ -35,7 +36,7 @@ INSERT INTO todo_import VALUES
 INSERT INTO public.projects (name, status, created_by)
 SELECT DISTINCT ON (public.project_slug_base(i.client)) i.client, 'active',
        (SELECT id FROM public.profiles WHERE public.project_slug_base(first_name) = 'kaelig' LIMIT 1)
-  FROM todo_import i
+  FROM public.todo_import i
  WHERE i.client IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM public.projects p WHERE public.project_slug_base(p.name) = public.project_slug_base(i.client));
 
@@ -45,7 +46,7 @@ WITH ins AS (
   SELECT (SELECT p.id FROM public.projects p WHERE public.project_slug_base(p.name) = public.project_slug_base(i.client) ORDER BY p.created_at LIMIT 1),
          i.subject, i.status, i.priority, i.due,
          NULLIF(concat_ws(' · ', i.notes, CASE WHEN cardinality(missing.names) > 0 THEN 'Équipe Sheet : ' || array_to_string(missing.names, ', ') END), '')
-    FROM todo_import i
+    FROM public.todo_import i
     CROSS JOIN LATERAL (
       SELECT coalesce(array_agg(n), '{}') AS names FROM unnest(i.team) n
        WHERE NOT EXISTS (SELECT 1 FROM public.profiles pr WHERE public.project_slug_base(pr.first_name) = public.project_slug_base(n))
@@ -55,12 +56,13 @@ WITH ins AS (
 INSERT INTO public.task_members (task_id, user_id)
 SELECT DISTINCT ins.id, pr.id
   FROM ins
-  JOIN todo_import i ON i.subject = ins.subject
+  JOIN public.todo_import i ON i.subject = ins.subject
    AND (SELECT p.id FROM public.projects p WHERE public.project_slug_base(p.name) = public.project_slug_base(i.client) ORDER BY p.created_at LIMIT 1) IS NOT DISTINCT FROM ins.client_id
   CROSS JOIN LATERAL unnest(i.team) n
   JOIN public.profiles pr ON public.project_slug_base(pr.first_name) = public.project_slug_base(n);
 
 -- Contrôle : prénoms du Sheet sans compte
-SELECT DISTINCT n AS prenom_sans_compte FROM todo_import, unnest(team) n
+SELECT DISTINCT n AS prenom_sans_compte FROM public.todo_import, unnest(team) n
  WHERE NOT EXISTS (SELECT 1 FROM public.profiles pr WHERE public.project_slug_base(pr.first_name) = public.project_slug_base(n));
+DROP TABLE public.todo_import;
 COMMIT;`)
