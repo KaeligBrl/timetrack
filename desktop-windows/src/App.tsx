@@ -17,6 +17,7 @@ import ChangelogModal from './components/ChangelogModal'
 import TrayTimer from './components/TrayTimer'
 import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
+import { useTodoLive } from './lib/useTodoLive'
 import TaskListsPage from './pages/TaskListsPage'
 import AppointmentsPage from './pages/AppointmentsPage'
 import QuotesPage from './pages/QuotesPage'
@@ -85,6 +86,7 @@ function MainWindow() {
     } catch { /* hors ligne */ }
   }, [])
   useEffect(() => { if (tasksMode) loadTaskClients() }, [tasksMode, loadTaskClients])
+  useTodoLive(() => { if (tasksMode) loadTaskClients() })
   const [projects, setProjects] = useState<Project[]>([])
   const [loadingProjects, setLoadingProjects] = useState(true)
   const [userName, setUserName] = useState('Mon profil')

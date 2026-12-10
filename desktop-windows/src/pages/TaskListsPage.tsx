@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
+import { useTodoLive } from '../lib/useTodoLive'
 import { DONE, chipStyle, nextPrioValue, type Task } from '../lib/tasks'
 
 type Row = { id: string; label: string; color: string; locked?: boolean; used: number }
@@ -16,6 +17,7 @@ export default function TaskListsPage({ onBack }: { onBack: () => void }) {
       setLists(l); setTasks(t)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }, [])
+  useTodoLive(load)
   useEffect(() => { load() }, [load])
 
   async function run(table: api.TaskListTable, op: 'add' | 'update' | 'delete', id: string | null, data: Record<string, unknown> = {}) {

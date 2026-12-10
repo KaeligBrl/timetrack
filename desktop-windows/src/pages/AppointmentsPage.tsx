@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
+import { useTodoLive } from '../lib/useTodoLive'
 import { todayIso } from '../lib/tasks'
 import { PLACE_SUGGESTIONS, hhmm, splitAppointments, type Appointment } from '../lib/todo'
 import DateCell from '../components/DateCell'
@@ -19,6 +20,7 @@ export default function AppointmentsPage() {
       setItems(a); setTeam(p); setClients(l.clients.map(c => c.name)); setMe(uid); setError(null)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }, [])
+  useTodoLive(load)
   useEffect(() => { load(); const f = () => load(); window.addEventListener('focus', f); return () => window.removeEventListener('focus', f) }, [load])
 
   async function guard(fn: () => Promise<unknown>) { try { await fn() } catch (e) { setError(e instanceof Error ? e.message : String(e)); load() } }

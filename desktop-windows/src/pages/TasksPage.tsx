@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../lib/api'
+import { useTodoLive } from '../lib/useTodoLive'
 import DateCell from '../components/DateCell'
 import { chipStyle, clientNames, dropPosition, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
@@ -38,6 +39,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
       setLoading(false)
     }
   }, [])
+  useTodoLive(load)
 
   useEffect(() => {
     load()
