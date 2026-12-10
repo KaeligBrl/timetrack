@@ -22,7 +22,7 @@ export async function getTasks(supabase: unknown): Promise<Task[]> {
 }
 
 export async function getAllClients(supabase: unknown): Promise<ClientLite[]> {
-  const { data } = await db(supabase).rpc('list_all_clients')
+  const { data } = await db(supabase).rpc('list_task_clients')
   return ((data ?? []) as any[]).map((c) => ({ id: c.id, name: c.name, color: c.color ?? null }))
 }
 

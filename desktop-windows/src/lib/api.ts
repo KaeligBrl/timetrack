@@ -630,7 +630,7 @@ export async function listTasks(): Promise<Task[]> {
 }
 
 export async function listAllClients(): Promise<TaskClient[]> {
-  const data = await rpcFetch('list_all_clients', {})
+  const data = await rpcFetch('list_task_clients', {})
   return ((data ?? []) as Row[]).map(c => ({ id: c.id as string, name: c.name as string, color: (c.color as string | null) ?? null }))
 }
 
