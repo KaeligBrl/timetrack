@@ -35,7 +35,7 @@ INSERT INTO public.todo_import VALUES
 -- created_by = le compte de Kaëlig (création faite depuis l'éditeur SQL, sans utilisateur connecté).
 INSERT INTO public.projects (name, status, created_by)
 SELECT DISTINCT ON (public.project_slug_base(i.client)) i.client, 'active',
-       (SELECT id FROM public.profiles WHERE public.project_slug_base(first_name) = 'kaelig' LIMIT 1)
+       (SELECT id FROM public.profiles WHERE public.project_slug_base(normalize(first_name, NFC)) = 'kaelig' LIMIT 1)
   FROM public.todo_import i
  WHERE i.client IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM public.projects p WHERE public.project_slug_base(p.name) = public.project_slug_base(i.client));
@@ -49,7 +49,7 @@ WITH ins AS (
     FROM public.todo_import i
     CROSS JOIN LATERAL (
       SELECT coalesce(array_agg(n), '{}') AS names FROM unnest(i.team) n
-       WHERE NOT EXISTS (SELECT 1 FROM public.profiles pr WHERE public.project_slug_base(pr.first_name) = public.project_slug_base(n))
+       WHERE NOT EXISTS (SELECT 1 FROM public.profiles pr WHERE public.project_slug_base(normalize(coalesce(nullif(pr.first_name, ''), split_part(pr.full_name, ' ', 1), ''), NFC)) = public.project_slug_base(normalize(n, NFC)))
     ) missing
   RETURNING id, subject, client_id
 )
@@ -59,10 +59,10 @@ SELECT DISTINCT ins.id, pr.id
   JOIN public.todo_import i ON i.subject = ins.subject
    AND (SELECT p.id FROM public.projects p WHERE public.project_slug_base(p.name) = public.project_slug_base(i.client) ORDER BY p.created_at LIMIT 1) IS NOT DISTINCT FROM ins.client_id
   CROSS JOIN LATERAL unnest(i.team) n
-  JOIN public.profiles pr ON public.project_slug_base(pr.first_name) = public.project_slug_base(n);
+  JOIN public.profiles pr ON public.project_slug_base(normalize(coalesce(nullif(pr.first_name, ''), split_part(pr.full_name, ' ', 1), ''), NFC)) = public.project_slug_base(normalize(n, NFC));
 
 -- Contrôle : prénoms du Sheet sans compte
 SELECT DISTINCT n AS prenom_sans_compte FROM public.todo_import, unnest(team) n
- WHERE NOT EXISTS (SELECT 1 FROM public.profiles pr WHERE public.project_slug_base(pr.first_name) = public.project_slug_base(n));
+ WHERE NOT EXISTS (SELECT 1 FROM public.profiles pr WHERE public.project_slug_base(normalize(coalesce(nullif(pr.first_name, ''), split_part(pr.full_name, ' ', 1), ''), NFC)) = public.project_slug_base(normalize(n, NFC)));
 DROP TABLE public.todo_import;
 COMMIT;`)
