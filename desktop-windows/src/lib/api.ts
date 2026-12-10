@@ -89,8 +89,9 @@ export async function getProjects(): Promise<Project[]> {
   // Seulement les clients dont je suis membre (comme le web) : un client créé
   // depuis la liste des tâches n'apparaît pas dans le timer de son créateur.
   const uid = await getUserId()
+  if (!uid) return []
   const rows = check(await supabase.from('projects').select(`${PROJECT_COLS}, me:project_members!inner(user_id)`)
-    .eq('me.user_id', uid ?? '').in('status', ['active', 'completed']).order('name')) as (Project & { me?: unknown })[]
+    .eq('me.user_id', uid).in('status', ['active', 'completed']).order('name')) as (Project & { me?: unknown })[]
   return rows.map(({ me: _me, ...p }) => p as Project)
 }
 

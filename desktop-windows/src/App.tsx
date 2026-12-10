@@ -66,6 +66,7 @@ function MainWindow() {
     return m === 'tasks' ? { type: 'tasks' } : m === 'timer' ? { type: 'dashboard' } : { type: 'home' }
   })
   const tasksMode = view.type === 'tasks'
+  const [taskNav, setTaskNav] = useState(0)
   function goModule(m: 'timer' | 'tasks') {
     try { localStorage.setItem(MODULE_KEY, m) } catch { /* */ }
     setView(m === 'tasks' ? { type: 'tasks' } : { type: 'dashboard' })
@@ -192,13 +193,13 @@ function MainWindow() {
           {tasksMode ? (
             <>
               <div className="nav-section">
-                <NavItem icon="☰" label="Toutes les tâches" active={!view.mine && !view.clientId} onClick={() => setView({ type: 'tasks' })} />
-                <NavItem icon="◉" label="Mes tâches" active={!!view.mine} onClick={() => setView({ type: 'tasks', mine: true })} />
+                <NavItem icon="☰" label="Toutes les tâches" active={!view.mine && !view.clientId} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks' }) }} />
+                <NavItem icon="◉" label="Mes tâches" active={!!view.mine} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', mine: true }) }} />
               </div>
               <div className="nav-section">
                 <div className="nav-section-title">Clients</div>
                 {taskClients.length === 0 ? <div className="nav-hint">Aucune tâche ouverte</div> : taskClients.map(c => (
-                  <NavItem key={c.id} icon="▰" iconColor={c.color} label={`${c.name} (${c.open})`} active={view.clientId === c.id} onClick={() => setView({ type: 'tasks', clientId: c.id })} />
+                  <NavItem key={c.id} icon="▰" iconColor={c.color} label={`${c.name} (${c.open})`} active={view.clientId === c.id} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', clientId: c.id }) }} />
                 ))}
               </div>
             </>
@@ -277,7 +278,7 @@ function MainWindow() {
             </div>
           </div>
         )}
-        {view.type === 'tasks' && <TasksPage memberId={view.mine ? '__me__' : null} clientId={view.clientId ?? null} onChanged={loadTaskClients} />}
+        {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.clientId ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.clientId ?? null} onChanged={loadTaskClients} />}
         {view.type === 'dashboard' && (
           <Dashboard
             projects={projects}

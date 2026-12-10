@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from 'next/server'
  * Middleware: refresh Supabase auth tokens and enforce route protection.
  *
  * Rules:
- * - Public routes (/login, /signup): redirect to /dashboard when session exists.
+ * - Public routes (/login, /signup): redirect to /accueil when session exists.
  * - Protected routes (/ and everything under /(app)): redirect to /login when no session.
  */
 export async function middleware(request: NextRequest) {
@@ -56,7 +56,7 @@ export async function middleware(request: NextRequest) {
   // Redirect authenticated users away from auth pages
   if (user && isPublicAuthRoute) {
     const url = request.nextUrl.clone()
-    url.pathname = '/dashboard'
+    url.pathname = '/accueil'
     return NextResponse.redirect(url)
   }
 
