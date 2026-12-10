@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère les notes de version SheTime à partir des commits (Conventional Commits).
+"""Génère les notes de version She’app à partir des commits (Conventional Commits).
 
 Usage : release_notes.py <tag_précédent|""> <ref_courante>
 Écrit le Markdown sur la sortie standard.

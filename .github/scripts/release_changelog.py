@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Notes de version SheTime, calculées depuis le commit réellement compilé.
+"""Notes de version She’app, calculées depuis le commit réellement compilé.
 
 La version 0.2.N correspond au run N du workflow : son commit est le `head_sha`
 de ce run. On n'utilise donc pas les tags Git (les anciens pointaient sur `main`

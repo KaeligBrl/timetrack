@@ -107,7 +107,7 @@ fn set_tray_timer(
     let label = MenuItem::with_id(&app, "label", tooltip.clone().unwrap_or_default(), false, None::<&str>).map_err(err)?;
     let toggle = MenuItem::with_id(&app, "toggle", if paused { "Reprendre" } else { "Pause" }, true, None::<&str>).map_err(err)?;
     let stop = MenuItem::with_id(&app, "stop", "Arrêter le chrono", true, None::<&str>).map_err(err)?;
-    let open = MenuItem::with_id(&app, "open", "Ouvrir SheTime", true, None::<&str>).map_err(err)?;
+    let open = MenuItem::with_id(&app, "open", "Ouvrir She’app", true, None::<&str>).map_err(err)?;
     let sep1 = PredefinedMenuItem::separator(&app).map_err(err)?;
     let sep2 = PredefinedMenuItem::separator(&app).map_err(err)?;
     let menu = Menu::with_items(&app, &[&label, &sep1, &toggle, &stop, &sep2, &open]).map_err(err)?;
