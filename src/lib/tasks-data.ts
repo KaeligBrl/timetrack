@@ -1,4 +1,4 @@
-import type { Task, TaskStatus } from '@/lib/tasks'
+import { DEFAULT_PRIOS, DEFAULT_STATUSES, type ClientOpt, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = { from: (t: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any }
@@ -11,11 +11,11 @@ export const personName = (p: { first_name?: string | null; last_name?: string |
 
 export async function getTasks(supabase: unknown): Promise<Task[]> {
   const { data } = await db(supabase).from('tasks')
-    .select('id, client, subject, status, priority, due_date, notes, created_at, completed_at, task_members(user_id)')
+    .select('id, client, subject, status, priority, due_date, notes, created_at, completed_at, position, task_members(user_id)')
   return ((data ?? []) as any[]).map((r) => ({
     id: r.id, client: r.client ?? null, subject: r.subject, status: r.status as TaskStatus,
-    priority: r.priority as 1 | 2 | 3, due_date: r.due_date, notes: r.notes,
-    created_at: r.created_at, completed_at: r.completed_at,
+    priority: Number(r.priority), due_date: r.due_date, notes: r.notes,
+    created_at: r.created_at, completed_at: r.completed_at, position: r.position ?? null,
     member_ids: ((r.task_members ?? []) as { user_id: string }[]).map((m) => m.user_id),
   }))
 }
@@ -24,4 +24,21 @@ export async function getTeam(supabase: unknown): Promise<Person[]> {
   const { data } = await db(supabase).from('profiles').select('id, first_name, last_name, full_name, email, color')
   return ((data ?? []) as any[]).map((p) => ({ id: p.id, name: personName(p), color: p.color ?? null }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+}
+
+export type TaskLists = { statuses: StatusOpt[]; prios: PrioOpt[]; clients: ClientOpt[] }
+
+/** Listes modifiables (états, prios, clients) ; valeurs par défaut si indisponibles. */
+export async function getTaskLists(supabase: unknown): Promise<TaskLists> {
+  const [st, pr, cl] = await Promise.all([
+    db(supabase).from('task_statuses').select('key, label, color, position').order('position'),
+    db(supabase).from('task_priorities').select('value, label, color').order('value'),
+    db(supabase).from('task_clients').select('id, name, color'),
+  ])
+  const clients = ((cl.data ?? []) as ClientOpt[]).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  return {
+    statuses: st.data?.length ? (st.data as StatusOpt[]) : DEFAULT_STATUSES,
+    prios: pr.data?.length ? (pr.data as any[]).map((p) => ({ ...p, value: Number(p.value) })) : DEFAULT_PRIOS,
+    clients,
+  }
 }

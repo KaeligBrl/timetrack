@@ -36,6 +36,7 @@ export function TasksNav({ clients }: { clients: { name: string; open: number }[
     <>
       <Link href="/taches" className={linkClass}>Toutes les tâches</Link>
       <Link href="/taches?moi=1" className={linkClass}>Mes tâches</Link>
+      <Link href="/taches/listes" className={linkClass}>Listes</Link>
       <div className="pt-2">
         <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">Clients</p>
         {clients.length === 0 && <p className="px-3 py-1 text-xs text-muted-foreground">Aucune tâche ouverte</p>}

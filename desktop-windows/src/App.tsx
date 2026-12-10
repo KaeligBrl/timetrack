@@ -17,6 +17,7 @@ import ChangelogModal from './components/ChangelogModal'
 import TrayTimer from './components/TrayTimer'
 import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
+import TaskListsPage from './pages/TaskListsPage'
 import { openByClient } from './lib/tasks'
 
 const MODULE_KEY = 'shebam_module'
@@ -30,6 +31,7 @@ type View =
   | { type: 'dashboard' }
   | { type: 'home' }
   | { type: 'tasks'; mine?: boolean; client?: string | null }
+  | { type: 'task-lists' }
   | { type: 'timer' }
   | { type: 'profile' }
   | { type: 'settings' }
@@ -66,7 +68,7 @@ function MainWindow() {
     try { m = localStorage.getItem(MODULE_KEY) } catch { /* */ }
     return m === 'tasks' ? { type: 'tasks' } : m === 'timer' ? { type: 'dashboard' } : { type: 'home' }
   })
-  const tasksMode = view.type === 'tasks'
+  const tasksMode = view.type === 'tasks' || view.type === 'task-lists'
   const [taskNav, setTaskNav] = useState(0)
   function goModule(m: 'timer' | 'tasks') {
     try { localStorage.setItem(MODULE_KEY, m) } catch { /* */ }
@@ -191,13 +193,14 @@ function MainWindow() {
           {tasksMode ? (
             <>
               <div className="nav-section">
-                <NavItem icon="☰" label="Toutes les tâches" active={!view.mine && !view.client} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks' }) }} />
-                <NavItem icon="◉" label="Mes tâches" active={!!view.mine} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', mine: true }) }} />
+                <NavItem icon="☰" label="Toutes les tâches" active={view.type === 'tasks' && !view.mine && !view.client} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks' }) }} />
+                <NavItem icon="◉" label="Mes tâches" active={view.type === 'tasks' && !!view.mine} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', mine: true }) }} />
+                <NavItem icon="≡" label="Listes" active={view.type === 'task-lists'} onClick={() => setView({ type: 'task-lists' })} />
               </div>
               <div className="nav-section">
                 <div className="nav-section-title">Clients</div>
                 {taskClients.length === 0 ? <div className="nav-hint">Aucune tâche ouverte</div> : taskClients.map(c => (
-                  <NavItem key={c.name} icon="▰" label={`${c.name} (${c.open})`} active={view.client === c.name} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', client: c.name }) }} />
+                  <NavItem key={c.name} icon="▰" label={`${c.name} (${c.open})`} active={view.type === 'tasks' && view.client === c.name} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', client: c.name }) }} />
                 ))}
               </div>
             </>
@@ -276,7 +279,8 @@ function MainWindow() {
             </div>
           </div>
         )}
-        {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.client ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.client ?? null} onChanged={loadTaskClients} />}
+        {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.client ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.client ?? null} onChanged={loadTaskClients} onOpenLists={() => setView({ type: 'task-lists' })} />}
+        {view.type === 'task-lists' && <TaskListsPage onBack={() => setView({ type: 'tasks' })} />}
         {view.type === 'dashboard' && (
           <Dashboard
             projects={projects}

@@ -4,7 +4,7 @@ import type {
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
 import { displayName } from './types'
-import type { Task, TaskStatus } from './tasks'
+import { DEFAULT_PRIOS, DEFAULT_STATUSES, type ClientOpt, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from './tasks'
 
 type Row = Record<string, unknown>
 
@@ -624,10 +624,10 @@ export interface TaskPerson { id: string; name: string; color: string | null }
 
 export async function listTasks(): Promise<Task[]> {
   const rows = check(await supabase.from('tasks')
-    .select('id, client, subject, status, priority, due_date, notes, created_at, completed_at, task_members(user_id)')) as Row[]
+    .select('id, client, subject, status, priority, due_date, notes, created_at, completed_at, position, task_members(user_id)')) as Row[]
   return rows.map(r => ({
     id: r.id as string, client: (r.client as string | null) ?? null, subject: r.subject as string,
-    status: r.status as TaskStatus, priority: Number(r.priority) as 1 | 2 | 3,
+    status: r.status as TaskStatus, priority: Number(r.priority), position: (r.position as number | null) ?? null,
     due_date: (r.due_date as string | null) ?? null, notes: (r.notes as string | null) ?? null,
     created_at: r.created_at as string, completed_at: (r.completed_at as string | null) ?? null,
     member_ids: ((r.task_members as { user_id: string }[] | null) ?? []).map(m => m.user_id),
@@ -641,7 +641,10 @@ export async function listTeam(): Promise<TaskPerson[]> {
 }
 
 export async function createTask(input: { client?: string | null; subject?: string; member_ids?: string[] }): Promise<string> {
-  const rows = check(await supabase.from('tasks').insert({ subject: input.subject ?? 'Nouvelle tâche', client: input.client ?? null }).select('id')) as { id: string }[]
+  // Nouvelle tâche en haut de la liste
+  const top = check(await supabase.from('tasks').select('position').not('position', 'is', null).order('position').limit(1)) as { position: number }[]
+  const position = (top[0]?.position ?? 1) - 1
+  const rows = check(await supabase.from('tasks').insert({ subject: input.subject ?? 'Nouvelle tâche', client: input.client ?? null, position }).select('id')) as { id: string }[]
   const id = rows[0]?.id
   if (!id) throw new Error('ID de tâche introuvable')
   if (input.member_ids?.length) await setTaskMembers(id, input.member_ids)
@@ -661,3 +664,38 @@ export async function deleteTask(id: string) {
   check(await supabase.from('tasks').delete().eq('id', id))
 }
 
+
+// ── Listes modifiables des tâches (états, prios, clients) ─────────────────────
+
+export interface TaskLists { statuses: StatusOpt[]; prios: PrioOpt[]; clients: ClientOpt[] }
+export type TaskListTable = 'task_statuses' | 'task_priorities' | 'task_clients'
+const LIST_ID: Record<TaskListTable, string> = { task_statuses: 'key', task_priorities: 'value', task_clients: 'id' }
+
+export async function getTaskLists(): Promise<TaskLists> {
+  const [st, pr, cl] = await Promise.all([
+    supabase.from('task_statuses').select('key, label, color, position').order('position'),
+    supabase.from('task_priorities').select('value, label, color').order('value'),
+    supabase.from('task_clients').select('id, name, color'),
+  ])
+  return {
+    statuses: st.data?.length ? (st.data as StatusOpt[]) : DEFAULT_STATUSES,
+    prios: pr.data?.length ? (pr.data as Row[]).map(p => ({ value: Number(p.value), label: p.label as string, color: p.color as string })) : DEFAULT_PRIOS,
+    clients: ((cl.data ?? []) as ClientOpt[]).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+  }
+}
+
+function friendlyListError(e: unknown): Error {
+  const m = e instanceof Error ? e.message : String(e)
+  if (/foreign key|violates/i.test(m)) return new Error('Impossible : cette valeur est utilisée par des tâches.')
+  if (/duplicate|unique/i.test(m)) return new Error('Cette valeur existe déjà.')
+  return e instanceof Error ? e : new Error(m)
+}
+
+export async function taskListOp(table: TaskListTable, op: 'add' | 'update' | 'delete', id: string | null, data: Record<string, unknown> = {}) {
+  try {
+    const q = supabase.from(table)
+    if (op === 'add') check(await q.insert(data))
+    else if (op === 'update') check(await q.update(data).eq(LIST_ID[table], id))
+    else check(await q.delete().eq(LIST_ID[table], id))
+  } catch (e) { throw friendlyListError(e) }
+}

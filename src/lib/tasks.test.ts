@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, type Task } from './tasks'
+import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, chipStyle, nextPrioValue, positionBetween, dropPosition, type Task } from './tasks'
 
 let n = 0
 const t = (o: Partial<Task> = {}): Task => ({
@@ -42,5 +42,28 @@ describe('tasks', () => {
   })
   it('filtre client insensible à la casse', () => {
     expect(filterTasks([t({ id: 'x', client: 'Néoia' })], { client: 'néoia' }).map((x) => x.id)).toEqual(['x'])
+  })
+  it('pastille : couleur invalide → gris', () => {
+    expect(chipStyle('#DC2626')).toEqual({ background: '#DC26262e', color: '#DC2626' })
+    expect(chipStyle('rouge').color).toBe('#94a3b8')
+  })
+  it('prochaine prio = max + 1', () => {
+    expect(nextPrioValue([{ value: 1, label: 'P1', color: '' }, { value: 3, label: 'P3', color: '' }])).toBe(4)
+    expect(nextPrioValue([])).toBe(1)
+  })
+  it('ordre manuel prioritaire sur la prio', () => {
+    const r = sortTasks([t({ id: 'a', priority: 1, position: 2 }), t({ id: 'b', priority: 3, position: 1 })])
+    expect(r.map((x) => x.id)).toEqual(['b', 'a'])
+  })
+  it('position entre deux lignes', () => {
+    expect(positionBetween(1, 2)).toBe(1.5)
+    expect(positionBetween(null, 1)).toBe(0)
+    expect(positionBetween(3, null)).toBe(4)
+  })
+  it('déposer une ligne avant une autre', () => {
+    const list = [t({ id: 'a', position: 1 }), t({ id: 'b', position: 2 }), t({ id: 'c', position: 3 })]
+    expect(dropPosition(list, 'c', 'b')).toBe(1.5)
+    expect(dropPosition(list, 'c', 'a')).toBe(0)
+    expect(dropPosition(list, 'a', 'a')).toBeNull()
   })
 })

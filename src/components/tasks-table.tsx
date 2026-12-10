@@ -1,23 +1,12 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { STATUS_LABEL, STATUS_ORDER, STATUS_TONE, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '@/lib/tasks'
+import { chipStyle, dropPosition, filterTasks, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
 import {
   createTaskAction, updateTaskAction, setTaskMembersAction, deleteTaskAction,
 } from '@/app/(app)/taches/actions'
 
-const TONE: Record<string, string> = {
-  grey: 'bg-muted text-foreground',
-  yellow: 'bg-yellow-100 text-yellow-900 dark:bg-yellow-900/40 dark:text-yellow-100',
-  orange: 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-100',
-  green: 'bg-green-100 text-green-900 dark:bg-green-900/40 dark:text-green-100',
-}
-const PRIO_TONE: Record<number, string> = {
-  1: 'bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100',
-  2: 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-100',
-  3: 'bg-muted text-foreground',
-}
 const sel = 'h-7 rounded-md border-0 px-2 text-xs font-medium focus:ring-1 focus:ring-ring'
 type Filter = { client: string | null; mine: boolean; status: TaskStatus | null; showDone: boolean }
 
@@ -27,8 +16,8 @@ function fd(o: Record<string, string>) {
   return f
 }
 
-export function TasksTable({ tasks: initial, clients, team, currentUserId, filter }: {
-  tasks: Task[]; clients: string[]; team: Person[]; currentUserId: string | null; filter: Filter
+export function TasksTable({ tasks: initial, clients, statuses, prios, team, currentUserId, filter }: {
+  tasks: Task[]; clients: string[]; statuses: StatusOpt[]; prios: PrioOpt[]; team: Person[]; currentUserId: string | null; filter: Filter
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -38,6 +27,8 @@ export function TasksTable({ tasks: initial, clients, team, currentUserId, filte
   const [editing, setEditing] = useState<{ id: string; field: 'subject' | 'notes' } | null>(null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   const [teamOpen, setTeamOpen] = useState<string | null>(null)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
 
   useEffect(() => setTasks(initial), [initial])
   useEffect(() => {
@@ -63,8 +54,8 @@ export function TasksTable({ tasks: initial, clients, team, currentUserId, filte
     setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)))
   }
 
-  function update(t: Task, field: 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes', value: string) {
-    const patch: Partial<Task> = field === 'priority' ? { priority: Number(value) as 1 | 2 | 3 }
+  function update(t: Task, field: 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes' | 'position', value: string) {
+    const patch: Partial<Task> = field === 'priority' ? { priority: Number(value) } : field === 'position' ? { position: Number(value) }
       : { [field]: value || null } as Partial<Task>
     patchLocal(t.id, patch)
     start(async () => {
@@ -102,6 +93,7 @@ export function TasksTable({ tasks: initial, clients, team, currentUserId, filte
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <span className="text-sm text-muted-foreground">{visible.length} tâche{visible.length > 1 ? 's' : ''}</span>
         <div className="ml-auto flex items-center gap-2">
+          <a href="/taches/listes" className="flex h-9 items-center rounded-md border px-3 text-sm hover:bg-muted">Listes</a>
           <button type="button" onClick={() => router.refresh()} title="Actualiser" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">↻</button>
           <button type="button" onClick={addTask} disabled={pending} className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">+ Nouvelle tâche</button>
         </div>
@@ -118,7 +110,7 @@ export function TasksTable({ tasks: initial, clients, team, currentUserId, filte
         </select>
         <select value={filter.status ?? ''} onChange={(e) => setParam({ etat: e.target.value || null })} className="h-8 rounded-md border bg-background px-2">
           <option value="">Tous les états</option>
-          {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          {statuses.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
         <label className="flex items-center gap-1.5 text-muted-foreground">
           <input type="checkbox" checked={filter.showDone} onChange={(e) => setParam({ terminees: e.target.checked ? '1' : null })} />
@@ -133,6 +125,7 @@ export function TasksTable({ tasks: initial, clients, team, currentUserId, filte
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
+              <th className="w-6" />
               <th className="px-3 py-2 font-medium">Client</th>
               <th className="px-3 py-2 font-medium">Sujet</th>
               <th className="px-3 py-2 font-medium">Équipe</th>
@@ -145,10 +138,24 @@ export function TasksTable({ tasks: initial, clients, team, currentUserId, filte
           </thead>
           <tbody>
             {visible.length === 0 && (
-              <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">Aucune tâche ici.</td></tr>
+              <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">Aucune tâche ici.</td></tr>
             )}
             {visible.map((t) => (
-              <tr key={t.id} className={`border-b last:border-0 ${t.status === 'done' ? 'opacity-60' : ''}`}>
+              <tr key={t.id}
+                onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(t.id) } }}
+                onDragLeave={() => setOverId((o) => (o === t.id ? null : o))}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  const id = dragId; setDragId(null); setOverId(null)
+                  const pos = id ? dropPosition(visible, id, t.id) : null
+                  const dragged = id ? tasks.find((x) => x.id === id) : null
+                  if (dragged && pos !== null) update(dragged, 'position', String(pos))
+                }}
+                className={`border-b last:border-0 ${t.status === 'done' ? 'opacity-60' : ''} ${dragId === t.id ? 'opacity-40' : ''} ${overId === t.id && dragId !== t.id ? 'border-t-2 border-t-primary' : ''}`}>
+                <td className="pl-2">
+                  <span draggable onDragStart={(e) => { setDragId(t.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDragId(null); setOverId(null) }}
+                    title="Glisser pour déplacer" className="cursor-grab select-none text-muted-foreground hover:text-foreground">⋮⋮</span>
+                </td>
                 <td className="px-3 py-1.5">
                   <input list="task-clients" defaultValue={t.client ?? ''} key={t.client ?? ''} placeholder="—"
                     onBlur={(e) => { const raw = e.target.value.trim(); const v = clients.find((c) => c.toLowerCase() === raw.toLowerCase()) ?? raw; if (v !== (t.client ?? '')) update(t, 'client', v) }}
@@ -182,13 +189,13 @@ export function TasksTable({ tasks: initial, clients, team, currentUserId, filte
                   )}
                 </td>
                 <td className="px-3 py-1.5">
-                  <select value={t.status} onChange={(e) => update(t, 'status', e.target.value)} className={`${sel} ${TONE[STATUS_TONE[t.status]]}`}>
-                    {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                  <select value={t.status} onChange={(e) => update(t, 'status', e.target.value)} className={sel} style={chipStyle(statuses.find((s) => s.key === t.status)?.color)}>
+                    {statuses.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </td>
                 <td className="px-3 py-1.5">
-                  <select value={t.priority} onChange={(e) => update(t, 'priority', e.target.value)} className={`${sel} ${PRIO_TONE[t.priority]}`}>
-                    {[1, 2, 3].map((p) => <option key={p} value={p}>P{p}</option>)}
+                  <select value={t.priority} onChange={(e) => update(t, 'priority', e.target.value)} className={sel} style={chipStyle(prios.find((p) => p.value === t.priority)?.color)}>
+                    {prios.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                   </select>
                 </td>
                 <td className="px-3 py-1.5">

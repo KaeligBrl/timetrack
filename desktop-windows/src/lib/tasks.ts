@@ -1,40 +1,61 @@
 // Liste des tâches Shebam — logique pure partagée (web + app : copie identique
 // dans desktop-windows/src/lib/tasks.ts). Aucun lien avec le timer.
 
-export type TaskStatus = 'todo' | 'in_progress' | 'waiting' | 'done'
+export type TaskStatus = string
+
+/** Clé réservée de l'état « Terminé » (renommable, non supprimable). */
+export const DONE = 'done'
 
 export interface Task {
   id: string
   client: string | null
   subject: string
   status: TaskStatus
-  priority: 1 | 2 | 3
+  priority: number
   due_date: string | null
   notes: string | null
   created_at: string
   completed_at: string | null
   member_ids: string[]
+  /** Ordre manuel (glisser-déposer) ; null = selon prio/dead line. */
+  position?: number | null
 }
 
-export const STATUS_ORDER: TaskStatus[] = ['todo', 'in_progress', 'waiting', 'done']
+/** Valeurs des listes modifiables (tables task_statuses, task_priorities, task_clients). */
+export interface StatusOpt { key: string; label: string; color: string; position: number }
+export interface PrioOpt { value: number; label: string; color: string }
+export interface ClientOpt { id: string; name: string; color: string | null }
 
-export const STATUS_LABEL: Record<TaskStatus, string> = {
-  todo: 'À faire',
-  in_progress: 'En cours',
-  waiting: 'Attente retour',
-  done: 'Terminé',
+export const DEFAULT_STATUSES: StatusOpt[] = [
+  { key: 'todo', label: 'À faire', color: '#94a3b8', position: 1 },
+  { key: 'in_progress', label: 'En cours', color: '#eab308', position: 2 },
+  { key: 'waiting', label: 'Attente retour', color: '#ea580c', position: 3 },
+  { key: DONE, label: 'Terminé', color: '#16a34a', position: 99 },
+]
+export const DEFAULT_PRIOS: PrioOpt[] = [
+  { value: 1, label: 'P1', color: '#dc2626' },
+  { value: 2, label: 'P2', color: '#ea580c' },
+  { value: 3, label: 'P3', color: '#94a3b8' },
+]
+
+/** Style d'une pastille colorée (fond clair + texte de la couleur). */
+export function chipStyle(color: string | null | undefined): { background: string; color: string } {
+  const c = /^#[0-9a-f]{6}$/i.test(color ?? '') ? color! : '#94a3b8'
+  return { background: `${c}2e`, color: c }
 }
 
-export const STATUS_TONE: Record<TaskStatus, 'grey' | 'yellow' | 'orange' | 'green'> = {
-  todo: 'grey',
-  in_progress: 'yellow',
-  waiting: 'orange',
-  done: 'green',
+/** Prochaine valeur de prio libre (pour « + Ajouter »). */
+export function nextPrioValue(prios: PrioOpt[]): number {
+  return prios.reduce((m, p) => Math.max(m, p.value), 0) + 1
 }
 
-/** Prio croissante, puis dead line croissante (vides en dernier), puis plus récente d'abord. */
+/** Ordre manuel d'abord (position), sinon prio croissante, puis dead line croissante (vides en dernier), puis plus récente d'abord. */
 export function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
+    const pa = a.position ?? null, pb = b.position ?? null
+    if (pa !== null && pb !== null && pa !== pb) return pa - pb
+    if (pa !== null && pb === null) return -1
+    if (pa === null && pb !== null) return 1
     if (a.priority !== b.priority) return a.priority - b.priority
     if (a.due_date !== b.due_date) {
       if (!a.due_date) return 1
@@ -54,7 +75,7 @@ export interface TaskFilter {
 
 export function filterTasks(tasks: Task[], f: TaskFilter): Task[] {
   return tasks.filter((t) => {
-    if (!f.showDone && f.status !== 'done' && t.status === 'done') return false
+    if (!f.showDone && f.status !== DONE && t.status === DONE) return false
     if (f.memberId && !t.member_ids.includes(f.memberId)) return false
     if (f.client && (t.client ?? '').toLowerCase() !== f.client.toLowerCase()) return false
     if (f.status && t.status !== f.status) return false
@@ -73,10 +94,26 @@ export function clientNames(tasks: Task[]): string[] {
 export function openByClient(tasks: Task[]): { name: string; open: number }[] {
   const m = new Map<string, { name: string; open: number }>()
   for (const t of tasks) {
-    const c = t.client?.trim(); if (!c || t.status === 'done') continue
+    const c = t.client?.trim(); if (!c || t.status === DONE) continue
     const e = m.get(c.toLowerCase()) ?? { name: c, open: 0 }; e.open++; m.set(c.toLowerCase(), e)
   }
   return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+}
+
+/** Position à donner à une ligne déposée entre deux autres (bornes facultatives). */
+export function positionBetween(before?: number | null, after?: number | null): number {
+  if (before != null && after != null) return (before + after) / 2
+  if (before != null) return before + 1
+  if (after != null) return after - 1
+  return 0
+}
+
+/** Nouvelle position après glisser-déposer de `dragId` juste avant `targetId` dans `list`. */
+export function dropPosition(list: Task[], dragId: string, targetId: string): number | null {
+  const rest = list.filter((t) => t.id !== dragId)
+  const i = rest.findIndex((t) => t.id === targetId)
+  if (i < 0 || dragId === targetId) return null
+  return positionBetween(rest[i - 1]?.position ?? null, rest[i].position ?? i)
 }
 
 /** Date locale du jour au format AAAA-MM-JJ. */
@@ -85,5 +122,5 @@ export function todayIso(d = new Date()): string {
 }
 
 export function isOverdue(t: Task, today: string = todayIso()): boolean {
-  return !!t.due_date && t.status !== 'done' && t.due_date < today
+  return !!t.due_date && t.status !== DONE && t.due_date < today
 }

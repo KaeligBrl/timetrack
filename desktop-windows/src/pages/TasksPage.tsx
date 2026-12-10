@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../lib/api'
-import { clientNames, STATUS_LABEL, STATUS_ORDER, STATUS_TONE, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
+import { chipStyle, clientNames, dropPosition, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
-type Field = 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
+type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
 
 /** Liste des tâches de l'équipe (module séparé du timer). */
-export default function TasksPage({ memberId = null, clientId = null, onChanged }: {
-  memberId?: string | null; clientId?: string | null; onChanged?: () => void
+export default function TasksPage({ memberId = null, clientId = null, onChanged, onOpenLists }: {
+  memberId?: string | null; clientId?: string | null; onChanged?: () => void; onOpenLists?: () => void
 }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [team, setTeam] = useState<api.TaskPerson[]>([])
@@ -20,14 +20,17 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
   const [editing, setEditing] = useState<{ id: string; field: 'subject' | 'notes' } | null>(null)
   const [teamOpen, setTeamOpen] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
+  const [lists, setLists] = useState<api.TaskLists>({ statuses: DEFAULT_STATUSES, prios: DEFAULT_PRIOS, clients: [] })
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
 
   useEffect(() => { setMine(!!memberId) }, [memberId])
   useEffect(() => { setClient(clientId) }, [clientId])
 
   const load = useCallback(async () => {
     try {
-      const [t, p, uid] = await Promise.all([api.listTasks(), api.listTeam(), api.getUserId()])
-      setTasks(t); setTeam(p); setMe(uid); setError(null)
+      const [t, p, uid, l] = await Promise.all([api.listTasks(), api.listTeam(), api.getUserId(), api.getTaskLists()])
+      setTasks(t); setLists(l); setTeam(p); setMe(uid); setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -42,7 +45,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
     return () => window.removeEventListener('focus', onFocus)
   }, [load])
 
-  const clients = useMemo(() => clientNames(tasks), [tasks])
+  const clients = useMemo(() => [...new Set([...lists.clients.map(c => c.name), ...clientNames(tasks)])].sort((a, b) => a.localeCompare(b, 'fr')), [tasks, lists])
   const personById = useMemo(() => new Map(team.map(p => [p.id, p])), [team])
   const visible = sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, showDone }))
 
@@ -51,7 +54,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
   }
 
   function update(t: Task, field: Field, value: string) {
-    const v = field === 'priority' ? (Number(value) as 1 | 2 | 3) : (value || null)
+    const v = field === 'priority' || field === 'position' ? Number(value) : (value || null)
     if (field === 'subject' && !value) return
     setTasks(ts => ts.map(x => (x.id === t.id ? { ...x, [field]: v } : x)))
     guard(() => api.updateTask(t.id, { [field]: v } as Partial<Task>))
@@ -85,6 +88,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
         <h1>{title}</h1>
         <span className="muted small">{visible.length} tâche{visible.length > 1 ? 's' : ''}</span>
         <div className="spacer" />
+        {onOpenLists && <button className="btn btn-grey btn-small" onClick={onOpenLists}>Listes</button>}
         <button className="btn btn-grey btn-small" title="Actualiser" onClick={load}>↻</button>
         <button className="btn btn-accent" onClick={addTask}>+ Nouvelle tâche</button>
       </div>
@@ -100,7 +104,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
         </select>
         <select className="input" style={{ width: 'auto' }} value={status ?? ''} onChange={e => setStatus((e.target.value || null) as TaskStatus | null)}>
           <option value="">Tous les états</option>
-          {STATUS_ORDER.map(s => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          {lists.statuses.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
         <label className="row gap6 align-center muted small"><input type="checkbox" checked={showDone} onChange={e => setShowDone(e.target.checked)} /> Afficher les terminées</label>
       </div>
@@ -111,12 +115,27 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
       <div className="tasks-table-wrap">
         <table className="tasks-table">
           <thead>
-            <tr><th>Client</th><th>Sujet</th><th>Équipe</th><th>État</th><th>Prio</th><th>Dead line</th><th>Notes</th><th /></tr>
+            <tr><th style={{ width: 22 }} /><th>Client</th><th>Sujet</th><th>Équipe</th><th>État</th><th>Prio</th><th>Dead line</th><th>Notes</th><th /></tr>
           </thead>
           <tbody>
-            {!loading && visible.length === 0 && <tr><td colSpan={8} className="muted center" style={{ padding: 32 }}>Aucune tâche ici.</td></tr>}
+            {!loading && visible.length === 0 && <tr><td colSpan={9} className="muted center" style={{ padding: 32 }}>Aucune tâche ici.</td></tr>}
             {visible.map(t => (
-              <tr key={t.id} className={t.status === 'done' ? 'done' : ''}>
+              <tr key={t.id}
+                onDragOver={e => { if (dragId) { e.preventDefault(); setOverId(t.id) } }}
+                onDragLeave={() => setOverId(o => (o === t.id ? null : o))}
+                onDrop={e => {
+                  e.preventDefault()
+                  const id = dragId; setDragId(null); setOverId(null)
+                  const pos = id ? dropPosition(visible, id, t.id) : null
+                  const dragged = id ? tasks.find(x => x.id === id) : null
+                  if (dragged && pos !== null) update(dragged, 'position', String(pos))
+                }}
+                className={[t.status === 'done' ? 'done' : '', dragId === t.id ? 'dragging' : '', overId === t.id && dragId !== t.id ? 'drop-over' : ''].join(' ')}>
+                <td>
+                  <span className="drag-handle" draggable title="Glisser pour déplacer"
+                    onDragStart={e => { setDragId(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id) }}
+                    onDragEnd={() => { setDragId(null); setOverId(null) }}>⋮⋮</span>
+                </td>
                 <td>
                   <input className="cell-input input" list="task-clients" style={{ width: 150 }} key={t.client ?? ''} defaultValue={t.client ?? ''} placeholder="—"
                     onBlur={e => { const raw = e.target.value.trim(); const v = clients.find(c => c.toLowerCase() === raw.toLowerCase()) ?? raw; if (v !== (t.client ?? '')) update(t, 'client', v) }}
@@ -147,13 +166,13 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged 
                   )}
                 </td>
                 <td>
-                  <select className={`cell-select tone-${STATUS_TONE[t.status]}`} value={t.status} onChange={e => update(t, 'status', e.target.value)}>
-                    {STATUS_ORDER.map(s => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                  <select className="cell-select" style={chipStyle(lists.statuses.find(s => s.key === t.status)?.color)} value={t.status} onChange={e => update(t, 'status', e.target.value)}>
+                    {lists.statuses.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </td>
                 <td>
-                  <select className={`cell-select prio-${t.priority}`} value={t.priority} onChange={e => update(t, 'priority', e.target.value)}>
-                    {[1, 2, 3].map(p => <option key={p} value={p}>P{p}</option>)}
+                  <select className="cell-select" style={chipStyle(lists.prios.find(p => p.value === t.priority)?.color)} value={t.priority} onChange={e => update(t, 'priority', e.target.value)}>
+                    {lists.prios.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
                   </select>
                 </td>
                 <td>
