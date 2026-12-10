@@ -44,7 +44,7 @@ export async function middleware(request: NextRequest) {
     pathname === '/login' || pathname === '/inscription' || pathname === '/signup'
 
   const isProtectedRoute =
-    pathname === '/' || pathname.startsWith('/dashboard') || pathname.startsWith('/clients') || pathname.startsWith('/timer') || pathname.startsWith('/profile') || pathname.startsWith('/rapports')
+    pathname === '/' || pathname.startsWith('/dashboard') || pathname.startsWith('/clients') || pathname.startsWith('/timer') || pathname.startsWith('/profile') || pathname.startsWith('/rapports') || pathname.startsWith('/taches') || pathname.startsWith('/accueil')
 
   // Redirect unauthenticated users away from protected routes
   if (!user && isProtectedRoute) {

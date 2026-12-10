@@ -9,6 +9,8 @@ import { CreateProjectDialog } from '@/components/create-project-dialog'
 import { RefreshButton } from '@/components/refresh-button'
 import { getRegisteredProjectMembers } from '@/lib/project-members'
 import type { TimeEntry } from '@/types/database'
+import { ModuleSwitch, ModuleNav, TasksNav, SignOutForm } from '@/components/module-switch'
+import { getTasks, getAllClients } from '@/lib/tasks-data'
 
 interface SidebarProps {
   /** Pre-fetched active timer entry from the app layout — avoids a first-render flash. */
@@ -25,6 +27,11 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const projects = await getProjects(supabase)
   const availableUsers = await getRegisteredProjectMembers(supabase).catch(() => [])
   const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name, color').eq('id', user.id).maybeSingle() : { data: null }
+  // Clients avec des tâches ouvertes (module Tâches)
+  const [allTasks, allClients] = await Promise.all([getTasks(supabase).catch(() => []), getAllClients(supabase).catch(() => [])])
+  const openCount = new Map<string, number>()
+  for (const t of allTasks) if (t.status !== 'done' && t.client_id) openCount.set(t.client_id, (openCount.get(t.client_id) ?? 0) + 1)
+  const taskClients = allClients.filter((c) => openCount.has(c.id)).map((c) => ({ ...c, open: openCount.get(c.id)! }))
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
   // Version déployée : commit Git fourni par Vercel au build.
@@ -34,11 +41,13 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
   return (
     <aside className="flex w-56 flex-col border-r bg-card px-4 py-6">
-      <div className="mb-8">
+      <div className="mb-4">
         <span className="text-lg font-semibold">SheTime</span>
       </div>
+      <div className="mb-6"><ModuleSwitch /></div>
 
       <nav className="flex-1 space-y-2">
+        <ModuleNav tasks={<TasksNav clients={taskClients} />} timer={<>
         <Link href="/dashboard" className={linkClass}>Dashboard</Link>
         <Link href="/rapports" className={linkClass}>Rapports</Link>
 
@@ -67,6 +76,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
         {user && <ActiveTimerBadge initialEntry={initialActiveTimer} userId={user.id} />}
         <SidebarTimerButton projects={projects} />
+        </>} />
       </nav>
 
       <div className="space-y-1">
@@ -89,11 +99,11 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
         >
           SheTime web · {commitSha ? commitSha.slice(0, 7) : 'dev'} — Nouveautés
         </Link>
-        <form action={signOut}>
+        <SignOutForm action={signOut}>
           <Button type="submit" variant="ghost" className="w-full justify-start text-muted-foreground">
             Se déconnecter
           </Button>
-        </form>
+        </SignOutForm>
       </div>
     </aside>
   )

@@ -16,7 +16,7 @@ export async function signIn(
   const supabase = await createServerClient()
   const result = await signInWithPassword(email, password, supabase)
   if (result) return result
-  redirect('/dashboard')
+  redirect('/accueil')
 }
 
 /**
