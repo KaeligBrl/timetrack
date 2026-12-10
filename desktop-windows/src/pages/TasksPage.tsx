@@ -97,7 +97,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
         <h1>{title}</h1>
         <span className="muted small">{visible.length} tâche{visible.length > 1 ? 's' : ''}</span>
         <div className="spacer" />
-        {onOpenLists && <button className="btn btn-grey btn-small" onClick={onOpenLists}>Listes</button>}
+        {onOpenLists && <button className="btn btn-grey btn-small" onClick={onOpenLists}>⚙ Réglages</button>}
         <button className="btn btn-grey btn-small" title="Actualiser" onClick={load}>↻</button>
         <button className="btn btn-accent" onClick={addTask}>+ Nouvelle tâche</button>
       </div>

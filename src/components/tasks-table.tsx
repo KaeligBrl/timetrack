@@ -102,7 +102,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <span className="text-sm text-muted-foreground">{visible.length} tâche{visible.length > 1 ? 's' : ''}</span>
         <div className="ml-auto flex items-center gap-2">
-          <a href="/taches/listes" className="flex h-9 items-center rounded-md border px-3 text-sm hover:bg-muted">Listes</a>
+          <a href="/taches/listes" className="flex h-9 items-center rounded-md border px-3 text-sm hover:bg-muted">⚙ Réglages</a>
           <button type="button" onClick={() => router.refresh()} title="Actualiser" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">↻</button>
           <button type="button" onClick={addTask} disabled={pending} className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">+ Nouvelle tâche</button>
         </div>

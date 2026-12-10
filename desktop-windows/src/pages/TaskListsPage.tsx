@@ -35,7 +35,7 @@ export default function TaskListsPage({ onBack }: { onBack: () => void }) {
     <div className="page stack16" style={{ maxWidth: 760 }}>
       <div className="row gap12 align-center">
         <button className="link-muted" onClick={onBack}>← To Do</button>
-        <h1>Listes</h1>
+        <h1>Réglages To Do</h1>
       </div>
       {error && <p className="error">{error}</p>}
       <Section title="États" rows={statuses} nameField="label"

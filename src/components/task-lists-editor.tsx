@@ -35,7 +35,7 @@ export function TaskListsEditor({ lists, tasks }: { lists: TaskLists; tasks: Tas
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center gap-3">
         <Link href="/taches" className="text-sm text-muted-foreground hover:text-foreground">← To Do</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Listes</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Réglages To Do</h1>
         {pending && <span className="text-xs text-muted-foreground">Enregistrement…</span>}
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}

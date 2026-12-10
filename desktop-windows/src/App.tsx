@@ -207,7 +207,6 @@ function MainWindow() {
                 <NavItem icon="◉" label="Mes tâches" active={view.type === 'tasks' && !!view.mine} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', mine: true }) }} />
                 <NavItem icon="◷" label="Rendez-vous" active={view.type === 'appointments'} onClick={() => setView({ type: 'appointments' })} />
                 <NavItem icon="€" label="Devis" active={view.type === 'quotes'} onClick={() => setView({ type: 'quotes' })} />
-                <NavItem icon="≡" label="Listes" active={view.type === 'task-lists'} onClick={() => setView({ type: 'task-lists' })} />
               </div>
               <div className="nav-section">
                 <button className="nav-section-title nav-section-toggle" aria-expanded={clientsOpen} onClick={toggleClients}>
