@@ -159,6 +159,28 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![check_for_update, install_update, set_tray_timer])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        // macOS : la croix cache la fenêtre au lieu de quitter (le chrono continue ;
+        // on la rouvre via le Dock ou le menu du chrono). Cmd+Q quitte toujours.
+        .on_window_event(|window, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (window, event);
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Clic sur l'icône du Dock : réafficher la fenêtre cachée.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                show_main_window(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
