@@ -3,7 +3,7 @@ import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import DateCell from '../components/DateCell'
 import { useRowReorder } from '../lib/useRowReorder'
-import { chipStyle, clientNames, dropPositionAt, nextSort, sortByColumn, type SortKey, type SortState, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
+import { chipStyle, clientNames, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
 type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
 
@@ -53,9 +53,11 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
   const changeSort = (k: SortKey) => setSort(cur => { const n = nextSort(cur, k); try { localStorage.setItem('shebam_tasks_sort', JSON.stringify(n)) } catch { /* */ } return n })
   const visible = sortByColumn(sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, showDone })), sort, { statusOrder: lists.statuses.map(x => x.key), personName: id => personById.get(id)?.name ?? '' })
   const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
-    const pos = dropPositionAt(visible, dragId, targetId, after)
-    const dragged = tasks.find(x => x.id === dragId)
-    if (dragged && pos !== null) update(dragged, 'position', String(pos))
+    const changes = reorderPositions(tasks, dragId, targetId, after)
+    if (!changes.length) return
+    const byId = new Map(changes.map(c => [c.id, c.position]))
+    setTasks(ts => ts.map(t => (byId.has(t.id) ? { ...t, position: byId.get(t.id)! } : t)))
+    guard(async () => { await Promise.all(changes.map(c => api.updateTask(c.id, { position: c.position }))) })
   })
 
   async function guard(fn: () => Promise<void>) {

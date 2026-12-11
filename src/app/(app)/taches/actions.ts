@@ -38,6 +38,14 @@ export async function updateTaskAction(fd: FormData): Promise<{ error?: string }
   return error ? { error: error.message } : {}
 }
 
+export async function reorderTasksAction(changes: { id: string; position: number }[]): Promise<{ error?: string }> {
+  const s = await db()
+  const res = await Promise.all(changes.map((c) => s.from('tasks').update({ position: c.position }).eq('id', c.id)))
+  revalidatePath('/taches')
+  const err = res.find((r) => r.error)?.error
+  return err ? { error: err.message } : {}
+}
+
 export async function setTaskMembersAction(fd: FormData): Promise<void> {
   const id = fd.get('id') as string
   const ids = ((fd.get('member_ids') as string) || '').split(',').filter(Boolean)

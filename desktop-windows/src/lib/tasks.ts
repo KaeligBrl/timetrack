@@ -129,6 +129,23 @@ export function dropPositionAt(list: Task[], dragId: string, targetId: string, a
     : positionBetween(i > 0 ? pos(i - 1) : null, pos(i))
 }
 
+/**
+ * Déplace `dragId` avant/après `targetId` dans l'ordre manuel de TOUTES les tâches, puis renumérote
+ * 0, 1, 2… Renvoie seulement les tâches dont la position change. Fiable même si des tâches
+ * n'avaient pas encore de position (import) ou en avaient des égales.
+ */
+export function reorderPositions(all: Task[], dragId: string, targetId: string, after: boolean): { id: string; position: number }[] {
+  if (dragId === targetId) return []
+  const order = sortTasks(all)
+  const dragged = order.find((t) => t.id === dragId)
+  if (!dragged) return []
+  const rest = order.filter((t) => t.id !== dragId)
+  const i = rest.findIndex((t) => t.id === targetId)
+  if (i < 0) return []
+  rest.splice(after ? i + 1 : i, 0, dragged)
+  return rest.map((t, k) => ({ id: t.id, position: k })).filter((x, k) => rest[k].position !== x.position)
+}
+
 export type SortKey = 'client' | 'subject' | 'team' | 'status' | 'priority' | 'due_date' | 'notes'
 export type SortState = { key: SortKey; dir: 'asc' | 'desc' } | null
 

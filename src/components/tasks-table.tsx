@@ -1,12 +1,12 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { chipStyle, dropPositionAt, filterTasks, nextSort, sortByColumn, type SortKey, type SortState, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
+import { chipStyle, filterTasks, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
 import { DateCell } from '@/components/date-cell'
 import { useRowReorder } from '@/lib/useRowReorder'
 import {
-  createTaskAction, updateTaskAction, setTaskMembersAction, deleteTaskAction,
+  createTaskAction, updateTaskAction, reorderTasksAction, setTaskMembersAction, deleteTaskAction,
 } from '@/app/(app)/taches/actions'
 
 const sel = 'h-7 rounded-md border-0 px-2 text-xs font-medium focus:ring-1 focus:ring-ring'
@@ -47,9 +47,14 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
   })), sort, { statusOrder: statuses.map((x) => x.key), personName: (id) => personById.get(id)?.name ?? '' })
 
   const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
-    const pos = dropPositionAt(visible, dragId, targetId, after)
-    const dragged = tasks.find((x) => x.id === dragId)
-    if (dragged && pos !== null) update(dragged, 'position', String(pos))
+    const changes = reorderPositions(tasks, dragId, targetId, after)
+    if (!changes.length) return
+    const byId = new Map(changes.map((c) => [c.id, c.position]))
+    setTasks((ts) => ts.map((t) => (byId.has(t.id) ? { ...t, position: byId.get(t.id)! } : t)))
+    start(async () => {
+      const r = await reorderTasksAction(changes)
+      if (r.error) setError(r.error)
+    })
   })
 
   function setParam(patch: Record<string, string | null>) {

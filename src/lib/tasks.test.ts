@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, chipStyle, nextPrioValue, positionBetween, dropPosition, dropPositionAt, sortByColumn, nextSort, type Task } from './tasks'
+import { sortTasks, filterTasks, isOverdue, clientNames, openByClient, chipStyle, nextPrioValue, positionBetween, dropPosition, dropPositionAt, sortByColumn, nextSort, reorderPositions, type Task } from './tasks'
 
 let n = 0
 const t = (o: Partial<Task> = {}): Task => ({
@@ -88,5 +88,12 @@ describe('tasks', () => {
     expect(nextSort({ key: 'client', dir: 'asc' }, 'client')).toEqual({ key: 'client', dir: 'desc' })
     expect(nextSort({ key: 'client', dir: 'desc' }, 'client')).toBeNull()
     expect(nextSort({ key: 'client', dir: 'desc' }, 'priority')).toEqual({ key: 'priority', dir: 'asc' })
+  })
+  it('reorderPositions : positions manquantes ou égales, la ligne arrive bien où on la lâche', () => {
+    const all = [t({ id: 'a', position: -1 }), t({ id: 'b', position: null }), t({ id: 'c', position: null }), t({ id: 'd', position: null })]
+    const apply = (ch: { id: string; position: number }[]) => sortTasks(all.map((x) => ({ ...x, position: ch.find((c) => c.id === x.id)?.position ?? x.position }))).map((x) => x.id)
+    expect(apply(reorderPositions(all, 'd', 'b', false))).toEqual(['a', 'd', 'b', 'c'])
+    expect(apply(reorderPositions(all, 'a', 'c', true))).toEqual(['b', 'c', 'a', 'd'])
+    expect(reorderPositions(all, 'a', 'a', true)).toEqual([])
   })
 })
