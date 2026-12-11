@@ -121,6 +121,12 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
       {error && <p className="error">{error}</p>}
 
       <datalist id="task-clients">{clients.map(c => <option key={c} value={c} />)}</datalist>
+      {sort && (
+        <div className="sort-banner">
+          <span>Trié par « {({ client: 'Client', subject: 'Sujet', team: 'Équipe', status: 'État', priority: 'Prio', due_date: 'Dead line', notes: 'Notes' } as Record<string, string>)[sort.key]} » {sort.dir === 'asc' ? '▲' : '▼'} — le déplacement des lignes est désactivé.</span>
+          <button onClick={() => { setSort(null); try { localStorage.removeItem('shebam_tasks_sort') } catch { /* */ } }}>↺ Revenir à l’ordre manuel</button>
+        </div>
+      )}
       <div className="tasks-table-wrap">
         <table className="tasks-table">
           <thead>

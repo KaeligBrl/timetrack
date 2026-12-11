@@ -130,6 +130,13 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <datalist id="task-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
+      {sort && (
+        <div className="flex items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          <span>Trié par « {({ client: 'Client', subject: 'Sujet', team: 'Équipe', status: 'État', priority: 'Prio', due_date: 'Dead line', notes: 'Notes' } as Record<string, string>)[sort.key]} » {sort.dir === 'asc' ? '▲' : '▼'} — le déplacement des lignes est désactivé.</span>
+          <button type="button" onClick={() => { setSort(null); try { localStorage.removeItem('shebam_tasks_sort') } catch { /* */ } }}
+            className="rounded-md border border-amber-400 bg-white px-2 py-0.5 font-medium hover:bg-amber-100 dark:bg-transparent">↺ Revenir à l’ordre manuel</button>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">

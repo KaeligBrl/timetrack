@@ -449,3 +449,6 @@ select.input { padding-right: 4px; }
 /* Sélecteurs à plusieurs choix (Devis, Rendez-vous, Tâches) : largeur selon le contenu, sans retour à la ligne */
 .segmented.segmented-wide { width: auto; flex-shrink: 0; }
 .segmented.segmented-wide button { flex: none; white-space: nowrap; padding: 4px 12px; }
+.sort-banner { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 8px 12px; border: 1px solid #f0c36d; background: #fff8e6; color: #7a5200; border-radius: 8px; font-size: 13px; }
+.sort-banner button { border: 1px solid #e0a93a; background: #fff; color: inherit; border-radius: 6px; padding: 2px 8px; font-weight: 600; cursor: pointer; }
+.sort-banner button:hover { background: #ffefc7; }
