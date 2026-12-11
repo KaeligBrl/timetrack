@@ -197,8 +197,8 @@ function MainWindow() {
       <aside className="sidebar">
         <nav className="sidebar-nav">
           <div className="module-switch">
-            <button className={!tasksMode && view.type !== 'home' ? 'on' : ''} onClick={() => goModule('timer')}><span className="module-icon">⏱</span> Timer</button>
-            <button className={tasksMode ? 'on' : ''} onClick={() => goModule('tasks')}><span className="module-icon">✅</span> To Do</button>
+            <button className={!tasksMode && view.type !== 'home' ? 'on' : ''} onClick={() => goModule('timer')}><span className="module-icon" style={{ fontSize: 9, marginRight: 4, verticalAlign: 1 }}>⏱</span>Timer</button>
+            <button className={tasksMode ? 'on' : ''} onClick={() => goModule('tasks')}><span className="module-icon" style={{ fontSize: 9, marginRight: 4, verticalAlign: 1 }}>✅</span>To Do</button>
           </div>
           {tasksMode ? (
             <>

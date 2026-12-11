@@ -18,8 +18,8 @@ export function ModuleSwitch() {
   const cls = (on: boolean) => `flex-1 rounded px-2 py-1.5 text-xs font-medium ${on ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`
   return (
     <div className="flex rounded-md bg-muted p-0.5">
-      <button type="button" className={cls(!onTasks)} onClick={() => go('timer')}><span className="mr-1 text-[10px]">⏱</span>Timer</button>
-      <button type="button" className={cls(onTasks)} onClick={() => go('tasks')}><span className="mr-1 text-[10px]">✅</span>To Do</button>
+      <button type="button" className={cls(!onTasks)} onClick={() => go('timer')}><span style={{ fontSize: 9, marginRight: 4, verticalAlign: 1 }}>⏱</span>Timer</button>
+      <button type="button" className={cls(onTasks)} onClick={() => go('tasks')}><span style={{ fontSize: 9, marginRight: 4, verticalAlign: 1 }}>✅</span>To Do</button>
     </div>
   )
 }
