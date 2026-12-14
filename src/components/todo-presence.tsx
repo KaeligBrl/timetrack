@@ -20,7 +20,7 @@ export function TodoPresence({ me }: { me: PresenceUser | null }) {
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <span>En ligne</span>
-      <div className="flex -space-x-2">
+      <div className="flex gap-1.5">
         {people.map((p) => (
           <span key={p.id} className="relative" title={p.id === me?.id ? `${p.name} (toi)` : p.name}>
             <PersonAvatar name={p.name} color={p.color} src={p.avatar_url} size={28} className="ring-2 ring-background" />
