@@ -158,7 +158,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
                     {t.member_ids.length === 0 && <span className="muted tiny-11">+ Ajouter</span>}
                     {t.member_ids.map(id => {
                       const p = personById.get(id)
-                      return <span key={id} className="team-chip"><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span>
+                      return <span key={id} className="team-chip" style={p?.color ? chipStyle(p.color) : undefined}><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span>
                     })}
                   </button>
                   {teamOpen === t.id && (

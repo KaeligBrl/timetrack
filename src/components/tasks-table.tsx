@@ -188,7 +188,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                     {t.member_ids.length === 0 && <span className="text-xs text-muted-foreground">+ Ajouter</span>}
                     {t.member_ids.map((id) => {
                       const p = personById.get(id)
-                      return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
+                      return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs" style={p?.color ? chipStyle(p.color) : undefined}>
                         <PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}
                       </span>
                     })}
