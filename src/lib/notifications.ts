@@ -17,7 +17,9 @@ const nameOf = (p: Row | undefined) =>
 /** Derniers commentaires des autres sur mes projets assignés ou qui me mentionnent (les plus récents d'abord). */
 export async function loadNotifications(db: Client, uid: string, opts: { since?: string; limit?: number } = {}): Promise<NotifItem[]> {
   const { data: assigned } = await db.from('branch_assignments').select('branch_id').eq('user_id', uid)
-  const ids = ((assigned ?? []) as Row[]).map((a) => a.branch_id as string)
+  // Projets suivis : assignés + ceux où j'ai déjà commenté (pour recevoir les réponses)
+  const { data: mine } = await db.from('branch_comments').select('branch_id').eq('user_id', uid)
+  const ids = [...new Set([...((assigned ?? []) as Row[]), ...((mine ?? []) as Row[])].map((a) => a.branch_id as string))]
   const filter = ids.length ? `branch_id.in.(${ids.join(',')}),mentions.cs.{${uid}}` : `mentions.cs.{${uid}}`
   let q = db.from('branch_comments')
     .select('id, branch_id, user_id, body, created_at, mentions, branches(name, project_id, projects(name, slug))')

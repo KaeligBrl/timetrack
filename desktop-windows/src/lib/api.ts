@@ -507,7 +507,10 @@ export async function getNewCommentsForMe(since: string): Promise<{ id: string; 
   if (!uid) return []
   const assigned = check(await supabase.from('branch_assignments').select('branch_id, branches(name)').eq('user_id', uid)) as Row[]
   const names = new Map(assigned.map(a => [a.branch_id as string, ((a.branches as Row | null)?.name as string) ?? 'Projet']))
-  const filter = names.size ? `branch_id.in.(${[...names.keys()].join(',')}),mentions.cs.{${uid}}` : `mentions.cs.{${uid}}`
+  // Aussi les projets où j'ai déjà commenté : je reçois les réponses même sans être assigné(e)
+  const mine = check(await supabase.from('branch_comments').select('branch_id').eq('user_id', uid)) as Row[]
+  const ids = [...new Set([...names.keys(), ...mine.map(m => m.branch_id as string)])]
+  const filter = ids.length ? `branch_id.in.(${ids.join(',')}),mentions.cs.{${uid}}` : `mentions.cs.{${uid}}`
   const rows = check(await supabase.from('branch_comments').select('id, branch_id, user_id, body, created_at, mentions, branches(name)')
     .or(filter).neq('user_id', uid).gt('created_at', since).order('created_at')) as Row[]
   if (!rows.length) return []
