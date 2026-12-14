@@ -6,13 +6,14 @@ export const metadata: Metadata = { title: 'Mon profil' }
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { AvatarUpload } from '@/components/avatar-upload'
 import { updateProfileAction, changePasswordAction, updateColorAction } from './actions'
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ password?: string; color?: string }> }) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  const { data: profile } = await supabase.from('profiles').select('first_name, last_name, color').eq('id', user.id).maybeSingle()
+  const { data: profile } = await supabase.from('profiles').select('first_name, last_name, color, avatar_url').eq('id', user.id).maybeSingle()
   const params = await searchParams
 
   return (
@@ -27,6 +28,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <div className="space-y-2"><label htmlFor="email" className="text-sm font-medium">Adresse e-mail</label><Input id="email" type="email" value={user.email ?? ''} disabled /><p className="text-xs text-muted-foreground">L’adresse e-mail est gérée par votre compte de connexion.</p></div>
             <Button type="submit">Enregistrer les modifications</Button>
           </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Photo de profil</CardTitle><CardDescription>Visible par toute l’équipe, notamment dans les pastilles des personnes connectées au To Do.</CardDescription></CardHeader>
+        <CardContent>
+          <AvatarUpload userId={user.id} name={[profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user.email || 'Moi'} color={profile?.color ?? null} initial={profile?.avatar_url ?? null} />
         </CardContent>
       </Card>
       <Card>

@@ -1,3 +1,4 @@
+import { AVATAR_BUCKET, avatarPath } from './avatar'
 import { supabase, rpcFetch } from './supabase'
 import type {
   ActiveTimer, Branch, BranchAssignment, BranchComment, BranchEntry, CalendarEntry, HistoryRow,
@@ -24,7 +25,7 @@ export async function getUserId(): Promise<string | null> {
 export async function getProfile(): Promise<Member | null> {
   const uid = await getUserId()
   if (!uid) return null
-  const rows = check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color').eq('id', uid).limit(1))
+  const rows = check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color, avatar_url').eq('id', uid).limit(1))
   return (rows as Member[])[0] ?? null
 }
 
@@ -33,6 +34,21 @@ export async function updateProfile(firstName: string, lastName: string) {
   if (!uid) return
   const full = [firstName, lastName].filter(Boolean).join(' ')
   check(await supabase.from('profiles').update({ first_name: firstName, last_name: lastName, full_name: full }).eq('id', uid))
+}
+
+/** Envoie la photo (déjà recadrée) dans « avatars/<uid>/… » et l'enregistre sur le profil ; null = retirer. */
+export async function setAvatar(blob: Blob | null): Promise<string | null> {
+  const uid = await getUserId()
+  if (!uid) return null
+  let url: string | null = null
+  if (blob) {
+    const path = avatarPath(uid)
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: true })
+    if (error) throw error
+    url = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl
+  }
+  check(await supabase.from('profiles').update({ avatar_url: url }).eq('id', uid))
+  return url
 }
 
 export async function updateProfileColor(color: string | null) {

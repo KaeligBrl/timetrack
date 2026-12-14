@@ -49,3 +49,14 @@ export async function changePasswordAction(formData: FormData) {
   if (error) redirect('/profile?password=error')
   redirect('/profile?password=updated')
 }
+
+/** Enregistre l'URL de la photo de profil (déjà envoyée dans le bucket « avatars ») ; null = retirer. */
+export async function setAvatarAction(url: string | null): Promise<{ error?: string }> {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Non connecté' }
+  if (url && !url.includes('/storage/v1/object/public/avatars/' + user.id + '/')) return { error: 'Adresse invalide' }
+  const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', user.id)
+  revalidatePath('/', 'layout')
+  return error ? { error: error.message } : {}
+}

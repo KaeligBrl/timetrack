@@ -452,3 +452,9 @@ select.input { padding-right: 4px; }
 .sort-banner { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 8px 12px; border: 1px solid #f0c36d; background: #fff8e6; color: #7a5200; border-radius: 8px; font-size: 13px; }
 .sort-banner button { border: 1px solid #e0a93a; background: #fff; color: inherit; border-radius: 6px; padding: 2px 8px; font-weight: 600; cursor: pointer; }
 .sort-banner button:hover { background: #ffefc7; }
+.presence-bar { display: flex; justify-content: flex-end; padding: 10px 24px 0; }
+.presence { display: flex; align-items: center; gap: 8px; }
+.presence-stack { display: flex; }
+.presence-item { position: relative; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg, #fff); }
+.presence-item:first-child { margin-left: 0; }
+.presence-dot { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--bg, #fff); }

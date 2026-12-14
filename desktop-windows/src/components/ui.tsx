@@ -10,7 +10,8 @@ export function readableOn(hex: string): string {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#0F172A' : '#fff'
 }
 
-export function Avatar({ name, size = 34, colorIndex = 0, hex }: { name: string; size?: number; colorIndex?: number; hex?: string | null }) {
+export function Avatar({ name, size = 34, colorIndex = 0, hex, src }: { name: string; size?: number; colorIndex?: number; hex?: string | null; src?: string | null }) {
+  if (src) return <img className="avatar" src={src} alt={name} title={name} style={{ width: size, height: size, objectFit: 'cover' }} />
   const pal = AVATAR_COLORS[colorIndex % AVATAR_COLORS.length]
   const bg = hex || pal.bg
   const fg = hex ? readableOn(hex) : pal.fg

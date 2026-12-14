@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import * as api from '../lib/api'
 import { Avatar } from './ui'
+import { squareAvatar } from '../lib/avatar'
 
 /** Modifier son nom, sa couleur et son mot de passe (Mon profil et Paramètres › Équipe). */
 export default function AccountEditor({ onSaved }: { onSaved?: () => void }) {
@@ -9,6 +10,9 @@ export default function AccountEditor({ onSaved }: { onSaved?: () => void }) {
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [color, setColor] = useState<string | null>(null)
+  const [avatar, setAvatarUrl] = useState<string | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -24,6 +28,7 @@ export default function AccountEditor({ onSaved }: { onSaved?: () => void }) {
       setLastName(p.last_name ?? '')
       setEmail(p.email ?? '')
       setColor(p.color ?? null)
+      setAvatarUrl(p.avatar_url ?? null)
     }).catch(() => undefined)
   }, [])
 
@@ -44,6 +49,25 @@ export default function AccountEditor({ onSaved }: { onSaved?: () => void }) {
     } finally {
       setSaving(false)
     }
+  }
+
+  async function changePhoto(file: File | undefined) {
+    if (!file) return
+    setPhotoBusy(true); setMessage(null)
+    try {
+      setAvatarUrl(await api.setAvatar(await squareAvatar(file)))
+      setMessage({ ok: true, text: 'Photo enregistrée !' })
+      onSaved?.()
+    } catch (e) {
+      setMessage({ ok: false, text: `Impossible d'enregistrer la photo : ${e instanceof Error ? e.message : e}` })
+    } finally {
+      setPhotoBusy(false); if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function removePhoto() {
+    setPhotoBusy(true)
+    try { await api.setAvatar(null); setAvatarUrl(null); onSaved?.() } catch { /* */ } finally { setPhotoBusy(false) }
   }
 
   async function savePassword() {
@@ -71,7 +95,12 @@ export default function AccountEditor({ onSaved }: { onSaved?: () => void }) {
       <fieldset className="group">
         <h3>Informations personnelles</h3>
         <div className="row gap16 align-start wrap">
-          <Avatar name={name} size={56} hex={color} />
+          <div className="stack8" style={{ alignItems: 'center' }}>
+            <Avatar name={name} size={72} hex={color} src={avatar} />
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => changePhoto(e.target.files?.[0])} />
+            <button className="btn btn-bordered btn-small" disabled={photoBusy} onClick={() => fileRef.current?.click()}>{photoBusy ? 'Envoi…' : avatar ? 'Changer la photo' : 'Ajouter une photo'}</button>
+            {avatar && <button className="btn btn-plain btn-small" disabled={photoBusy} onClick={removePhoto}>Retirer</button>}
+          </div>
           <div className="stack12 narrow grow">
             <div className="row gap10">
               <label className="field grow"><span className="field-label">Prénom</span><input className="input" value={firstName} onChange={e => setFirstName(e.target.value)} /></label>

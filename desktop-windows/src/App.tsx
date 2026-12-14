@@ -18,6 +18,8 @@ import TrayTimer from './components/TrayTimer'
 import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
 import { useTodoLive } from './lib/useTodoLive'
+import TodoPresence from './components/TodoPresence'
+import type { PresenceUser } from './lib/avatar'
 import TaskListsPage from './pages/TaskListsPage'
 import AppointmentsPage from './pages/AppointmentsPage'
 import QuotesPage from './pages/QuotesPage'
@@ -142,11 +144,13 @@ function MainWindow() {
     }
   }, [])
 
+  const [meLive, setMeLive] = useState<PresenceUser | null>(null)
   const loadProfile = useCallback(async () => {
     const p = await api.getProfile().catch(() => null)
     if (p) {
       setUserName(displayName(p, 'Mon profil'))
       setUserColor(p.color ?? null)
+      setMeLive({ id: p.id, name: displayName(p, 'Moi'), color: p.color ?? null, avatar_url: p.avatar_url ?? null })
     }
   }, [])
 
@@ -292,6 +296,7 @@ function MainWindow() {
       </aside>
 
       <main className="main-content">
+        {tasksMode && <div className="presence-bar"><TodoPresence me={meLive} /></div>}
         {view.type === 'home' && (
           <div className="page stack16" style={{ alignItems: 'center', paddingTop: 48 }}>
             <h1>Où veux-tu aller ?</h1>

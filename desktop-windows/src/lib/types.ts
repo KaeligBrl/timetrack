@@ -63,6 +63,8 @@ export interface Member {
   email: string | null
   /** Couleur personnelle choisie dans « Mon profil » (#RRGGBB), null = automatique. */
   color?: string | null
+  /** Photo de profil (bucket public « avatars »), null = initiale. */
+  avatar_url?: string | null
 }
 
 export interface ActiveTimer {
