@@ -52,7 +52,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
   const [undoId, setUndoId] = useState<string | null>(null)
   const toggleResolved = (c: InlineComment) => start(async () => {
     await resolveCommentAction(fd({ comment_id: c.id, resolved: c.resolved_at ? '0' : '1' }))
-    if (!c.resolved_at) { setUndoId(c.id); setTimeout(() => setUndoId((u) => (u === c.id ? null : u)), 10000) }
+    if (!c.resolved_at) { setUndoId(c.id); setTimeout(() => setUndoId((u) => (u === c.id ? null : u)), 3500) }
   })
   const undo = (id: string) => start(async () => { await resolveCommentAction(fd({ comment_id: id, resolved: '0' })); setUndoId(null) })
   const remove = (id: string) => start(async () => { await deleteCommentAction(fd({ comment_id: id })); setConfirmId(null) })

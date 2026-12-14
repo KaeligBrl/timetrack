@@ -44,7 +44,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   const [undoId, setUndoId] = useState<string | null>(null)
   const toggleResolved = (c: BranchComment) => run(async () => {
     await api.setCommentResolved(c.id, !c.resolved_at)
-    if (!c.resolved_at) { setUndoId(c.id); setTimeout(() => setUndoId(u => (u === c.id ? null : u)), 10000) }
+    if (!c.resolved_at) { setUndoId(c.id); setTimeout(() => setUndoId(u => (u === c.id ? null : u)), 3500) }
   })
   const undo = (id: string) => run(async () => { await api.setCommentResolved(id, false); setUndoId(null) })
   const [showResolved, setShowResolved] = useState(false)
