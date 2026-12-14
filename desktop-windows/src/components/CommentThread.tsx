@@ -30,7 +30,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
     setFocus(null)
     setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
     el.classList.add('comment-flash')
-    setTimeout(() => el.classList.remove('comment-flash'), 3500)
+    setTimeout(() => el.classList.remove('comment-flash'), 10000)
   }, [comments, branchId])
   useEffect(() => { load(); api.getUserId().then(setMe); api.getBranchAssignees(branchId).then(setPeople).catch(() => undefined) }, [load, branchId])
 

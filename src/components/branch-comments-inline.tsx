@@ -28,7 +28,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
       if (!el) return
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       el.classList.add('bg-yellow-200/70', 'ring-2', 'ring-yellow-400')
-      setTimeout(() => el.classList.remove('bg-yellow-200/70', 'ring-2', 'ring-yellow-400'), 3500)
+      setTimeout(() => el.classList.remove('bg-yellow-200/70', 'ring-2', 'ring-yellow-400'), 10000)
     }
     const t = setTimeout(go, 300)
     window.addEventListener('hashchange', go)
@@ -66,7 +66,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
   const item = (c: InlineComment, isReply = false) => {
     const mine = !!currentUserId && c.user_id === currentUserId
     return (
-      <div key={c.id} id={`comment-${c.id}`} className={`flex items-start gap-2 rounded-md transition-colors duration-700 ${isReply ? 'ml-4 border-l-2 pl-2' : ''} ${!isReply && c.resolved_at ? 'opacity-60' : ''}`}>
+      <div key={c.id} id={`comment-${c.id}`} className={`flex items-start gap-2 rounded-md transition-colors duration-1000 ${isReply ? 'ml-4 border-l-2 pl-2' : ''} ${!isReply && c.resolved_at ? 'opacity-60' : ''}`}>
         <span className="mt-0.5"><PersonDot id={c.user_id} name={c.author} color={c.color} size={20} /></span>
         <div className="min-w-0 flex-1 text-xs">
           <p><span className="font-semibold">{c.author}</span> <span className="text-muted-foreground">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span>{!isReply && c.resolved_at && <span className="font-semibold text-green-600 dark:text-green-400"> · ✓ Traité{c.resolved_by_name ? ` par ${c.resolved_by_name}` : ''}</span>}</p>

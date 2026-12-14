@@ -494,5 +494,5 @@ select.input { padding-right: 4px; }
 .notif-item .notif-x { opacity: 0; }
 .notif-item:hover .notif-x { opacity: 1; }
 .notif-x:hover { color: #ef4444 !important; }
-.comment-item { border-radius: 6px; transition: background-color .7s, box-shadow .7s; }
+.comment-item { border-radius: 6px; transition: background-color 1.5s, box-shadow 1.5s; }
 .comment-flash { background: rgba(250, 204, 21, .35); box-shadow: 0 0 0 2px #facc15; }
