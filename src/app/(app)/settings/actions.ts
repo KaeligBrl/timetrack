@@ -39,7 +39,10 @@ export async function createMemberAction(input: { first_name: string; last_name:
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Non connecté' }
   const { createMember } = await import('@/lib/create-member')
-  const r = await createMember(input)
+  let r: { id?: string; error?: string }
+  try { r = await createMember(input) } catch {
+    return { error: 'Création de compte indisponible : la clé SUPABASE_SERVICE_ROLE_KEY manque dans les variables d’environnement Vercel.' }
+  }
   if (!r.error) revalidatePath('/settings')
   return r.error ? { error: r.error } : {}
 }

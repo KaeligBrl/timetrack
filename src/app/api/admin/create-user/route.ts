@@ -8,7 +8,11 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods
 export async function POST(req: NextRequest) {
   const auth = req.headers.get('Authorization')
   if (!auth?.startsWith('Bearer ')) return NextResponse.json({ error: 'Non connecté' }, { status: 401, headers: CORS })
-  const { data: { user }, error } = await createAdminClient().auth.getUser(auth.slice(7))
+  let admin
+  try { admin = createAdminClient() } catch {
+    return NextResponse.json({ error: 'Création de compte indisponible : la clé SUPABASE_SERVICE_ROLE_KEY manque dans les variables d’environnement Vercel.' }, { status: 500, headers: CORS })
+  }
+  const { data: { user }, error } = await admin.auth.getUser(auth.slice(7))
   if (error || !user) return NextResponse.json({ error: 'Session invalide' }, { status: 401, headers: CORS })
   const body = await req.json().catch(() => ({}))
   const r = await createMember(body)
