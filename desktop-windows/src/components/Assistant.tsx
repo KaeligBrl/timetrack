@@ -94,7 +94,7 @@ export default function Assistant() {
     }
   }, [])
 
-  // Nouveaux commentaires sur mes projets assignés, chaque minute
+  // Nouveaux commentaires sur mes projets assignés et mentions (notification Mac), toutes les 20 s
   useEffect(() => {
     const KEY = 'tt_comments_seen_at'
     let since: string
@@ -114,7 +114,7 @@ export default function Assistant() {
     }
     try { localStorage.setItem(KEY, since) } catch { /* */ }
     poll()
-    const id = window.setInterval(poll, 60 * 1000)
+    const id = window.setInterval(poll, 20 * 1000)
     return () => window.clearInterval(id)
   }, [])
 
