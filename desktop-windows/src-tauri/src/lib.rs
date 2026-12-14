@@ -2,9 +2,9 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{
+    AppHandle, Emitter, Manager, State,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
-    AppHandle, Emitter, Manager, State,
 };
 use tauri_plugin_updater::UpdaterExt;
 
@@ -22,7 +22,10 @@ async fn check_for_update(app: tauri::AppHandle) -> Result<Option<String>, Strin
 async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
     let updater = app.updater().map_err(|e| e.to_string())?;
     if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
-        update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+        update
+            .download_and_install(|_, _| {}, || {})
+            .await
+            .map_err(|e| e.to_string())?;
         app.restart();
     }
     Ok(())
@@ -47,27 +50,32 @@ fn clock(sec: u64) -> String {
 
 /// Met à jour le titre chaque seconde tant qu'un chrono tourne.
 fn spawn_ticker(app: AppHandle) {
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(1000 - (chrono_ms() % 1000)));
-        // Copier puis relâcher le verrou avant de toucher l'icône (évite un
-        // interblocage avec la commande qui tourne sur le thread principal).
-        let snapshot = {
-            let state = app.state::<TrayState>();
-            let Ok(tray) = state.0.lock() else { continue };
-            tray.icon.clone().zip(tray.running)
-        };
-        if let Some((icon, (at, base))) = snapshot {
-            let text = clock(base + at.elapsed().as_secs());
-            #[cfg(target_os = "macos")]
-            let _ = icon.set_title(Some(&text));
-            #[cfg(not(target_os = "macos"))]
-            let _ = icon.set_tooltip(Some(&text));
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(1000 - (chrono_ms() % 1000)));
+            // Copier puis relâcher le verrou avant de toucher l'icône (évite un
+            // interblocage avec la commande qui tourne sur le thread principal).
+            let snapshot = {
+                let state = app.state::<TrayState>();
+                let Ok(tray) = state.0.lock() else { continue };
+                tray.icon.clone().zip(tray.running)
+            };
+            if let Some((icon, (at, base))) = snapshot {
+                let text = clock(base + at.elapsed().as_secs());
+                #[cfg(target_os = "macos")]
+                let _ = icon.set_title(Some(&text));
+                #[cfg(not(target_os = "macos"))]
+                let _ = icon.set_tooltip(Some(&text));
+            }
         }
     });
 }
 
 fn chrono_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -91,7 +99,11 @@ fn set_tray_timer(
 ) -> Result<(), String> {
     let mut guard = state.0.lock().map_err(|e| e.to_string())?;
 
-    guard.running = if paused { None } else { elapsed.map(|e| (Instant::now(), e)) };
+    guard.running = if paused {
+        None
+    } else {
+        elapsed.map(|e| (Instant::now(), e))
+    };
     let title = match (title, guard.running) {
         (Some(t), _) => t,
         (None, Some((_, base))) => clock(base),
@@ -104,13 +116,30 @@ fn set_tray_timer(
     };
 
     let err = |e: tauri::Error| e.to_string();
-    let label = MenuItem::with_id(&app, "label", tooltip.clone().unwrap_or_default(), false, None::<&str>).map_err(err)?;
-    let toggle = MenuItem::with_id(&app, "toggle", if paused { "Reprendre" } else { "Pause" }, true, None::<&str>).map_err(err)?;
-    let stop = MenuItem::with_id(&app, "stop", "Arrêter le chrono", true, None::<&str>).map_err(err)?;
-    let open = MenuItem::with_id(&app, "open", "Ouvrir She’app", true, None::<&str>).map_err(err)?;
+    let label = MenuItem::with_id(
+        &app,
+        "label",
+        tooltip.clone().unwrap_or_default(),
+        false,
+        None::<&str>,
+    )
+    .map_err(err)?;
+    let toggle = MenuItem::with_id(
+        &app,
+        "toggle",
+        if paused { "Reprendre" } else { "Pause" },
+        true,
+        None::<&str>,
+    )
+    .map_err(err)?;
+    let stop =
+        MenuItem::with_id(&app, "stop", "Arrêter le chrono", true, None::<&str>).map_err(err)?;
+    let open =
+        MenuItem::with_id(&app, "open", "Ouvrir She’app", true, None::<&str>).map_err(err)?;
     let sep1 = PredefinedMenuItem::separator(&app).map_err(err)?;
     let sep2 = PredefinedMenuItem::separator(&app).map_err(err)?;
-    let menu = Menu::with_items(&app, &[&label, &sep1, &toggle, &stop, &sep2, &open]).map_err(err)?;
+    let menu =
+        Menu::with_items(&app, &[&label, &sep1, &toggle, &stop, &sep2, &open]).map_err(err)?;
 
     if guard.icon.is_none() {
         #[allow(unused_mut)]
@@ -138,7 +167,8 @@ fn set_tray_timer(
         tray.set_menu(Some(menu)).map_err(err)?;
         #[cfg(target_os = "macos")]
         tray.set_title(Some(&title)).map_err(err)?;
-        tray.set_tooltip(Some(tooltip.as_deref().unwrap_or(&title))).map_err(err)?;
+        tray.set_tooltip(Some(tooltip.as_deref().unwrap_or(&title)))
+            .map_err(err)?;
     }
     Ok(())
 }
@@ -146,6 +176,7 @@ fn set_tray_timer(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -158,7 +189,11 @@ pub fn run() {
             spawn_ticker(app.handle().clone());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![check_for_update, install_update, set_tray_timer])
+        .invoke_handler(tauri::generate_handler![
+            check_for_update,
+            install_update,
+            set_tray_timer
+        ])
         // macOS : la croix cache la fenêtre au lieu de quitter (le chrono continue ;
         // on la rouvre via le Dock ou le menu du chrono). Cmd+Q quitte toujours.
         .on_window_event(|window, event| {

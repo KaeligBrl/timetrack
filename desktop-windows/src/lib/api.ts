@@ -66,7 +66,9 @@ export async function getAllUsers(): Promise<Member[]> {
 export async function createMember(input: { first_name: string; last_name: string; email: string; password: string }) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('Non connecté')
-  const res = await fetch(`${WEB_URL}/api/admin/create-user`, {
+  // Requête faite côté natif (plugin HTTP) : la vue web de l'app bloque les appels vers un autre site.
+  const { fetch: nativeFetch } = await import('@tauri-apps/plugin-http')
+  const res = await nativeFetch(`${WEB_URL}/api/admin/create-user`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(input),
   })
   const body = await res.json().catch(() => ({})) as { error?: string }
