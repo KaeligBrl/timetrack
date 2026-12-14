@@ -193,7 +193,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
                 <td className="right nowrap">
                   {t.archived_at
                     ? <button className="link-muted tiny-11" style={{ marginRight: 10 }} onClick={() => update(t, 'archived_at', '')}>↺ Désarchiver</button>
-                    : t.status === 'done' && <button className="btn btn-bordered btn-small" style={{ marginRight: 10 }} title="Archiver : la tâche quitte la liste (retrouvable avec le filtre Archivées)" onClick={() => update(t, 'archived_at', new Date().toISOString())}>📦 Archiver</button>}
+                    : t.status === 'done' && <button className="btn btn-bordered btn-small" style={{ marginRight: 10 }} title="Archiver : la tâche quitte la liste (retrouvable avec le filtre Archivées)" onClick={() => update(t, 'archived_at', new Date().toISOString())}>Archiver</button>}
                   {confirmDel === t.id
                     ? <span className="row gap6 tiny-11"><span className="text-red">Supprimer ?</span><button className="link-accent" onClick={() => remove(t.id)}>Oui</button><button className="link-muted" onClick={() => setConfirmDel(null)}>Non</button></span>
                     : <button className="icon-btn muted" title="Supprimer" onClick={() => setConfirmDel(t.id)}>✕</button>}

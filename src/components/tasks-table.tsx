@@ -226,7 +226,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                   <span className="inline-flex items-center gap-3">
                   {t.archived_at
                     ? <button type="button" onClick={() => archive(t, false)} className="whitespace-nowrap text-xs text-muted-foreground hover:text-foreground hover:underline">↺ Désarchiver</button>
-                    : t.status === 'done' && <button type="button" title="Archiver : la tâche quitte la liste (retrouvable avec le filtre Archivées)" onClick={() => archive(t, true)} className="whitespace-nowrap rounded border px-1.5 py-0.5 text-xs hover:bg-muted">📦 Archiver</button>}
+                    : t.status === 'done' && <button type="button" title="Archiver : la tâche quitte la liste (retrouvable avec le filtre Archivées)" onClick={() => archive(t, true)} className="whitespace-nowrap rounded border px-1.5 py-0.5 text-xs hover:bg-muted">Archiver</button>}
                   {confirmDel === t.id ? (
                     <span className="flex items-center gap-2 whitespace-nowrap text-xs">
                       <span className="text-destructive">Supprimer ?</span>
