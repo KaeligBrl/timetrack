@@ -10,6 +10,7 @@ import { PreferencesForm } from './preferences-form'
 import { SettingsTabs } from './settings-tabs'
 import { setProjectStatusAction } from './actions'
 import { DeleteUserButton } from './delete-user-button'
+import { AddMemberForm } from './add-member-form'
 
 type ProjectRow = { id: string; name: string; slug: string; status: 'active' | 'archived'; created_by: string }
 type Profile = { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null }
@@ -43,6 +44,7 @@ export default async function SettingsPage() {
         <h2 className="text-lg font-semibold">Equipe</h2>
         <p className="text-sm text-muted-foreground">Tous les comptes de l&apos;espace de travail.</p>
       </div>
+      <AddMemberForm />
       <Card>
         <CardContent className="divide-y p-0">
           {profiles.length === 0 && (

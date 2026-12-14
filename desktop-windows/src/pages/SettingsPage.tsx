@@ -126,6 +126,20 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<Member | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [nf, setNf] = useState({ first_name: '', last_name: '', email: '', password: '' })
+  const [addMsg, setAddMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [addBusy, setAddBusy] = useState(false)
+  async function addMember() {
+    setAddBusy(true); setAddMsg(null)
+    try {
+      await api.createMember(nf)
+      setAddMsg({ ok: true, text: `Compte créé pour ${nf.first_name} ${nf.last_name}. Communique-lui son e-mail et son mot de passe.` })
+      setNf({ first_name: '', last_name: '', email: '', password: '' }); setAdding(false); load()
+    } catch (e) {
+      setAddMsg({ ok: false, text: e instanceof Error ? e.message : String(e) })
+    } finally { setAddBusy(false) }
+  }
   const [editingSelf, setEditingSelf] = useState(false)
 
   const load = useCallback(async () => {
@@ -161,8 +175,24 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
       <div className="team-head">
         <strong className="small">Equipe</strong>
         <div className="spacer" />
+        <button className="btn btn-accent btn-small" onClick={() => { setAdding(!adding); setAddMsg(null) }}>+ Ajouter un compte</button>
         {loading ? <Spinner /> : <button className="icon-btn" title="Rafraîchir" onClick={load}>↻</button>}
       </div>
+      {adding && (
+        <form className="stack8 pad16" onSubmit={e => { e.preventDefault(); addMember() }}>
+          <div className="row gap10">
+            <input className="input grow" placeholder="Prénom" value={nf.first_name} onChange={e => setNf({ ...nf, first_name: e.target.value })} required />
+            <input className="input grow" placeholder="Nom" value={nf.last_name} onChange={e => setNf({ ...nf, last_name: e.target.value })} required />
+          </div>
+          <input className="input" type="email" placeholder="Adresse e-mail (sert à se connecter)" value={nf.email} onChange={e => setNf({ ...nf, email: e.target.value })} required autoComplete="off" />
+          <input className="input" type="text" placeholder="Mot de passe (8 caractères min.)" minLength={8} value={nf.password} onChange={e => setNf({ ...nf, password: e.target.value })} required autoComplete="new-password" />
+          <div className="row gap10">
+            <button className="btn btn-accent" type="submit" disabled={addBusy}>{addBusy ? 'Création…' : 'Créer le compte'}</button>
+            <button className="btn btn-plain" type="button" onClick={() => setAdding(false)}>Annuler</button>
+          </div>
+        </form>
+      )}
+      {addMsg && <p className={`pad16 ${addMsg.ok ? 'accent small' : 'error'}`}>{addMsg.text}</p>}
       {error ? (
         <p className="error pad16">{error}</p>
       ) : users.length === 0 && !loading ? (

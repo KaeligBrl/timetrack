@@ -1,4 +1,5 @@
 'use server'
+import { revalidatePath } from 'next/cache'
 
 import { redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
@@ -30,4 +31,15 @@ export async function deleteUserAction(formData: FormData) {
   const { error } = await (supabase as any).rpc('admin_delete_user', { p_user_id: targetId })
   if (error) { console.error('[deleteUserAction]', error.message); redirect('/settings?team=error') }
   redirect('/settings?team=deleted')
+}
+
+/** Paramètres › Équipe : ajoute un compte (prénom, nom, e-mail, mot de passe). */
+export async function createMemberAction(input: { first_name: string; last_name: string; email: string; password: string }): Promise<{ error?: string }> {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Non connecté' }
+  const { createMember } = await import('@/lib/create-member')
+  const r = await createMember(input)
+  if (!r.error) revalidatePath('/settings')
+  return r.error ? { error: r.error } : {}
 }
