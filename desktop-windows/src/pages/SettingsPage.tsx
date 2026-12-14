@@ -134,7 +134,7 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
     setAddBusy(true); setAddMsg(null)
     try {
       await api.createMember(nf)
-      setAddMsg({ ok: true, text: `Compte créé pour ${nf.first_name} ${nf.last_name}. Communique-lui son e-mail et son mot de passe.` })
+      setAddMsg({ ok: true, text: `Compte créé pour ${nf.first_name}. Communique-lui son e-mail et son mot de passe.` })
       setNf({ first_name: '', last_name: '', email: '', password: '' }); setAdding(false); load()
     } catch (e) {
       setAddMsg({ ok: false, text: e instanceof Error ? e.message : String(e) })

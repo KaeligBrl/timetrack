@@ -32,7 +32,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name, color').eq('id', user.id).maybeSingle() : { data: null }
   // Clients avec des tâches ouvertes (module Tâches)
   const taskClients = openByClient(await getTasks(supabase).catch(() => []))
-  const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
+  const displayName = [profile?.first_name].filter(Boolean).join(' ') || user?.email || 'Mon profil'
 
   // Version déployée : commit Git fourni par Vercel au build.
   const commitSha = process.env.VERCEL_GIT_COMMIT_SHA ?? null

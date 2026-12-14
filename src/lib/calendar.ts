@@ -58,7 +58,7 @@ export async function getCalendarEntries(
       project_id: row.branches.project_id,
       project_name: row.branches.projects.name,
       project_slug: row.branches.projects.slug,
-      user_name: [row.profiles?.first_name, row.profiles?.last_name].filter(Boolean).join(' ') || row.profiles?.full_name || row.profiles?.email || 'Membre',
+      user_name: [row.profiles?.first_name].filter(Boolean).join(' ') || row.profiles?.full_name || row.profiles?.email || 'Membre',
       user_color: row.profiles?.color ?? null,
     }
   })

@@ -80,7 +80,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     ? await untypedDb.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', cAuthorIds)
     : { data: [] }
   const authorMap = new Map<string, { name: string; color: string | null }>(((cAuthors ?? []) as { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null; color: string | null }[])
-    .map((p) => [p.id, { name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Membre', color: p.color }]))
+    .map((p) => [p.id, { name: [p.first_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Membre', color: p.color }]))
   const commentsByBranch = new Map<string, InlineComment[]>()
   for (const c of commentRows) {
     const a = authorMap.get(c.user_id)
@@ -100,7 +100,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   let pdfEntries: PdfEntry[] = []
   if (project.status === 'completed') {
     const personName = (p: { first_name?: string | null; last_name?: string | null; full_name?: string | null; email?: string | null } | null) =>
-      [p?.first_name, p?.last_name].filter(Boolean).join(' ') || p?.full_name || p?.email || 'Utilisateur'
+      [p?.first_name].filter(Boolean).join(' ') || p?.full_name || p?.email || 'Utilisateur'
     pdfBranches = branches.map((b) => ({
       id: b.id,
       name: b.name,
@@ -288,7 +288,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 <select name="assigned_user_id" required defaultValue="" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
                   <option value="" disabled>Sélectionner un membre…</option>
                   {projectMembers.map((p) => {
-                    const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Utilisateur'
+                    const name = [p.first_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Utilisateur'
                     return <option key={p.id} value={p.id}>{name}</option>
                   })}
                 </select>
@@ -324,7 +324,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                       <option value="">Sélectionner un utilisateur…</option>
                       {projectMembers.map((member) => (
                         <option key={member.id} value={member.id}>
-                          {[member.first_name, member.last_name].filter(Boolean).join(' ') || member.full_name || member.email || 'Utilisateur sans nom'}
+                          {[member.first_name].filter(Boolean).join(' ') || member.full_name || member.email || 'Utilisateur sans nom'}
                           {member.email ? ` · ${member.email}` : ''}
                         </option>
                       ))}

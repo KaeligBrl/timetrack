@@ -16,9 +16,8 @@ type ProjectRow = { id: string; name: string; slug: string; status: 'active' | '
 type Profile = { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null }
 
 function getDisplayName(p: Profile): string {
-  const parts = [p.first_name, p.last_name].filter(Boolean) as string[]
-  if (parts.length > 0) return parts.join(' ')
-  if (p.full_name) return p.full_name
+  if (p.first_name) return p.first_name
+  if (p.full_name) return p.full_name.split(' ')[0]
   if (p.email) return p.email
   return 'Membre'
 }

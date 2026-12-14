@@ -33,7 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <Card>
         <CardHeader><CardTitle>Photo de profil</CardTitle><CardDescription>Visible par toute l’équipe, notamment dans les pastilles des personnes connectées au To Do.</CardDescription></CardHeader>
         <CardContent>
-          <AvatarUpload userId={user.id} name={[profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user.email || 'Moi'} color={profile?.color ?? null} initial={profile?.avatar_url ?? null} />
+          <AvatarUpload userId={user.id} name={[profile?.first_name].filter(Boolean).join(' ') || user.email || 'Moi'} color={profile?.color ?? null} initial={profile?.avatar_url ?? null} />
         </CardContent>
       </Card>
       <Card>

@@ -13,7 +13,7 @@ export async function loadAvatars() {
   for (const p of (data ?? []) as Record<string, string | null>[]) {
     const url = p.avatar_url!
     ids[p.id!] = url
-    for (const n of [[p.first_name, p.last_name].filter(Boolean).join(' '), p.full_name, p.email]) if (n) names[norm(n)] = url
+    for (const n of [p.first_name, [p.first_name, p.last_name].filter(Boolean).join(' '), p.full_name, p.email]) if (n) names[norm(n)] = url
   }
   byId = ids; byName = names
   listeners.forEach(l => l())

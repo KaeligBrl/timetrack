@@ -12,7 +12,7 @@ type Props = {
 }
 
 function displayName(member: ProjectMemberOption) {
-  return [member.first_name, member.last_name].filter(Boolean).join(' ')
+  return [member.first_name].filter(Boolean).join(' ')
     || member.full_name
     || member.email
     || 'Utilisateur sans nom'

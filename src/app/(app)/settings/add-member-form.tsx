@@ -22,7 +22,7 @@ export function AddMemberForm() {
       start(async () => {
         const r = await createMemberAction(f)
         if (r.error) setMsg({ ok: false, text: r.error })
-        else { setMsg({ ok: true, text: `Compte créé pour ${f.first_name} ${f.last_name}. Communique-lui son e-mail et son mot de passe.` }); setF(EMPTY); setOpen(false); router.refresh() }
+        else { setMsg({ ok: true, text: `Compte créé pour ${f.first_name}. Communique-lui son e-mail et son mot de passe.` }); setF(EMPTY); setOpen(false); router.refresh() }
       })
     }}>
       <div className="grid gap-3 sm:grid-cols-2">

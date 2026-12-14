@@ -147,7 +147,7 @@ async function Workload({ week }: { week?: string }) {
   const todayIso = iso(new Date())
   const users = ((profs ?? []) as { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null; color: string | null }[])
   const rows = users.map((u) => {
-    const name = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.full_name || u.email || 'Membre'
+    const name = [u.first_name].filter(Boolean).join(' ') || u.full_name || u.email || 'Membre'
     const doneJ = entries.filter((e) => e.user_id === u.id).reduce((s, e) => s + e.duration_seconds, 0) / 3600 / HOURS_PER_DAY
     const mine = branches.filter((b) => b.status !== 'completed' && b.assignees.some((a) => a.id === u.id))
     const share = (b: (typeof branches)[number]) => Math.max(0, b.allocated_hours - b.logged_seconds / 3600) / HOURS_PER_DAY / Math.max(1, b.assignees.length)

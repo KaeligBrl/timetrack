@@ -77,7 +77,7 @@ export function FirstTaskDialog({ projectId, profiles, action }: FirstTaskDialog
             >
               <option value="" disabled>Sélectionner un membre…</option>
               {profiles.map((p) => {
-                const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Utilisateur'
+                const name = [p.first_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Utilisateur'
                 return <option key={p.id} value={p.id}>{name}</option>
               })}
             </select>

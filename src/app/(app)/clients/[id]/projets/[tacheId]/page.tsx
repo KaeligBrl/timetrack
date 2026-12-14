@@ -91,7 +91,7 @@ export default async function TacheDetailPage({ params }: Props) {
     ? await untyped.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', authorIds)
     : { data: [] }
   const authors = new Map<string, { name: string; color: string | null }>(((authorRows ?? []) as { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null; color: string | null }[])
-    .map((p) => [p.id, { name: [p.first_name, p.last_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Membre', color: p.color }]))
+    .map((p) => [p.id, { name: [p.first_name].filter(Boolean).join(' ') || p.full_name || p.email || 'Membre', color: p.color }]))
   const today = new Date().toISOString().slice(0, 10)
 
   const assignedIds = new Set(branch.branch_assignments.map((a) => a.user_id))
@@ -190,7 +190,7 @@ export default async function TacheDetailPage({ params }: Props) {
             {branch.branch_assignments.length > 0 && (
               <ul className="space-y-1 text-sm">
                 {branch.branch_assignments.map((a) => {
-                  const name = [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id
+                  const name = [a.profiles?.first_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id
                   return <li key={a.user_id}>{name}</li>
                 })}
               </ul>
@@ -203,7 +203,7 @@ export default async function TacheDetailPage({ params }: Props) {
                 <select name="user_id" required className="flex h-9 flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
                   <option value="">Ajouter un membre…</option>
                   {unassignedMembers.map((m) => {
-                    const name = [m.first_name, m.last_name].filter(Boolean).join(' ') || m.full_name || m.email || 'Utilisateur'
+                    const name = [m.first_name].filter(Boolean).join(' ') || m.full_name || m.email || 'Utilisateur'
                     return <option key={m.id} value={m.id}>{name}</option>
                   })}
                 </select>
@@ -329,7 +329,7 @@ export default async function TacheDetailPage({ params }: Props) {
         <CardContent>
           {comments.length === 0 && <p className="mb-2 text-sm text-muted-foreground">Aucun commentaire pour l&apos;instant.</p>}
           <BranchCommentsInline branchId={tacheId} projectSlug={projectSlug} currentUserId={user?.id ?? null} title={false}
-            people={branch.branch_assignments.map((a) => ({ id: a.user_id, name: [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || 'Membre' }))}
+            people={branch.branch_assignments.map((a) => ({ id: a.user_id, name: [a.profiles?.first_name].filter(Boolean).join(' ') || a.profiles?.full_name || 'Membre' }))}
             comments={comments.map((c) => ({ ...c, resolved_by_name: c.resolved_by ? authors.get(c.resolved_by)?.name ?? 'Membre' : null, author: authors.get(c.user_id)?.name ?? 'Membre', color: authors.get(c.user_id)?.color ?? null }))} />
         </CardContent>
       </Card>

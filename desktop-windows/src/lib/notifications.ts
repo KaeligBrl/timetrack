@@ -12,7 +12,7 @@ type Row = Record<string, unknown>
 type Client = { from: (t: string) => any }
 
 const nameOf = (p: Row | undefined) =>
-  [p?.first_name, p?.last_name].filter(Boolean).join(' ') || (p?.full_name as string) || (p?.email as string) || 'Quelqu’un'
+  [p?.first_name].filter(Boolean).join(' ') || (p?.full_name as string) || (p?.email as string) || 'Quelqu’un'
 
 /** Derniers commentaires des autres sur mes projets assignés ou qui me mentionnent (les plus récents d'abord). */
 export async function loadNotifications(db: Client, uid: string, opts: { since?: string; limit?: number } = {}): Promise<NotifItem[]> {

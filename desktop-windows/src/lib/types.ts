@@ -125,9 +125,9 @@ export interface ProjectTimeSummary {
 
 export function displayName(m: { first_name?: string | null; last_name?: string | null; full_name?: string | null; email?: string | null } | null | undefined, fallback = 'Utilisateur'): string {
   if (!m) return fallback
-  const parts = [m.first_name, m.last_name].filter(Boolean)
-  if (parts.length) return parts.join(' ')
-  return m.full_name || m.email || fallback
+  // Prénom seul (pas de nom de famille à l'affichage)
+  if (m.first_name) return m.first_name
+  return m.full_name?.split(' ')[0] || m.email || fallback
 }
 
 export function assigneeName(a: BranchAssignment): string {

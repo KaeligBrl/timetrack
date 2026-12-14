@@ -7,7 +7,7 @@ const db = (s: unknown) => s as Db
 export type Person = { id: string; name: string; color: string | null }
 
 export const personName = (p: { first_name?: string | null; last_name?: string | null; full_name?: string | null; email?: string | null } | null) =>
-  [p?.first_name, p?.last_name].filter(Boolean).join(' ') || p?.full_name || p?.email || 'Membre'
+  [p?.first_name].filter(Boolean).join(' ') || p?.full_name || p?.email || 'Membre'
 
 export async function getTasks(supabase: unknown): Promise<Task[]> {
   const { data } = await db(supabase).from('tasks')

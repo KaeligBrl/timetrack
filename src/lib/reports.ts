@@ -17,7 +17,7 @@ export type ReportEntry = {
   branch_name: string; project_id: string; project_name: string; project_tjm: number | null
 }
 
-const person = (p: any) => [p?.first_name, p?.last_name].filter(Boolean).join(' ') || p?.full_name || p?.email || 'Membre'
+const person = (p: any) => [p?.first_name].filter(Boolean).join(' ') || p?.full_name || p?.email || 'Membre'
 const dur = (e: any) => e.duration_seconds > 0 ? e.duration_seconds
   : Math.max(0, Math.floor(((e.ended_at ? new Date(e.ended_at).getTime() : Date.now()) - new Date(e.started_at).getTime()) / 1000))
 

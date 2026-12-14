@@ -380,7 +380,8 @@ export async function getHistory(
         branch: { id: row.branches.id, name: row.branches.name },
         user: {
           id: row.user_id,
-          full_name: row.profiles?.full_name ?? null,
+          // Prénom seul à l'affichage
+          full_name: row.profiles?.full_name?.split(' ')[0] ?? null,
           email: row.profiles?.email ?? null,
         },
         started_at: row.started_at,

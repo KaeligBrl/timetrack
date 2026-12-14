@@ -168,9 +168,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
     ? branch.branch_assignments.find((a) => a.user_id === activeEntry.user_id)
     : null
   const activeUserName = activeEntry
-    ? [activeAssignment?.profiles?.first_name, activeAssignment?.profiles?.last_name]
-        .filter(Boolean)
-        .join(' ') || activeAssignment?.profiles?.full_name || activeEntry.user_id
+    ? activeAssignment?.profiles?.first_name || activeAssignment?.profiles?.full_name?.split(' ')[0] || activeEntry.user_id
     : null
 
   const barWidth = Math.min(consumed_pct, 100)
@@ -299,7 +297,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
         </div>
 
         <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} currentUserId={currentUserId}
-          people={branch.branch_assignments.map((a) => ({ id: a.user_id, name: [a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || 'Membre' }))} />
+          people={branch.branch_assignments.map((a) => ({ id: a.user_id, name: [a.profiles?.first_name].filter(Boolean).join(' ') || a.profiles?.full_name || 'Membre' }))} />
 
         {/* Budget devis */}
         <div className="border-t pt-2 space-y-1.5">
@@ -364,7 +362,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
         {branch.branch_assignments.length > 0 ? (
           <ul className="space-y-0.5 text-xs text-muted-foreground">
             {branch.branch_assignments.map((a) => (
-              <li key={a.user_id}>{[a.profiles?.first_name, a.profiles?.last_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id}</li>
+              <li key={a.user_id}>{[a.profiles?.first_name].filter(Boolean).join(' ') || a.profiles?.full_name || a.user_id}</li>
             ))}
           </ul>
         ) : (
