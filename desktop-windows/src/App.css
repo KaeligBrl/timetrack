@@ -465,3 +465,4 @@ select.input { padding-right: 4px; }
 .emoji-grid button { border: 0; background: none; font-size: 18px; padding: 4px; border-radius: 6px; cursor: pointer; }
 .emoji-grid button:hover { background: var(--control, #f4f4f5); }
 .picto-input { width: 64px; text-align: center; font-size: 16px; }
+.mention-wrap .mention-menu { top: auto; bottom: calc(100% + 4px); }

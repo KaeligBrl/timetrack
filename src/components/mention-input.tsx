@@ -60,7 +60,7 @@ export function MentionInput({ value, onChange, onSubmit, onCancel, people, plac
           if (e.key === 'Escape') onCancel?.()
         }} />
       {matches.length > 0 && (
-        <div className="absolute left-0 top-full z-50 mt-1 flex min-w-[200px] flex-col rounded-md border bg-popover p-1 shadow-lg">
+        <div className="absolute bottom-full left-0 z-50 mb-1 flex min-w-[200px] flex-col rounded-md border bg-popover p-1 shadow-lg">
           {matches.map((p, i) => (
             <button key={p.id} type="button" onMouseDown={(e) => { e.preventDefault(); pick(p) }}
               className={`flex items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted ${i === idx ? 'bg-muted' : ''}`}>
