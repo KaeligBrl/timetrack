@@ -99,8 +99,8 @@ jobs:
           V="${{ needs.version.outputs.version }}"
           DMG=$(ls "$B"/dmg/*.dmg | head -1)
           cp "$DMG" "out/Shebapp_${V}_universal.dmg"
-          cp "$B/macos/She’app.app.tar.gz" out/Shebapp_universal.app.tar.gz
-          cp "$B/macos/She’app.app.tar.gz.sig" out/Shebapp_universal.app.tar.gz.sig
+          cp "$B/macos/Sheb’app.app.tar.gz" out/Shebapp_universal.app.tar.gz
+          cp "$B/macos/Sheb’app.app.tar.gz.sig" out/Shebapp_universal.app.tar.gz.sig
 
       - uses: actions/upload-artifact@v4
         with:
