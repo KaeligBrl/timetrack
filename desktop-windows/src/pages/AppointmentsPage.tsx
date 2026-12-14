@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import { todayIso } from '../lib/tasks'
-import { PLACE_SUGGESTIONS, hhmm, sortRowsBy, splitAppointments, type Appointment } from '../lib/todo'
+import { placeText, hhmm, sortRowsBy, splitAppointments, type Appointment } from '../lib/todo'
 import DateCell from '../components/DateCell'
 import { DeleteCell, EditText, SortTh, TeamCell, useColSort } from '../components/TodoCells'
 
@@ -12,14 +12,15 @@ export default function AppointmentsPage() {
   const [items, setItems] = useState<Appointment[]>([])
   const [team, setTeam] = useState<api.TaskPerson[]>([])
   const [clients, setClients] = useState<string[]>([])
+  const [places, setPlaces] = useState<string[]>([])
   const [me, setMe] = useState<string | null>(null)
   const [showPast, setShowPast] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [a, p, l, uid] = await Promise.all([api.listAppointments(), api.listTeam(), api.getTaskLists(), api.getUserId()])
-      setItems(a); setTeam(p); setClients(l.clients.map(c => c.name)); setMe(uid); setError(null)
+      const [a, p, l, uid, pl] = await Promise.all([api.listAppointments(), api.listTeam(), api.getTaskLists(), api.getUserId(), api.listPlaces()])
+      setPlaces(pl.map(placeText)); setItems(a); setTeam(p); setClients(l.clients.map(c => c.name)); setMe(uid); setError(null)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }, [])
   useTodoLive(load)
@@ -52,7 +53,7 @@ export default function AppointmentsPage() {
       </div>
       {error && <p className="error">{error}</p>}
       <datalist id="rdv-clients">{clients.map(c => <option key={c} value={c} />)}</datalist>
-      <datalist id="rdv-places">{PLACE_SUGGESTIONS.map(p => <option key={p} value={p} />)}</datalist>
+      <datalist id="rdv-places">{places.map(p => <option key={p} value={p} />)}</datalist>
       <div className="tasks-table-wrap">
         <table className="tasks-table">
           <thead><tr>

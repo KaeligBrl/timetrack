@@ -5,7 +5,7 @@ import type {
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
 import { displayName } from './types'
-import type { Appointment, Quote } from './todo'
+import { DEFAULT_PLACES, type Appointment, type PlaceOpt, type Quote } from './todo'
 import { DEFAULT_PRIOS, DEFAULT_STATUSES, type ClientOpt, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from './tasks'
 
 type Row = Record<string, unknown>
@@ -685,8 +685,8 @@ export async function deleteTask(id: string) {
 // ── Listes modifiables des tâches (états, prios, clients) ─────────────────────
 
 export interface TaskLists { statuses: StatusOpt[]; prios: PrioOpt[]; clients: ClientOpt[] }
-export type TaskListTable = 'task_statuses' | 'task_priorities' | 'task_clients'
-const LIST_ID: Record<TaskListTable, string> = { task_statuses: 'key', task_priorities: 'value', task_clients: 'id' }
+export type TaskListTable = 'task_statuses' | 'task_priorities' | 'task_clients' | 'appointment_places'
+const LIST_ID: Record<TaskListTable, string> = { task_statuses: 'key', task_priorities: 'value', task_clients: 'id', appointment_places: 'id' }
 
 export async function getTaskLists(): Promise<TaskLists> {
   const [st, pr, cl] = await Promise.all([
@@ -699,6 +699,12 @@ export async function getTaskLists(): Promise<TaskLists> {
     prios: pr.data?.length ? (pr.data as Row[]).map(p => ({ value: Number(p.value), label: p.label as string, color: p.color as string })) : DEFAULT_PRIOS,
     clients: ((cl.data ?? []) as ClientOpt[]).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
   }
+}
+
+/** Lieux des rendez-vous (Réglages To Do) ; valeurs par défaut si vide ou absente. */
+export async function listPlaces(): Promise<PlaceOpt[]> {
+  const { data } = await supabase.from('appointment_places').select('id, emoji, label, position').order('position')
+  return data?.length ? (data as PlaceOpt[]) : DEFAULT_PLACES
 }
 
 function friendlyListError(e: unknown): Error {

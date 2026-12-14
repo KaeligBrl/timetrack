@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitAppointments, sortQuotes, quoteStats, hhmm, sortRowsBy, nextColSort, type Appointment, type Quote } from './todo'
+import { placeText, splitAppointments, sortQuotes, quoteStats, hhmm, sortRowsBy, nextColSort, type Appointment, type Quote } from './todo'
 
 const a = (o: Partial<Appointment>): Appointment => ({ id: 'x', date: '2026-12-10', time: null, client: null, place: null, subject: 'R', notes: null, member_ids: [], ...o })
 const q = (o: Partial<Quote>): Quote => ({ id: 'x', name: 'D', client: null, status: 'pending', sent_on: null, decided_on: null, notes: null, created_at: '2026-12-01T00:00:00Z', ...o })
@@ -34,5 +34,9 @@ describe('todo', () => {
     const r = splitAppointments(list, '2026-12-14')
     expect(r.upcoming.map((x) => x.id)).toEqual(['p'])
     expect(r.past.map((x) => x.id)).toEqual(['q'])
+  })
+  it('placeText : emoji + nom, sans emoji = nom seul', () => {
+    expect(placeText({ emoji: '🏢', label: ' Bureau ' })).toBe('🏢 Bureau')
+    expect(placeText({ emoji: '', label: 'Bureau' })).toBe('Bureau')
   })
 })

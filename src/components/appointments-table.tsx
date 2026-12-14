@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { PLACE_SUGGESTIONS, hhmm, sortRowsBy, splitAppointments, type Appointment } from '@/lib/todo'
+import { hhmm, sortRowsBy, splitAppointments, type Appointment } from '@/lib/todo'
 import { todayIso } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
 import { todoAction } from '@/app/(app)/taches/actions'
@@ -10,8 +10,8 @@ import { DeleteCell, EditText, SortTh, TeamCell, fd, useColSort } from '@/compon
 
 type AKey = 'date' | 'time' | 'client' | 'place' | 'subject' | 'team' | 'notes'
 
-export function AppointmentsTable({ items: initial, clients, team, currentUserId }: {
-  items: Appointment[]; clients: string[]; team: Person[]; currentUserId: string | null
+export function AppointmentsTable({ items: initial, clients, team, currentUserId, places }: {
+  items: Appointment[]; clients: string[]; team: Person[]; currentUserId: string | null; places: string[]
 }) {
   const router = useRouter()
   const [items, setItems] = useState(initial)
@@ -58,7 +58,7 @@ export function AppointmentsTable({ items: initial, clients, team, currentUserId
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <datalist id="rdv-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
-      <datalist id="rdv-places">{PLACE_SUGGESTIONS.map((p) => <option key={p} value={p} />)}</datalist>
+      <datalist id="rdv-places">{places.map((p) => <option key={p} value={p} />)}</datalist>
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">

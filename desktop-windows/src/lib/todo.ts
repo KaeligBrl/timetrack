@@ -32,7 +32,17 @@ export const QUOTE_STATUSES: { key: QuoteStatus; label: string; color: string }[
 ]
 
 /** Lieux proposés (comme dans le Sheet) ; texte libre accepté. */
-export const PLACE_SUGGESTIONS = ['☎️ Visio / téléphone', '🅷 Chez nous', '🅰 Chez le client']
+/** Lieu configurable (Réglages To Do) ; le rendez-vous stocke le texte « emoji nom ». */
+export interface PlaceOpt { id: string; emoji: string; label: string; position: number }
+export const DEFAULT_PLACES: PlaceOpt[] = [
+  { id: 'd1', emoji: '☎️', label: 'Visio / téléphone', position: 1 },
+  { id: 'd2', emoji: '🅷', label: 'Chez nous', position: 2 },
+  { id: 'd3', emoji: '🅰', label: 'Chez le client', position: 3 },
+]
+export const placeText = (p: Pick<PlaceOpt, 'emoji' | 'label'>) => [p.emoji?.trim(), p.label.trim()].filter(Boolean).join(' ')
+export const PLACE_SUGGESTIONS = DEFAULT_PLACES.map(placeText)
+/** Emoji proposés en un clic dans les réglages. */
+export const PLACE_EMOJIS = ['📍', '🏢', '🏠', '☎️', '💻', '📞', '🚗', '☕️', '🍽️', '🤝', '🏗️', '🎥', '🅷', '🅰']
 
 /** Heure « HH:MM » (Postgres renvoie « HH:MM:SS »). */
 export const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')

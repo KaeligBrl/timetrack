@@ -67,6 +67,7 @@ const LISTS = {
   task_statuses: { id: 'key', fields: ['label', 'color', 'position'] },
   task_priorities: { id: 'value', fields: ['value', 'label', 'color'] },
   task_clients: { id: 'id', fields: ['name', 'color'] },
+  appointment_places: { id: 'id', fields: ['emoji', 'label', 'position'] },
 } as const
 type ListTable = keyof typeof LISTS
 

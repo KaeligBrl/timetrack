@@ -52,6 +52,13 @@ export async function getAppointments(supabase: unknown): Promise<import('@/lib/
   }))
 }
 
+/** Lieux des rendez-vous (Réglages To Do) ; valeurs par défaut si la table est vide ou absente. */
+export async function getPlaces(supabase: unknown): Promise<import('@/lib/todo').PlaceOpt[]> {
+  const { data } = await db(supabase).from('appointment_places').select('id, emoji, label, position').order('position')
+  const { DEFAULT_PLACES } = await import('@/lib/todo')
+  return data?.length ? (data as import('@/lib/todo').PlaceOpt[]) : DEFAULT_PLACES
+}
+
 export async function getQuotes(supabase: unknown): Promise<import('@/lib/todo').Quote[]> {
   const { data } = await db(supabase).from('quotes').select('id, name, client, status, sent_on, decided_on, notes, created_at')
   return (data ?? []) as import('@/lib/todo').Quote[]
