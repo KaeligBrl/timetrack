@@ -82,7 +82,14 @@ export function AppointmentsTable({ items: initial, clients, team, currentUserId
                 <td className="px-3 py-1.5"><EditText value={a.subject} onSave={(v) => { if (v) save(a, { subject: v }) }} /></td>
                 <td className="px-3 py-1.5"><TeamCell ids={a.member_ids} team={team} onChange={(ids) => setMembers(a, ids)} /></td>
                 <td className="px-3 py-1.5 text-xs text-muted-foreground"><EditText value={a.notes} onSave={(v) => save(a, { notes: v })} /></td>
-                <td className="px-2 py-1.5 text-right"><DeleteCell onDelete={() => remove(a.id)} /></td>
+                <td className="px-2 py-1.5 text-right">
+                  <span className="inline-flex items-center gap-3">
+                    {showPast
+                      ? <button type="button" title="Remettre dans À venir" onClick={() => save(a, { keep_upcoming: true })} className="whitespace-nowrap rounded border px-1.5 py-0.5 text-xs hover:bg-muted">↺ À venir</button>
+                      : a.keep_upcoming && a.date < todayIso() && <button type="button" title="Classer dans Passés" onClick={() => save(a, { keep_upcoming: false })} className="whitespace-nowrap text-xs text-muted-foreground hover:underline">Classer passé</button>}
+                    <DeleteCell onDelete={() => remove(a.id)} />
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>

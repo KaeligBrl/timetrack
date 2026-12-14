@@ -6,7 +6,7 @@ import { clientNames, type TaskStatus } from '@/lib/tasks'
 
 export const metadata: Metadata = { title: 'To Do' }
 
-type SP = { client?: string; moi?: string; etat?: string; terminees?: string }
+type SP = { client?: string; moi?: string; etat?: string; archives?: string }
 
 export default async function TachesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams
@@ -18,6 +18,6 @@ export default async function TachesPage({ searchParams }: { searchParams: Promi
   const status = lists.statuses.some((s) => s.key === sp.etat) ? (sp.etat as TaskStatus) : null
   return (
     <TasksTable tasks={tasks} clients={clients} statuses={lists.statuses} prios={lists.prios} team={team} currentUserId={user?.id ?? null}
-      filter={{ client: sp.client ?? null, mine: sp.moi === '1', status, showDone: sp.terminees === '1' }} />
+      filter={{ client: sp.client ?? null, mine: sp.moi === '1', status, archived: sp.archives === '1' }} />
   )
 }

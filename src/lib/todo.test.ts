@@ -28,4 +28,11 @@ describe('todo', () => {
     expect(sortRowsBy(rows, { key: 'sent_on', dir: 'desc' }, get).map((x) => x.id)).toEqual(['a', 'b', 'n'])
     expect(nextColSort<'x'>({ key: 'x', dir: 'desc' }, 'x')).toBeNull()
   })
+  it('un rendez-vous passé gardé « à venir » reste dans À venir', () => {
+    const list = [{ id: 'p', date: '2026-12-01', time: null, client: null, place: null, subject: 's', notes: null, member_ids: [], keep_upcoming: true },
+      { id: 'q', date: '2026-12-02', time: null, client: null, place: null, subject: 's', notes: null, member_ids: [] }]
+    const r = splitAppointments(list, '2026-12-14')
+    expect(r.upcoming.map((x) => x.id)).toEqual(['p'])
+    expect(r.past.map((x) => x.id)).toEqual(['q'])
+  })
 })

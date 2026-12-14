@@ -641,10 +641,10 @@ export interface TaskPerson { id: string; name: string; color: string | null }
 
 export async function listTasks(): Promise<Task[]> {
   const rows = check(await supabase.from('tasks')
-    .select('id, client, subject, status, priority, due_date, notes, created_at, completed_at, position, task_members(user_id)')) as Row[]
+    .select('id, client, subject, status, priority, due_date, notes, created_at, completed_at, position, archived_at, task_members(user_id)')) as Row[]
   return rows.map(r => ({
     id: r.id as string, client: (r.client as string | null) ?? null, subject: r.subject as string,
-    status: r.status as TaskStatus, priority: Number(r.priority), position: (r.position as number | null) ?? null,
+    status: r.status as TaskStatus, priority: Number(r.priority), position: (r.position as number | null) ?? null, archived_at: (r.archived_at as string | null) ?? null,
     due_date: (r.due_date as string | null) ?? null, notes: (r.notes as string | null) ?? null,
     created_at: r.created_at as string, completed_at: (r.completed_at as string | null) ?? null,
     member_ids: ((r.task_members as { user_id: string }[] | null) ?? []).map(m => m.user_id),
@@ -720,10 +720,10 @@ export async function taskListOp(table: TaskListTable, op: 'add' | 'update' | 'd
 // ── To Do : rendez-vous et devis ──────────────────────────────────────────────
 
 export async function listAppointments(): Promise<Appointment[]> {
-  const rows = check(await supabase.from('appointments').select('id, date, time, client, place, subject, notes, appointment_members(user_id)')) as Row[]
+  const rows = check(await supabase.from('appointments').select('id, date, time, client, place, subject, notes, keep_upcoming, appointment_members(user_id)')) as Row[]
   return rows.map(r => ({
     id: r.id as string, date: r.date as string, time: (r.time as string | null) ?? null, client: (r.client as string | null) ?? null,
-    place: (r.place as string | null) ?? null, subject: r.subject as string, notes: (r.notes as string | null) ?? null,
+    place: (r.place as string | null) ?? null, subject: r.subject as string, notes: (r.notes as string | null) ?? null, keep_upcoming: !!r.keep_upcoming,
     member_ids: ((r.appointment_members as { user_id: string }[] | null) ?? []).map(m => m.user_id),
   }))
 }
@@ -751,6 +751,5 @@ export async function deleteTodo(table: 'appointments' | 'quotes', id: string) {
 }
 
 export async function setAppointmentMembers(id: string, ids: string[]) {
-  check(await supabase.from('appointment_members').delete().eq('appointment_id', id))
-  if (ids.length) check(await supabase.from('appointment_members').insert(ids.map(user_id => ({ appointment_id: id, user_id }))))
+  check(await supabase.rpc('set_appointment_members', { p_appointment: id, p_users: ids }))
 }

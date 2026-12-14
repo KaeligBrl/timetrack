@@ -16,11 +16,11 @@ describe('tasks', () => {
     const r = sortTasks([t({ id: 'old', created_at: '2026-01-01T00:00:00Z' }), t({ id: 'new', created_at: '2026-06-01T00:00:00Z' })])
     expect(r.map((x) => x.id)).toEqual(['new', 'old'])
   })
-  it('masque les terminées par défaut', () => {
-    expect(filterTasks([t({ status: 'done' }), t({ id: 'x' })], {}).map((x) => x.id)).toEqual(['x'])
+  it('les terminées restent visibles, les archivées sont masquées', () => {
+    expect(filterTasks([t({ id: 'd', status: 'done' }), t({ id: 'a', status: 'done', archived_at: '2026-12-14T10:00:00Z' }), t({ id: 'x' })], {}).map((x) => x.id)).toEqual(['d', 'x'])
   })
-  it('« Terminées » montre uniquement les terminées', () => {
-    expect(filterTasks([t({ id: 'd', status: 'done' }), t({ id: 'o' })], { showDone: true }).map((x) => x.id)).toEqual(['d'])
+  it('« Archivées » montre uniquement les archivées', () => {
+    expect(filterTasks([t({ id: 'a', status: 'done', archived_at: '2026-12-14T10:00:00Z' }), t({ id: 'o' })], { archived: true }).map((x) => x.id)).toEqual(['a'])
   })
   it('« Mes tâches » exclut les tâches sans membre', () => {
     expect(filterTasks([t({ id: 'a', member_ids: [] }), t({ id: 'b', member_ids: ['me'] })], { memberId: 'me' }).map((x) => x.id)).toEqual(['b'])

@@ -7,7 +7,7 @@ async function db() {
   const s = await createServerClient()
   return s as unknown as { from: (t: string) => any; rpc: (fn: string, a?: Record<string, unknown>) => any }
 }
-const FIELDS = ['client', 'subject', 'status', 'priority', 'due_date', 'notes', 'position'] as const
+const FIELDS = ['client', 'subject', 'status', 'priority', 'due_date', 'notes', 'position', 'archived_at'] as const
 
 export async function createTaskAction(fd: FormData): Promise<{ id?: string; error?: string }> {
   const s = await db()
@@ -94,7 +94,7 @@ export async function listAction(fd: FormData): Promise<{ error?: string }> {
 
 // ── Rendez-vous et devis ────────────────────────────────────────────────────
 const TODO = {
-  appointments: ['date', 'time', 'client', 'place', 'subject', 'notes'],
+  appointments: ['date', 'time', 'client', 'place', 'subject', 'notes', 'keep_upcoming'],
   quotes: ['name', 'client', 'status', 'sent_on', 'decided_on', 'notes'],
 } as const
 type TodoTable = keyof typeof TODO
@@ -123,8 +123,7 @@ export async function todoAction(fd: FormData): Promise<{ id?: string; error?: s
     error = (await s.from(table).delete().eq('id', id)).error
   } else if (op === 'members' && table === 'appointments') {
     const ids = (raw.member_ids as string[] | undefined) ?? []
-    await s.from('appointment_members').delete().eq('appointment_id', id)
-    if (ids.length) error = (await s.from('appointment_members').insert(ids.map((user_id) => ({ appointment_id: id, user_id })))).error
+    error = (await s.rpc('set_appointment_members', { p_appointment: id, p_users: ids })).error
   }
   revalidatePath('/taches', 'layout')
   return error ? { error: error.message } : { id: newId }

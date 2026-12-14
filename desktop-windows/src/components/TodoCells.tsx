@@ -21,9 +21,11 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: TaskPer
       <button className="cell-team" onClick={() => setOpen(!open)}>
         {ids.length === 0 && <span className="muted tiny-11">+ Ajouter</span>}
         {ids.map(id => { const p = byId.get(id); return <span key={id} className="team-chip"><span className="dot8" style={{ background: p?.color ?? '#94a3b8' }} />{p?.name.split(' ')[0] ?? '?'}</span> })}
+        {ids.length > 0 && <span className="team-plus" title="Ajouter ou retirer des personnes">+</span>}
       </button>
       {open && (
         <div className="mention-menu" onMouseLeave={() => setOpen(false)}>
+          <div className="muted tiny-11" style={{ padding: '4px 8px' }}>Coche une ou plusieurs personnes</div>
           {team.map(p => (
             <label key={p.id} className="mention-item">
               <input type="checkbox" checked={ids.includes(p.id)} onChange={() => onChange(ids.includes(p.id) ? ids.filter(x => x !== p.id) : [...ids, p.id])} />

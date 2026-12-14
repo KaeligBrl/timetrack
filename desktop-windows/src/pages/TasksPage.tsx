@@ -5,7 +5,7 @@ import DateCell from '../components/DateCell'
 import { useRowReorder } from '../lib/useRowReorder'
 import { chipStyle, clientNames, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
-type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes'
+type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes' | 'archived_at'
 
 /** Liste des tâches de l'équipe (module séparé du timer). */
 export default function TasksPage({ memberId = null, clientId = null, onChanged, onOpenLists }: {
@@ -19,7 +19,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
   const [mine, setMine] = useState(!!memberId)
   const [client, setClient] = useState<string | null>(clientId)
   const [status, setStatus] = useState<TaskStatus | null>(null)
-  const [showDone, setShowDone] = useState(false)
+  const [archived, setArchived] = useState(false)
   const [editing, setEditing] = useState<{ id: string; field: 'subject' | 'notes' } | null>(null)
   const [teamOpen, setTeamOpen] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
@@ -51,7 +51,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
   const personById = useMemo(() => new Map(team.map(p => [p.id, p])), [team])
   const [sort, setSort] = useState<SortState>(() => { try { const v = localStorage.getItem('shebam_tasks_sort'); return v ? JSON.parse(v) : null } catch { return null } })
   const changeSort = (k: SortKey) => setSort(cur => { const n = nextSort(cur, k); try { localStorage.setItem('shebam_tasks_sort', JSON.stringify(n)) } catch { /* */ } return n })
-  const visible = sortByColumn(sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, showDone })), sort, { statusOrder: lists.statuses.map(x => x.key), personName: id => personById.get(id)?.name ?? '' })
+  const visible = sortByColumn(sortTasks(filterTasks(tasks, { memberId: mine ? me : null, client, status, archived })), sort, { statusOrder: lists.statuses.map(x => x.key), personName: id => personById.get(id)?.name ?? '' })
   const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
     const changes = reorderPositions(tasks, dragId, targetId, after)
     if (!changes.length) return
@@ -117,7 +117,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
           <option value="">Tous les états</option>
           {lists.statuses.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
-        <label className="row gap6 align-center muted small"><input type="checkbox" checked={showDone} onChange={e => setShowDone(e.target.checked)} /> Terminées uniquement</label>
+        <label className="row gap6 align-center muted small"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> 📦 Archivées</label>
       </div>
 
       {error && <p className="error">{error}</p>}
@@ -190,6 +190,9 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
                     : <button className="cell-text muted small" onClick={() => setEditing({ id: t.id, field: 'notes' })}>{t.notes || <span style={{ opacity: 0.4 }}>—</span>}</button>}
                 </td>
                 <td className="right nowrap">
+                  {t.archived_at
+                    ? <button className="link-muted tiny-11" style={{ marginRight: 10 }} onClick={() => update(t, 'archived_at', '')}>↺ Désarchiver</button>
+                    : t.status === 'done' && <button className="btn btn-bordered btn-small" style={{ marginRight: 10 }} title="Archiver : la tâche quitte la liste (retrouvable avec le filtre Archivées)" onClick={() => update(t, 'archived_at', new Date().toISOString())}>📦 Archiver</button>}
                   {confirmDel === t.id
                     ? <span className="row gap6 tiny-11"><span className="text-red">Supprimer ?</span><button className="link-accent" onClick={() => remove(t.id)}>Oui</button><button className="link-muted" onClick={() => setConfirmDel(null)}>Non</button></span>
                     : <button className="icon-btn muted" title="Supprimer" onClick={() => setConfirmDel(t.id)}>✕</button>}

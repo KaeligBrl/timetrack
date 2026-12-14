@@ -19,6 +19,8 @@ export interface Task {
   member_ids: string[]
   /** Ordre manuel (glisser-déposer) ; null = selon prio/dead line. */
   position?: number | null
+  /** Archivée (bouton « Archiver ») : masquée sauf dans le filtre « Archivées ». */
+  archived_at?: string | null
 }
 
 /** Valeurs des listes modifiables (tables task_statuses, task_priorities, task_clients). */
@@ -70,13 +72,13 @@ export interface TaskFilter {
   memberId?: string | null
   client?: string | null
   status?: TaskStatus | null
-  showDone?: boolean
+  /** true = uniquement les archivées ; sinon elles sont masquées. Les terminées restent visibles. */
+  archived?: boolean
 }
 
 export function filterTasks(tasks: Task[], f: TaskFilter): Task[] {
   return tasks.filter((t) => {
-    // « Terminées » coché : uniquement les terminées ; sinon elles sont masquées
-    if (f.showDone ? t.status !== DONE : f.status !== DONE && t.status === DONE) return false
+    if (!!f.archived !== !!t.archived_at) return false
     if (f.memberId && !t.member_ids.includes(f.memberId)) return false
     if (f.client && (t.client ?? '').toLowerCase() !== f.client.toLowerCase()) return false
     if (f.status && t.status !== f.status) return false

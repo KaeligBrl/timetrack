@@ -70,7 +70,12 @@ export default function AppointmentsPage() {
                 <td><EditText value={a.subject} onSave={v => { if (v) save(a, { subject: v }) }} /></td>
                 <td><TeamCell ids={a.member_ids} team={team} onChange={ids => { setItems(xs => xs.map(x => (x.id === a.id ? { ...x, member_ids: ids } : x))); guard(() => api.setAppointmentMembers(a.id, ids)) }} /></td>
                 <td className="muted small"><EditText value={a.notes} onSave={v => save(a, { notes: v })} /></td>
-                <td className="right nowrap"><DeleteCell onDelete={() => { setItems(xs => xs.filter(x => x.id !== a.id)); guard(() => api.deleteTodo('appointments', a.id)) }} /></td>
+                <td className="right nowrap">
+                  {showPast
+                    ? <button className="btn btn-bordered btn-small" style={{ marginRight: 10 }} title="Remettre dans À venir" onClick={() => save(a, { keep_upcoming: true })}>↺ À venir</button>
+                    : a.keep_upcoming && a.date < todayIso() && <button className="link-muted tiny-11" style={{ marginRight: 10 }} onClick={() => save(a, { keep_upcoming: false })}>Classer passé</button>}
+                  <DeleteCell onDelete={() => { setItems(xs => xs.filter(x => x.id !== a.id)); guard(() => api.deleteTodo('appointments', a.id)) }} />
+                </td>
               </tr>
             ))}
           </tbody>

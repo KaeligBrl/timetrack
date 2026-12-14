@@ -33,9 +33,11 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: Person[
             <span className="h-2 w-2 rounded-full" style={{ background: p?.color ?? '#94a3b8' }} />{p?.name.split(' ')[0] ?? '?'}
           </span>
         })}
+        {ids.length > 0 && <span title="Ajouter ou retirer des personnes" className="inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs text-muted-foreground hover:bg-muted">+</span>}
       </button>
       {open && (
         <div className="absolute left-0 top-full z-30 mt-1 min-w-[200px] rounded-md border bg-popover p-1 shadow-lg" onMouseLeave={() => setOpen(false)}>
+          <p className="px-2 py-1 text-[11px] text-muted-foreground">Coche une ou plusieurs personnes</p>
           {team.map((p) => (
             <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted">
               <input type="checkbox" checked={ids.includes(p.id)} onChange={() => onChange(ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id])} />

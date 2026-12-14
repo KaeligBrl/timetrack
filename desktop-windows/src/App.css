@@ -458,3 +458,4 @@ select.input { padding-right: 4px; }
 .presence-item { position: relative; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg, #fff); }
 .presence-item:first-child { margin-left: 0; }
 .presence-dot { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px var(--bg, #fff); }
+.team-plus { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border, #d4d4d8); font-size: 11px; color: var(--muted, #71717a); }

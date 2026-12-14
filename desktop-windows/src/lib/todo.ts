@@ -9,6 +9,8 @@ export interface Appointment {
   subject: string
   notes: string | null
   member_ids: string[]
+  /** Gardé dans « À venir » même si la date est passée. */
+  keep_upcoming?: boolean
 }
 
 export type QuoteStatus = 'pending' | 'accepted' | 'refused'
@@ -39,7 +41,8 @@ export const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
 export function splitAppointments(list: Appointment[], today: string): { upcoming: Appointment[]; past: Appointment[] } {
   const key = (a: Appointment) => `${a.date} ${hhmm(a.time) || '99:99'}`
   const sorted = [...list].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
-  return { upcoming: sorted.filter((a) => a.date >= today), past: sorted.filter((a) => a.date < today).reverse() }
+  const up = (a: Appointment) => a.date >= today || !!a.keep_upcoming
+  return { upcoming: sorted.filter(up), past: sorted.filter((a) => !up(a)).reverse() }
 }
 
 /** Devis en attente d'abord, puis les plus récents. */

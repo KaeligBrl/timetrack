@@ -10,7 +10,7 @@ import {
 } from '@/app/(app)/taches/actions'
 
 const sel = 'h-7 rounded-md border-0 px-2 text-xs font-medium focus:ring-1 focus:ring-ring'
-type Filter = { client: string | null; mine: boolean; status: TaskStatus | null; showDone: boolean }
+type Filter = { client: string | null; mine: boolean; status: TaskStatus | null; archived: boolean }
 
 function fd(o: Record<string, string>) {
   const f = new FormData()
@@ -43,7 +43,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
   useEffect(() => { try { const v = localStorage.getItem('shebam_tasks_sort'); if (v) setSort(JSON.parse(v)) } catch { /* */ } }, [])
   const changeSort = (k: SortKey) => setSort((cur) => { const n = nextSort(cur, k); try { localStorage.setItem('shebam_tasks_sort', JSON.stringify(n)) } catch { /* */ } return n })
   const visible = sortByColumn(sortTasks(filterTasks(tasks, {
-    memberId: filter.mine ? currentUserId : null, client: filter.client, status: filter.status, showDone: filter.showDone,
+    memberId: filter.mine ? currentUserId : null, client: filter.client, status: filter.status, archived: filter.archived,
   })), sort, { statusOrder: statuses.map((x) => x.key), personName: (id) => personById.get(id)?.name ?? '' })
 
   const { drag, start: startDrag } = useRowReorder((dragId, targetId, after) => {
@@ -64,11 +64,15 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
     router.push(q ? `${pathname}?${q}` : pathname)
   }
 
+  function archive(t: Task, on: boolean) {
+    update(t, 'archived_at', on ? new Date().toISOString() : '')
+  }
+
   function patchLocal(id: string, patch: Partial<Task>) {
     setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)))
   }
 
-  function update(t: Task, field: 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes' | 'position', value: string) {
+  function update(t: Task, field: 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes' | 'position' | 'archived_at', value: string) {
     const patch: Partial<Task> = field === 'priority' ? { priority: Number(value) } : field === 'position' ? { position: Number(value) }
       : { [field]: value || null } as Partial<Task>
     patchLocal(t.id, patch)
@@ -127,8 +131,8 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
           {statuses.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
         <label className="flex items-center gap-1.5 text-muted-foreground">
-          <input type="checkbox" checked={filter.showDone} onChange={(e) => setParam({ terminees: e.target.checked ? '1' : null })} />
-          Terminées uniquement
+          <input type="checkbox" checked={filter.archived} onChange={(e) => setParam({ archives: e.target.checked ? '1' : null })} />
+          📦 Archivées
         </label>
       </div>
 
@@ -218,6 +222,10 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                     : <button type="button" onClick={() => setEditing({ id: t.id, field: 'notes' })} className="w-full min-h-7 text-left text-xs hover:underline">{t.notes || <span className="opacity-40">—</span>}</button>}
                 </td>
                 <td className="px-2 py-1.5 text-right">
+                  <span className="inline-flex items-center gap-3">
+                  {t.archived_at
+                    ? <button type="button" onClick={() => archive(t, false)} className="whitespace-nowrap text-xs text-muted-foreground hover:text-foreground hover:underline">↺ Désarchiver</button>
+                    : t.status === 'done' && <button type="button" title="Archiver : la tâche quitte la liste (retrouvable avec le filtre Archivées)" onClick={() => archive(t, true)} className="whitespace-nowrap rounded border px-1.5 py-0.5 text-xs hover:bg-muted">📦 Archiver</button>}
                   {confirmDel === t.id ? (
                     <span className="flex items-center gap-2 whitespace-nowrap text-xs">
                       <span className="text-destructive">Supprimer ?</span>
@@ -227,6 +235,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                   ) : (
                     <button type="button" title="Supprimer" onClick={() => setConfirmDel(t.id)} className="text-muted-foreground hover:text-destructive">✕</button>
                   )}
+                  </span>
                 </td>
               </tr>
             ))}
