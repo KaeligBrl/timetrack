@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import { DONE, chipStyle, nextPrioValue, type Task } from '../lib/tasks'
-import { PLACE_EMOJIS, placeText, type Appointment, type PlaceOpt } from '../lib/todo'
+import { placeText, type Appointment, type PlaceOpt } from '../lib/todo'
 
 type Row = { id: string; label: string; color: string; locked?: boolean; used: number }
 
@@ -89,21 +89,13 @@ function Section({ title, hint, rows, nameField, onAdd, onUpdate, onDelete }: {
   )
 }
 
+/** Picto libre (emoji, symbole ou texte court) ; enregistré à la sortie du champ. */
 function EmojiInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(false)
   return (
-    <div className="rel">
-      <button type="button" className="emoji-btn" title="Choisir l’emoji" onClick={() => setOpen(!open)}>{value || '＋'}</button>
-      {open && (
-        <div className="mention-menu emoji-menu" onMouseLeave={() => setOpen(false)}>
-          <div className="emoji-grid">
-            {PLACE_EMOJIS.map(e => <button key={e} type="button" onClick={() => { onChange(e); setOpen(false) }}>{e}</button>)}
-          </div>
-          <input className="input" placeholder="Autre (⌃⌘ Espace)" maxLength={8} style={{ marginTop: 6 }}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const v = (e.target as HTMLInputElement).value.trim(); if (v) { onChange(v); setOpen(false) } } }} />
-        </div>
-      )}
-    </div>
+    <input defaultValue={value} key={value} placeholder="Picto" maxLength={8} title="Picto : tape ce que tu veux (⌃⌘ Espace pour les emoji)"
+      className="input picto-input"
+      onBlur={(e) => { const v = e.target.value.trim(); if (v !== value) onChange(v) }}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur() } }} />
   )
 }
 
@@ -111,7 +103,7 @@ function PlacesSection({ places, appointments, onAdd, onUpdate, onDelete }: {
   places: PlaceOpt[]; appointments: Appointment[]
   onAdd: (emoji: string, label: string) => void; onUpdate: (id: string, d: Record<string, unknown>) => void; onDelete: (id: string) => void
 }) {
-  const [emoji, setEmoji] = useState('📍')
+  const [emoji, setEmoji] = useState('')
   const [label, setLabel] = useState('')
   const [confirm, setConfirm] = useState<string | null>(null)
   const used = (p: PlaceOpt) => appointments.filter(a => a.place === placeText(p)).length
@@ -132,7 +124,7 @@ function PlacesSection({ places, appointments, onAdd, onUpdate, onDelete }: {
           </span>
         </div>
       ))}
-      <form className="lists-add" onSubmit={e => { e.preventDefault(); const v = label.trim(); if (v) { onAdd(emoji, v); setLabel(''); setEmoji('📍') } }}>
+      <form className="lists-add" onSubmit={e => { e.preventDefault(); const v = label.trim(); if (v) { onAdd(emoji, v); setLabel(''); setEmoji('') } }}>
         <EmojiInput value={emoji} onChange={setEmoji} />
         <input className="input" style={{ flex: 1 }} value={label} onChange={e => setLabel(e.target.value)} placeholder="Ajouter un lieu…" />
         <button className="btn btn-accent" type="submit">+ Ajouter</button>
