@@ -24,10 +24,12 @@ export function EditText({ value, onSave, placeholder = '—', list, className =
 /** Pastilles d'équipe + menu à cocher. */
 export function TeamCell({ ids, team, onChange }: { ids: string[]; team: Person[]; onChange: (ids: string[]) => void }) {
   const [open, setOpen] = useState(false)
+  // Ouvre le menu vers le haut s'il n'y a pas la place en dessous (dernières lignes du tableau)
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0 })
   const byId = new Map(team.map((p) => [p.id, p]))
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(!open)} className="flex min-h-7 flex-wrap items-center gap-1 text-left">
+      <button type="button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); const below = window.innerHeight - r.bottom; const up = below < 60 + team.length * 34 && r.top > below; setPos(up ? { left: r.left, bottom: window.innerHeight - r.top + 4 } : { left: r.left, top: r.bottom + 4 }); setOpen(!open) }} className="flex min-h-7 flex-wrap items-center gap-1 text-left">
         {ids.length === 0 && <span className="text-xs text-muted-foreground">+ Ajouter</span>}
         {ids.map((id) => {
           const p = byId.get(id)
@@ -38,7 +40,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: Person[
         {ids.length > 0 && <span title="Ajouter ou retirer des personnes" className="inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs text-muted-foreground hover:bg-muted">+</span>}
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 min-w-[200px] rounded-md border bg-popover p-1 shadow-lg" onMouseLeave={() => setOpen(false)}>
+        <div className="fixed z-[80] max-h-[60vh] min-w-[200px] overflow-y-auto rounded-md border bg-popover p-1 shadow-lg" style={pos} onMouseLeave={() => setOpen(false)}>
           <p className="px-2 py-1 text-[11px] text-muted-foreground">Coche une ou plusieurs personnes</p>
           {team.map((p) => (
             <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted">

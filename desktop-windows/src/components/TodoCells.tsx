@@ -17,16 +17,18 @@ export function EditText({ value, onSave, list, strong }: { value: string | null
 /** Pastilles d'équipe + menu à cocher. */
 export function TeamCell({ ids, team, onChange }: { ids: string[]; team: TaskPerson[]; onChange: (ids: string[]) => void }) {
   const [open, setOpen] = useState(false)
+  // Ouvre le menu vers le haut s'il n'y a pas la place en dessous (dernières lignes du tableau)
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0 })
   const byId = new Map(team.map(p => [p.id, p]))
   return (
     <div className="rel">
-      <button className="cell-team" onClick={() => setOpen(!open)}>
+      <button className="cell-team" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); const below = window.innerHeight - r.bottom; const up = below < 60 + team.length * 34 && r.top > below; setPos(up ? { left: r.left, bottom: window.innerHeight - r.top + 4 } : { left: r.left, top: r.bottom + 4 }); setOpen(!open) }}>
         {ids.length === 0 && <span className="muted tiny-11">+ Ajouter</span>}
         {ids.map(id => { const p = byId.get(id); return <span key={id} className="team-chip" style={personChipStyle(p?.color)}><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span> })}
         {ids.length > 0 && <span className="team-plus" title="Ajouter ou retirer des personnes">+</span>}
       </button>
       {open && (
-        <div className="mention-menu" onMouseLeave={() => setOpen(false)}>
+        <div className="mention-menu" style={{ position: 'fixed', zIndex: 80, maxHeight: '60vh', overflowY: 'auto', right: 'auto', ...pos }} onMouseLeave={() => setOpen(false)}>
           <div className="muted tiny-11" style={{ padding: '4px 8px' }}>Coche une ou plusieurs personnes</div>
           {team.map(p => (
             <label key={p.id} className="mention-item">
