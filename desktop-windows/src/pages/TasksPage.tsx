@@ -4,7 +4,7 @@ import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import DateCell from '../components/DateCell'
 import { useRowReorder } from '../lib/useRowReorder'
-import { chipStyle, clientNames, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
+import { chipStyle, personChipStyle, clientNames, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, DEFAULT_PRIOS, DEFAULT_STATUSES, filterTasks, isOverdue, sortTasks, type Task, type TaskStatus } from '../lib/tasks'
 
 type Field = 'position' | 'client' | 'subject' | 'status' | 'priority' | 'due_date' | 'notes' | 'archived_at'
 
@@ -158,7 +158,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
                     {t.member_ids.length === 0 && <span className="muted tiny-11">+ Ajouter</span>}
                     {t.member_ids.map(id => {
                       const p = personById.get(id)
-                      return <span key={id} className="team-chip" style={p?.color ? chipStyle(p.color) : undefined}><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span>
+                      return <span key={id} className="team-chip" style={personChipStyle(p?.color)}><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span>
                     })}
                   </button>
                   {teamOpen === t.id && (

@@ -1,4 +1,4 @@
-import { chipStyle } from '../lib/tasks'
+import { personChipStyle } from '../lib/tasks'
 import { useRef, useState } from 'react'
 import { PersonDot } from './ui'
 import type { TaskPerson } from '../lib/api'
@@ -22,7 +22,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: TaskPer
     <div className="rel">
       <button className="cell-team" onClick={() => setOpen(!open)}>
         {ids.length === 0 && <span className="muted tiny-11">+ Ajouter</span>}
-        {ids.map(id => { const p = byId.get(id); return <span key={id} className="team-chip" style={p?.color ? chipStyle(p.color) : undefined}><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span> })}
+        {ids.map(id => { const p = byId.get(id); return <span key={id} className="team-chip" style={personChipStyle(p?.color)}><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span> })}
         {ids.length > 0 && <span className="team-plus" title="Ajouter ou retirer des personnes">+</span>}
       </button>
       {open && (

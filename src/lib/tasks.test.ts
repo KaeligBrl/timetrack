@@ -97,3 +97,12 @@ describe('tasks', () => {
     expect(reorderPositions(all, 'a', 'a', true)).toEqual([])
   })
 })
+
+import { personChipStyle } from './tasks'
+describe('personChipStyle', () => {
+  it('texte lisible selon la couleur de fond', () => {
+    expect(personChipStyle('#facc15')?.color).toBe('#111827') // jaune → noir
+    expect(personChipStyle('#1e3a8a')?.color).toBe('#ffffff') // bleu foncé → blanc
+    expect(personChipStyle(null)).toBeUndefined()
+  })
+})

@@ -46,6 +46,16 @@ export function chipStyle(color: string | null | undefined): { background: strin
   return { background: `${c}2e`, color: c }
 }
 
+/** Pastille d'une personne : fond plein à sa couleur, texte noir ou blanc selon ce qui se lit le mieux. */
+export function personChipStyle(color: string | null | undefined): { background: string; color: string } | undefined {
+  if (!/^#[0-9a-f]{6}$/i.test(color ?? '')) return undefined
+  const n = parseInt(color!.slice(1), 16)
+  const lin = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+  const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
+  // Contraste WCAG : on garde le texte (noir ou blanc) qui contraste le plus avec le fond
+  return { background: color!, color: (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? '#111827' : '#ffffff' }
+}
+
 /** Prochaine valeur de prio libre (pour « + Ajouter »). */
 export function nextPrioValue(prios: PrioOpt[]): number {
   return prios.reduce((m, p) => Math.max(m, p.value), 0) + 1

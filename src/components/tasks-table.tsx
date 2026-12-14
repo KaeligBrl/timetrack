@@ -2,7 +2,7 @@
 import { PersonDot } from '@/components/avatars-context'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { chipStyle, filterTasks, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
+import { chipStyle, personChipStyle, filterTasks, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
 import type { Person } from '@/lib/tasks-data'
 import { DateCell } from '@/components/date-cell'
 import { useRowReorder } from '@/lib/useRowReorder'
@@ -188,7 +188,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                     {t.member_ids.length === 0 && <span className="text-xs text-muted-foreground">+ Ajouter</span>}
                     {t.member_ids.map((id) => {
                       const p = personById.get(id)
-                      return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs" style={p?.color ? chipStyle(p.color) : undefined}>
+                      return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs" style={personChipStyle(p?.color)}>
                         <PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}
                       </span>
                     })}

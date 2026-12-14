@@ -1,5 +1,5 @@
 'use client'
-import { chipStyle } from '@/lib/tasks'
+import { personChipStyle } from '@/lib/tasks'
 import { PersonDot } from '@/components/avatars-context'
 import { useEffect, useRef, useState } from 'react'
 import type { Person } from '@/lib/tasks-data'
@@ -31,7 +31,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: Person[
         {ids.length === 0 && <span className="text-xs text-muted-foreground">+ Ajouter</span>}
         {ids.map((id) => {
           const p = byId.get(id)
-          return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs" style={p?.color ? chipStyle(p.color) : undefined}>
+          return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs" style={personChipStyle(p?.color)}>
             <PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}
           </span>
         })}
