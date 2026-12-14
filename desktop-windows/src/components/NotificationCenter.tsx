@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import * as api from '../lib/api'
-import { ago, loadNotifications, unreadCount, type NotifItem } from '../lib/notifications'
+import { ago, emptyState, isUnread, loadNotifState, loadNotifications, markAll, setNotifState, unreadCount, visibleItems, type NotifItem, type NotifState } from '../lib/notifications'
 import { PersonDot } from './ui'
 
 /** Centre de notifications (cloche) : commentaires sur mes projets et mentions, en direct. */
 export default function NotificationCenter({ onOpenProject, updateVersion, updating, onInstall }: {
-  onOpenProject: (projectId: string) => void; updateVersion?: string | null; updating?: boolean; onInstall?: () => void
+  onOpenProject: (projectId: string, branchId: string, commentId: string) => void; updateVersion?: string | null; updating?: boolean; onInstall?: () => void
 }) {
   const [items, setItems] = useState<NotifItem[]>([])
-  const [readAt, setReadAt] = useState<string | null>(null)
+  const [st, setSt] = useState<NotifState>(emptyState())
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -17,11 +17,8 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
     try {
       const uid = await api.getUserId()
       if (!uid) return
-      const [list, { data }] = await Promise.all([
-        loadNotifications(supabase, uid),
-        supabase.from('profiles').select('notifications_read_at').eq('id', uid).maybeSingle(),
-      ])
-      setItems(list); setReadAt((data?.notifications_read_at as string | null) ?? null)
+      const [list, state] = await Promise.all([loadNotifications(supabase, uid), loadNotifState(supabase, uid)])
+      setItems(list); setSt(state)
     } catch { /* hors ligne */ }
   }, [])
 
@@ -39,24 +36,33 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  async function markRead() {
+  async function setOne(id: string, patch: { read?: boolean; dismissed?: boolean }) {
+    setSt(s => ({ ...s, read: patch.read ? new Set(s.read).add(id) : s.read, dismissed: patch.dismissed ? new Set(s.dismissed).add(id) : s.dismissed }))
     const uid = await api.getUserId()
+    if (uid) await setNotifState(supabase, uid, id, patch)
+  }
+  async function all(what: 'read' | 'clear') {
     const now = new Date().toISOString()
-    setReadAt(now)
-    if (uid) await supabase.from('profiles').update({ notifications_read_at: now }).eq('id', uid)
+    setSt(s => ({ ...s, readAt: now, clearedAt: what === 'clear' ? now : s.clearedAt }))
+    const uid = await api.getUserId()
+    if (uid) await markAll(supabase, uid, what)
   }
 
-  const unread = unreadCount(items, readAt) + (updateVersion ? 1 : 0)
+  const shown = visibleItems(items, st)
+  const unread = unreadCount(items, st) + (updateVersion ? 1 : 0)
   return (
     <div ref={box} className="rel">
-      <button className="icon-btn notif-btn" title="Notifications" onClick={() => setOpen(!open)}>
-        🔔{unread > 0 && <span className="notif-badge">{unread > 99 ? '99+' : unread}</span>}
+      <button className={`notif-pill${unread ? ' on' : ''}`} title="Notifications" onClick={() => setOpen(!open)}>
+        Notifs <span className="notif-count">{unread > 99 ? '99+' : unread}</span>
       </button>
       {open && (
         <div className="notif-panel">
           <div className="notif-head">
             <strong className="small">Notifications</strong>
-            {unread > 0 && <button className="link-muted tiny-11" onClick={markRead}>Tout marquer comme lu</button>}
+            <span className="row gap10">
+              {unread > 0 && <button className="link-muted tiny-11" onClick={() => all('read')}>Tout marquer comme lu</button>}
+              {shown.length > 0 && <button className="link-muted tiny-11" onClick={() => all('clear')}>Tout supprimer</button>}
+            </span>
           </div>
           <div className="notif-list">
             {updateVersion && (
@@ -68,19 +74,24 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
                 </span>
               </div>
             )}
-            {items.length === 0 && !updateVersion && <p className="muted small center" style={{ padding: 20 }}>Rien pour l’instant.</p>}
-            {items.map(n => {
-              const isNew = !readAt || n.created_at > readAt
+            {shown.length === 0 && !updateVersion && <p className="muted small center" style={{ padding: 20 }}>Rien pour l’instant.</p>}
+            {shown.map(n => {
+              const isNew = isUnread(n, st)
               return (
-                <button key={n.id} className={`notif-item${isNew ? ' new' : ''}`} onClick={() => { setOpen(false); if (n.project_id) onOpenProject(n.project_id) }}>
-                  <PersonDot id={n.author_id} name={n.author} size={24} />
-                  <span className="stack2 grow min0" style={{ textAlign: 'left' }}>
-                    <span className="tiny-11"><b>{n.author}</b> {n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="muted">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
-                    <span className="tiny-11 muted notif-body">{n.body}</span>
-                    <span className="muted" style={{ fontSize: 10 }}>{ago(n.created_at)}</span>
+                <div key={n.id} className={`notif-item${isNew ? ' new' : ''}`}>
+                  <button className="notif-main" onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }); if (n.project_id) onOpenProject(n.project_id, n.branch_id, n.id) }}>
+                    <PersonDot id={n.author_id} name={n.author} size={24} />
+                    <span className="stack2 grow min0" style={{ textAlign: 'left' }}>
+                      <span className="tiny-11"><b>{n.author}</b> {n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="muted">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
+                      <span className="tiny-11 muted notif-body">{n.body}</span>
+                      <span className="muted" style={{ fontSize: 10 }}>{ago(n.created_at)}</span>
+                    </span>
+                  </button>
+                  <span className="notif-actions">
+                    {isNew ? <button title="Marquer comme lu" onClick={() => setOne(n.id, { read: true })}><span className="notif-dot" /></button> : <span style={{ width: 20, height: 20 }} />}
+                    <button className="notif-x" title="Supprimer" onClick={() => setOne(n.id, { dismissed: true, read: true })}>✕</button>
                   </span>
-                  {isNew && <span className="notif-dot" />}
-                </button>
+                </div>
               )
             })}
           </div>

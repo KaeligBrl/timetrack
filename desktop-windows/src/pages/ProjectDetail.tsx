@@ -11,6 +11,7 @@ import {
 } from '../lib/types'
 import ActivityCalendar from '../components/ActivityCalendar'
 import BranchDetailModal from '../components/BranchDetailModal'
+import { getFocus } from '../lib/focus'
 import CommentThread from '../components/CommentThread'
 import { exportProjectPdf } from '../lib/pdf'
 import { Avatar, BudgetBar, Card, ColorPalette, ConfirmDialog, Field, Modal, SectionLabel, StatusBadge } from '../components/ui'
@@ -34,6 +35,13 @@ export default function ProjectDetail({ project, onExit }: Props) {
   const [busy, setBusy] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const [detailBranch, setDetailBranch] = useState<Branch | null>(null)
+  // Arrivée depuis une notification : ouvre la fiche de la tâche concernée
+  useEffect(() => {
+    const open = () => { const f = getFocus(); const b = f && branches.find(x => x.id === f.branchId); if (b) setDetailBranch(b) }
+    open()
+    window.addEventListener('tt-focus', open)
+    return () => window.removeEventListener('tt-focus', open)
+  }, [branches])
   const [exporting, setExporting] = useState(false)
   const [exportedPath, setExportedPath] = useState<string | null>(null)
 

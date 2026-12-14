@@ -42,7 +42,38 @@ export async function loadNotifications(db: Client, uid: string, opts: { since?:
   })
 }
 
-export const unreadCount = (items: NotifItem[], readAt: string | null) => items.filter((n) => !readAt || n.created_at > readAt).length
+/** État du centre : « tout lu » / « tout supprimé » (dates) et choix par notification. */
+export type NotifState = { readAt: string | null; clearedAt: string | null; read: Set<string>; dismissed: Set<string> }
+export const emptyState = (): NotifState => ({ readAt: null, clearedAt: null, read: new Set(), dismissed: new Set() })
+
+export async function loadNotifState(db: Client, uid: string): Promise<NotifState> {
+  const [{ data: p }, { data: rows }] = await Promise.all([
+    db.from('profiles').select('notifications_read_at, notifications_cleared_at').eq('id', uid).maybeSingle(),
+    db.from('notification_states').select('comment_id, read, dismissed').eq('user_id', uid),
+  ])
+  const r = (rows ?? []) as Row[]
+  return {
+    readAt: (p?.notifications_read_at as string | null) ?? null, clearedAt: (p?.notifications_cleared_at as string | null) ?? null,
+    read: new Set(r.filter((x) => x.read).map((x) => x.comment_id as string)),
+    dismissed: new Set(r.filter((x) => x.dismissed).map((x) => x.comment_id as string)),
+  }
+}
+
+export const isVisible = (n: NotifItem, st: NotifState) => !st.dismissed.has(n.id) && (!st.clearedAt || n.created_at > st.clearedAt)
+export const isUnread = (n: NotifItem, st: NotifState) => !st.read.has(n.id) && (!st.readAt || n.created_at > st.readAt)
+export const visibleItems = (items: NotifItem[], st: NotifState) => items.filter((n) => isVisible(n, st))
+export const unreadCount = (items: NotifItem[], st: NotifState) => visibleItems(items, st).filter((n) => isUnread(n, st)).length
+
+/** Écrit l'état d'une notification (lu / supprimé). */
+export async function setNotifState(db: Client, uid: string, commentId: string, patch: { read?: boolean; dismissed?: boolean }) {
+  await db.from('notification_states').upsert({ user_id: uid, comment_id: commentId, ...patch }, { onConflict: 'user_id,comment_id' })
+}
+/** Tout lu (`read`) ou tout supprimé (`clear`) jusqu'à maintenant. */
+export async function markAll(db: Client, uid: string, what: 'read' | 'clear'): Promise<string> {
+  const now = new Date().toISOString()
+  await db.from('profiles').update(what === 'read' ? { notifications_read_at: now } : { notifications_cleared_at: now, notifications_read_at: now }).eq('id', uid)
+  return now
+}
 
 /** « il y a 5 min », « hier »… */
 export function ago(iso: string, now = Date.now()): string {

@@ -20,6 +20,7 @@ import TasksPage from './pages/TasksPage'
 import { useTodoLive } from './lib/useTodoLive'
 import TodoPresence from './components/TodoPresence'
 import NotificationCenter from './components/NotificationCenter'
+import { setFocus } from './lib/focus'
 import { loadAvatars } from './lib/avatars'
 import type { PresenceUser } from './lib/avatar'
 import TaskListsPage from './pages/TaskListsPage'
@@ -289,7 +290,7 @@ function MainWindow() {
             <Avatar name={userName} size={28} colorIndex={0} hex={userColor} />
             <span className="sidebar-user">{userName}</span>
           </button>
-          <NotificationCenter updateVersion={updateVersion} updating={updating} onInstall={installUpdate} onOpenProject={id => { const p = projects.find(x => x.id === id); if (p) { goModule('timer'); setView({ type: 'project', project: p }) } }} />
+          <NotificationCenter updateVersion={updateVersion} updating={updating} onInstall={installUpdate} onOpenProject={(id, branchId, commentId) => { const p = projects.find(x => x.id === id); if (p) { setFocus({ branchId, commentId }); try { localStorage.setItem(MODULE_KEY, 'timer') } catch { /* */ } setView(v => v.type === 'project' && v.project.id === p.id ? v : { type: 'project', project: p }) } }} />
           <button className="icon-btn" title="Se déconnecter" onClick={() => { try { localStorage.removeItem(MODULE_KEY) } catch { /* */ } setView({ type: 'home' }); supabase.auth.signOut() }}>⇥</button>
         </div>
         {appVersion && (

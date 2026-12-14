@@ -2,19 +2,23 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
-import { ago, unreadCount, type NotifItem } from '@/lib/notifications'
+import { ago, emptyState, isUnread, unreadCount, visibleItems, type NotifItem, type NotifState } from '@/lib/notifications'
 import { PersonDot } from '@/components/avatars-context'
-import { getNotificationsAction, markNotificationsReadAction } from '@/app/(app)/notifications-actions'
+import { getNotificationsAction, markAllNotificationsAction, setNotifStateAction } from '@/app/(app)/notifications-actions'
 
 /** Centre de notifications : commentaires sur mes projets et mentions, en direct. */
 export function NotificationBell() {
   const [items, setItems] = useState<NotifItem[]>([])
-  const [readAt, setReadAt] = useState<string | null>(null)
+  const [st, setSt] = useState<NotifState>(emptyState())
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
-    try { const r = await getNotificationsAction(); setItems(r.items); setReadAt(r.readAt) } catch { /* hors ligne */ }
+    try {
+      const r = await getNotificationsAction()
+      setItems(r.items)
+      setSt({ readAt: r.state.readAt, clearedAt: r.state.clearedAt, read: new Set(r.state.read), dismissed: new Set(r.state.dismissed) })
+    } catch { /* hors ligne */ }
   }, [])
 
   useEffect(() => {
@@ -32,38 +36,55 @@ export function NotificationBell() {
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  const unread = unreadCount(items, readAt)
-  async function markRead() { setReadAt(await markNotificationsReadAction()) }
+  function setOne(id: string, patch: { read?: boolean; dismissed?: boolean }) {
+    setSt((s) => ({ ...s, read: patch.read ? new Set(s.read).add(id) : s.read, dismissed: patch.dismissed ? new Set(s.dismissed).add(id) : s.dismissed }))
+    setNotifStateAction(id, patch)
+  }
+  function all(what: 'read' | 'clear') {
+    const now = new Date().toISOString()
+    setSt((s) => ({ ...s, readAt: now, clearedAt: what === 'clear' ? now : s.clearedAt }))
+    markAllNotificationsAction(what)
+  }
 
+  const shown = visibleItems(items, st)
+  const unread = unreadCount(items, st)
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(!open)} title="Notifications"
-        className="relative flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent">
-        <span className="text-base">🔔</span>
-        {unread > 0 && <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-semibold leading-[18px] text-white">{unread > 99 ? '99+' : unread}</span>}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${unread ? 'border-red-500 bg-red-500 text-white' : 'text-muted-foreground hover:bg-accent'}`}>
+        Notifs <span className={`rounded-full px-1.5 text-[10px] font-bold ${unread ? 'bg-white text-red-600' : 'bg-muted'}`}>{unread > 99 ? '99+' : unread}</span>
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-80 rounded-lg border bg-popover shadow-xl">
-          <div className="flex items-center justify-between border-b px-3 py-2">
+        <div className="absolute left-0 top-full z-50 mt-2 w-96 rounded-lg border bg-popover shadow-xl">
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
             <span className="text-sm font-semibold">Notifications</span>
-            {unread > 0 && <button type="button" onClick={markRead} className="text-xs text-muted-foreground hover:text-foreground hover:underline">Tout marquer comme lu</button>}
+            <span className="flex gap-3 text-xs">
+              {unread > 0 && <button type="button" onClick={() => all('read')} className="text-muted-foreground hover:text-foreground hover:underline">Tout marquer comme lu</button>}
+              {shown.length > 0 && <button type="button" onClick={() => all('clear')} className="text-muted-foreground hover:text-destructive hover:underline">Tout supprimer</button>}
+            </span>
           </div>
-          <div className="max-h-[420px] overflow-y-auto">
-            {items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Rien pour l’instant.</p>}
-            {items.map((n) => {
-              const isNew = !readAt || n.created_at > readAt
-              const href = n.project_slug ? `/clients/${n.project_slug}/projets/${n.branch_id}` : '#'
+          <div className="max-h-[440px] overflow-y-auto">
+            {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Rien pour l’instant.</p>}
+            {shown.map((n) => {
+              const isNew = isUnread(n, st)
+              const href = n.project_slug ? `/clients/${n.project_slug}/projets/${n.branch_id}#comment-${n.id}` : '#'
               return (
-                <Link key={n.id} href={href} onClick={() => setOpen(false)}
-                  className={`flex gap-2 border-b px-3 py-2 last:border-0 hover:bg-muted ${isNew ? 'bg-primary/5' : ''}`}>
-                  <span className="mt-0.5"><PersonDot id={n.author_id} name={n.author} size={24} dot={10} /></span>
-                  <span className="min-w-0 flex-1 text-xs">
-                    <span className="block"><b>{n.author}</b> {n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="text-muted-foreground">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
-                    <span className="line-clamp-2 block text-muted-foreground">{n.body}</span>
-                    <span className="block text-[10px] text-muted-foreground">{ago(n.created_at)}</span>
+                <div key={n.id} className={`group flex gap-2 border-b px-3 py-2 last:border-0 hover:bg-muted ${isNew ? 'bg-primary/5' : ''}`}>
+                  <Link href={href} onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }) }} className="flex min-w-0 flex-1 gap-2">
+                    <span className="mt-0.5"><PersonDot id={n.author_id} name={n.author} size={24} dot={10} /></span>
+                    <span className="min-w-0 flex-1 text-xs">
+                      <span className="block"><b>{n.author}</b> {n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="text-muted-foreground">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
+                      <span className="line-clamp-2 block text-muted-foreground">{n.body}</span>
+                      <span className="block text-[10px] text-muted-foreground">{ago(n.created_at)}</span>
+                    </span>
+                  </Link>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    {isNew
+                      ? <button type="button" title="Marquer comme lu" onClick={() => setOne(n.id, { read: true })} className="flex h-5 w-5 items-center justify-center rounded-full text-xs text-muted-foreground hover:bg-background hover:text-foreground"><span className="h-2 w-2 rounded-full bg-primary" /></button>
+                      : <span className="h-5 w-5" />}
+                    <button type="button" title="Supprimer" onClick={() => setOne(n.id, { dismissed: true, read: true })} className="h-5 w-5 rounded-full text-xs text-muted-foreground opacity-0 hover:bg-background hover:text-destructive group-hover:opacity-100">✕</button>
                   </span>
-                  {isNew && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
-                </Link>
+                </div>
               )
             })}
           </div>

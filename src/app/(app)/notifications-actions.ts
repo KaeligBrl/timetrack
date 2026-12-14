@@ -1,25 +1,29 @@
 'use server'
 import { createServerClient } from '@/lib/supabase/server'
-import { loadNotifications, type NotifItem } from '@/lib/notifications'
+import { loadNotifications, loadNotifState, markAll, setNotifState, type NotifItem } from '@/lib/notifications'
 
-export async function getNotificationsAction(): Promise<{ items: NotifItem[]; readAt: string | null }> {
+export type NotifStateJson = { readAt: string | null; clearedAt: string | null; read: string[]; dismissed: string[] }
+
+async function ctx() {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { items: [], readAt: null }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any
-  const [items, { data: p }] = await Promise.all([
-    loadNotifications(db, user.id),
-    db.from('profiles').select('notifications_read_at').eq('id', user.id).maybeSingle(),
-  ])
-  return { items, readAt: (p?.notifications_read_at as string | null) ?? null }
+  return { db: supabase as any, uid: user?.id ?? null }
 }
 
-export async function markNotificationsReadAction(): Promise<string> {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  const now = new Date().toISOString()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if (user) await (supabase as any).from('profiles').update({ notifications_read_at: now }).eq('id', user.id)
-  return now
+export async function getNotificationsAction(): Promise<{ items: NotifItem[]; state: NotifStateJson }> {
+  const { db, uid } = await ctx()
+  if (!uid) return { items: [], state: { readAt: null, clearedAt: null, read: [], dismissed: [] } }
+  const [items, st] = await Promise.all([loadNotifications(db, uid), loadNotifState(db, uid)])
+  return { items, state: { readAt: st.readAt, clearedAt: st.clearedAt, read: [...st.read], dismissed: [...st.dismissed] } }
+}
+
+export async function setNotifStateAction(commentId: string, patch: { read?: boolean; dismissed?: boolean }): Promise<void> {
+  const { db, uid } = await ctx()
+  if (uid) await setNotifState(db, uid, commentId, patch)
+}
+
+export async function markAllNotificationsAction(what: 'read' | 'clear'): Promise<void> {
+  const { db, uid } = await ctx()
+  if (uid) await markAll(db, uid, what)
 }

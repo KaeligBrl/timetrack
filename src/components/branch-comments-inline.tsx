@@ -1,6 +1,6 @@
 'use client'
 import { PersonDot } from '@/components/avatars-context'
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { MentionInput, MentionText, mentionsIn, type Mentionable } from '@/components/mention-input'
 import { addCommentAction, updateCommentAction, deleteCommentAction, resolveCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
 
@@ -20,6 +20,21 @@ const linkCls = 'text-[11px] text-muted-foreground hover:text-foreground'
 export function BranchCommentsInline({ branchId, projectSlug, comments, currentUserId, title = true, people = [] }: {
   branchId: string; projectSlug: string; comments: InlineComment[]; currentUserId?: string | null; title?: boolean; people?: Mentionable[]
 }) {
+  // Arrivée depuis une notification (#comment-<id>) : défile jusqu'au commentaire et le surligne quelques secondes
+  useEffect(() => {
+    const go = () => {
+      const m = /^#comment-(.+)$/.exec(window.location.hash)
+      const el = m && document.getElementById(`comment-${m[1]}`)
+      if (!el) return
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      el.classList.add('bg-yellow-200/70', 'ring-2', 'ring-yellow-400')
+      setTimeout(() => el.classList.remove('bg-yellow-200/70', 'ring-2', 'ring-yellow-400'), 3500)
+    }
+    const t = setTimeout(go, 300)
+    window.addEventListener('hashchange', go)
+    return () => { clearTimeout(t); window.removeEventListener('hashchange', go) }
+  }, [])
+
   const [pending, start] = useTransition()
   const [text, setText] = useState('')
   const [replyTo, setReplyTo] = useState<string | null>(null)
@@ -51,7 +66,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
   const item = (c: InlineComment, isReply = false) => {
     const mine = !!currentUserId && c.user_id === currentUserId
     return (
-      <div key={c.id} className={`flex items-start gap-2 ${isReply ? 'ml-4 border-l-2 pl-2' : ''} ${!isReply && c.resolved_at ? 'opacity-60' : ''}`}>
+      <div key={c.id} id={`comment-${c.id}`} className={`flex items-start gap-2 rounded-md transition-colors duration-700 ${isReply ? 'ml-4 border-l-2 pl-2' : ''} ${!isReply && c.resolved_at ? 'opacity-60' : ''}`}>
         <span className="mt-0.5"><PersonDot id={c.user_id} name={c.author} color={c.color} size={20} /></span>
         <div className="min-w-0 flex-1 text-xs">
           <p><span className="font-semibold">{c.author}</span> <span className="text-muted-foreground">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span>{!isReply && c.resolved_at && <span className="font-semibold text-green-600 dark:text-green-400"> · ✓ Traité{c.resolved_by_name ? ` par ${c.resolved_by_name}` : ''}</span>}</p>

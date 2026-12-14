@@ -1,3 +1,4 @@
+import { getFocus, setFocus } from '../lib/focus'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import type { BranchComment } from '../lib/types'
@@ -20,6 +21,17 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => { api.getComments(branchId).then(setComments).catch(() => undefined) }, [branchId])
+  // Commentaire ciblé par une notification : défile jusqu'à lui et le surligne quelques secondes
+  useEffect(() => {
+    const f = getFocus()
+    if (!f || f.branchId !== branchId) return
+    const el = document.getElementById(`comment-${f.commentId}`)
+    if (!el) return
+    setFocus(null)
+    setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
+    el.classList.add('comment-flash')
+    setTimeout(() => el.classList.remove('comment-flash'), 3500)
+  }, [comments, branchId])
   useEffect(() => { load(); api.getUserId().then(setMe); api.getBranchAssignees(branchId).then(setPeople).catch(() => undefined) }, [load, branchId])
 
   async function run(fn: () => Promise<void>) {
@@ -46,7 +58,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   function renderItem(c: BranchComment, isReply = false) {
     const mine = c.user_id === me
     return (
-      <div key={c.id} className="stack2" style={{ opacity: !isReply && c.resolved_at ? 0.6 : 1, marginLeft: isReply ? 18 : 0, borderLeft: isReply ? '2px solid var(--border, #e5e7eb)' : undefined, paddingLeft: isReply ? 8 : 0 }}>
+      <div key={c.id} id={`comment-${c.id}`} className="stack2 comment-item" style={{ opacity: !isReply && c.resolved_at ? 0.6 : 1, marginLeft: isReply ? 18 : 0, borderLeft: isReply ? '2px solid var(--border, #e5e7eb)' : undefined, paddingLeft: isReply ? 8 : 0 }}>
         <div className="row gap6" style={{ alignItems: 'flex-start' }}>
           <span style={{ background: c.user_color ?? '#94a3b8', width: 8, height: 8, borderRadius: 4, marginTop: 5, flexShrink: 0 }} />
           <div className="stack1 min0 grow">
