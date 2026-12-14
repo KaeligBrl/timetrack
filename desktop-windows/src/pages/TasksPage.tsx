@@ -118,7 +118,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
           <option value="">Tous les états</option>
           {lists.statuses.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
-        <label className="row gap6 align-center muted small"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> 📦 Archivées</label>
+        <label className="row gap6 align-center muted small"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> Archivées</label>
       </div>
 
       {error && <p className="error">{error}</p>}

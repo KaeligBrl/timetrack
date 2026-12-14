@@ -133,7 +133,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
         </select>
         <label className="flex items-center gap-1.5 text-muted-foreground">
           <input type="checkbox" checked={filter.archived} onChange={(e) => setParam({ archives: e.target.checked ? '1' : null })} />
-          📦 Archivées
+          Archivées
         </label>
       </div>
 
