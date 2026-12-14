@@ -14,10 +14,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "She’app",
-    template: "%s · She’app",
+    default: "Sheb’app",
+    template: "%s · Sheb’app",
   },
-  description: "Suivez votre temps et gérez vos clients avec She’app.",
+  description: "Suivez votre temps et gérez vos clients avec Sheb’app.",
 };
 
 export default function RootLayout({

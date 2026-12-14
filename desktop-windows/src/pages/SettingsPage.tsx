@@ -24,7 +24,7 @@ export default function SettingsPage({ onProjectsChanged, onProfileSaved }: { on
     <div className="page">
       <div className="stack4">
         <h1 className="title-large">Paramètres</h1>
-        <p className="muted">Configuration de votre espace She’app.</p>
+        <p className="muted">Configuration de votre espace Sheb’app.</p>
       </div>
       <div className="tabs">
         <button className={tab === 'prefs' ? 'on' : ''} onClick={() => setTab('prefs')}>⚙ Préférences</button>

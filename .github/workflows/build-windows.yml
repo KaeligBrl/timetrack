@@ -1,4 +1,4 @@
-name: Build She’app (Windows + Mac)
+name: Build Sheb’app (Windows + Mac)
 
 on:
   push:
@@ -85,10 +85,10 @@ jobs:
           V="${{ needs.version.outputs.version }}"
           N=desktop-windows/src-tauri/target/release/bundle/nsis
           EXE=$(ls "$N"/*-setup.exe | head -1)
-          cp "$EXE" "out/Sheapp_${V}_x64-setup.exe"
-          cp "$EXE.sig" "out/Sheapp_${V}_x64-setup.exe.sig"
+          cp "$EXE" "out/Shebapp_${V}_x64-setup.exe"
+          cp "$EXE.sig" "out/Shebapp_${V}_x64-setup.exe.sig"
           MSI=$(ls desktop-windows/src-tauri/target/release/bundle/msi/*.msi 2>/dev/null | head -1)
-          [ -n "$MSI" ] && cp "$MSI" "out/Sheapp_${V}_x64.msi" || true
+          [ -n "$MSI" ] && cp "$MSI" "out/Shebapp_${V}_x64.msi" || true
 
       - name: Collect artifacts (Mac)
         if: matrix.platform == 'macos'
@@ -98,9 +98,9 @@ jobs:
           B=desktop-windows/src-tauri/target/universal-apple-darwin/release/bundle
           V="${{ needs.version.outputs.version }}"
           DMG=$(ls "$B"/dmg/*.dmg | head -1)
-          cp "$DMG" "out/Sheapp_${V}_universal.dmg"
-          cp "$B/macos/She’app.app.tar.gz" out/Sheapp_universal.app.tar.gz
-          cp "$B/macos/She’app.app.tar.gz.sig" out/Sheapp_universal.app.tar.gz.sig
+          cp "$DMG" "out/Shebapp_${V}_universal.dmg"
+          cp "$B/macos/She’app.app.tar.gz" out/Shebapp_universal.app.tar.gz
+          cp "$B/macos/She’app.app.tar.gz.sig" out/Shebapp_universal.app.tar.gz.sig
 
       - uses: actions/upload-artifact@v4
         with:
@@ -140,7 +140,7 @@ jobs:
           base, version = os.environ["BASE"], os.environ["VERSION"]
           exe = os.path.basename(sorted(glob.glob("out/*-setup.exe"))[0])
           sig = lambda f: open(f).read().strip()
-          mac = "Sheapp_universal.app.tar.gz"
+          mac = "Shebapp_universal.app.tar.gz"
           data = {
               "version": version,
               "notes": open("notes.md").read().strip(),
@@ -160,7 +160,7 @@ jobs:
         with:
           tag_name: v${{ needs.version.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: She’app v${{ needs.version.outputs.version }}
+          name: Sheb’app v${{ needs.version.outputs.version }}
           body_path: notes.md
           files: out/*
           make_latest: true

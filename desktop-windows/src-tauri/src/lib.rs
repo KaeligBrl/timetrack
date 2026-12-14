@@ -135,7 +135,7 @@ fn set_tray_timer(
     let stop =
         MenuItem::with_id(&app, "stop", "Arrêter le chrono", true, None::<&str>).map_err(err)?;
     let open =
-        MenuItem::with_id(&app, "open", "Ouvrir She’app", true, None::<&str>).map_err(err)?;
+        MenuItem::with_id(&app, "open", "Ouvrir Sheb’app", true, None::<&str>).map_err(err)?;
     let sep1 = PredefinedMenuItem::separator(&app).map_err(err)?;
     let sep2 = PredefinedMenuItem::separator(&app).map_err(err)?;
     let menu =

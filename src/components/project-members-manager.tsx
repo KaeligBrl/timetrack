@@ -133,7 +133,7 @@ export function ProjectMembersManager({
               <div>
                 <h2 id="add-project-member-title" className="text-lg font-semibold">Ajouter un membre</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Choisissez un utilisateur déjà inscrit sur She’app.
+                  Choisissez un utilisateur déjà inscrit sur Sheb’app.
                 </p>
               </div>
               <button

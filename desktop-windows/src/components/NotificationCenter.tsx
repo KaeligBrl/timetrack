@@ -70,7 +70,7 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
               <div className="notif-item new" style={{ cursor: 'default' }}>
                 <span style={{ fontSize: 20 }}>⬆️</span>
                 <span className="stack4 grow min0" style={{ textAlign: 'left' }}>
-                  <span className="tiny-11"><b>Mise à jour disponible</b> · She’app v{updateVersion}</span>
+                  <span className="tiny-11"><b>Mise à jour disponible</b> · Sheb’app v{updateVersion}</span>
                   <button className="btn btn-accent btn-small" style={{ alignSelf: 'flex-start' }} disabled={updating} onClick={onInstall}>{updating ? 'Installation…' : 'Installer maintenant'}</button>
                 </span>
               </div>
