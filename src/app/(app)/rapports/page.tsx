@@ -1,3 +1,4 @@
+import { PersonDot } from '@/components/avatars-context'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
@@ -172,7 +173,7 @@ async function Workload({ week }: { week?: string }) {
             return (
               <div key={r.id} className="space-y-1.5">
                 <div className="flex items-center gap-3">
-                  <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: r.color ?? '#94a3b8' }} />
+                  <PersonDot id={r.id} name={r.name} color={r.color} size={28} dot={12} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{r.name}</p>
                     <p className="text-xs text-muted-foreground">{r.tasks} projet(s) actif(s) · reste à faire au total {d1(r.backlogJ)} j</p>

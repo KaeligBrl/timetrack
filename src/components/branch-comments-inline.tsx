@@ -1,4 +1,5 @@
 'use client'
+import { PersonDot } from '@/components/avatars-context'
 import { useState, useTransition } from 'react'
 import { MentionInput, MentionText, mentionsIn, type Mentionable } from '@/components/mention-input'
 import { addCommentAction, updateCommentAction, deleteCommentAction, resolveCommentAction } from '@/app/(app)/clients/[id]/projets/[tacheId]/actions'
@@ -51,7 +52,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
     const mine = !!currentUserId && c.user_id === currentUserId
     return (
       <div key={c.id} className={`flex items-start gap-2 ${isReply ? 'ml-4 border-l-2 pl-2' : ''} ${!isReply && c.resolved_at ? 'opacity-60' : ''}`}>
-        <span className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: c.color ?? '#94a3b8' }} />
+        <span className="mt-0.5"><PersonDot id={c.user_id} name={c.author} color={c.color} size={20} /></span>
         <div className="min-w-0 flex-1 text-xs">
           <p><span className="font-semibold">{c.author}</span> <span className="text-muted-foreground">· {fmt(c.created_at)}{c.edited_at ? ' · modifié' : ''}</span>{!isReply && c.resolved_at && <span className="font-semibold text-green-600 dark:text-green-400"> · ✓ Traité{c.resolved_by_name ? ` par ${c.resolved_by_name}` : ''}</span>}</p>
           {editId === c.id ? (

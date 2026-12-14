@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import type { Member, Preferences, Project } from '../lib/types'
-import { displayName, initials, parseNum, slugify } from '../lib/types'
-import { ConfirmDialog, Modal, Spinner, readableOn } from '../components/ui'
+import { displayName, parseNum, slugify } from '../lib/types'
+import { Avatar, ConfirmDialog, Modal, Spinner } from '../components/ui'
 import AccountEditor from '../components/AccountEditor'
 
 const WEEKDAYS = [
@@ -201,7 +201,7 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
         <div>
           {users.map(u => (
             <div key={u.id} className="team-row">
-              <span className="team-avatar" style={u.color ? { background: u.color, color: readableOn(u.color) } : undefined}>{initials(displayName(u))}</span>
+              <Avatar id={u.id} name={displayName(u)} size={28} hex={u.color} />
               <div className="stack1 grow">
                 <span className="small medium-weight">
                   {displayName(u)} {u.id === me && <span className="muted">(vous)</span>}

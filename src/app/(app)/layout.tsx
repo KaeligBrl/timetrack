@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Sidebar } from '@/components/sidebar'
+import { AvatarsProvider } from '@/components/avatars-context'
 import { PreferencesSyncer } from '@/components/preferences-syncer'
 import { createServerClient } from '@/lib/supabase/server'
 import { getActiveTimer } from '@/lib/timer'
@@ -17,6 +18,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ? await supabase.from('profiles').select('color').eq('id', user.id).maybeSingle()
     : { data: null }
   const theme = accentVars(prof?.color ?? null)
+  const { data: pics } = user ? await supabase.from('profiles').select('id, avatar_url').not('avatar_url', 'is', null) : { data: null }
+  const avatarUrls = Object.fromEntries(((pics ?? []) as { id: string; avatar_url: string }[]).map((p) => [p.id, p.avatar_url]))
 
   return (
     <div className="flex min-h-screen">
@@ -25,7 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <Sidebar initialActiveTimer={initialActiveTimer} />
 
       {/* Main content */}
-      <main className="flex-1 p-6">{children}</main>
+      <main className="flex-1 p-6"><AvatarsProvider urls={avatarUrls}>{children}</AvatarsProvider></main>
     </div>
   )
 }

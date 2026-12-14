@@ -1,3 +1,4 @@
+import { PersonDot } from '@/components/avatars-context'
 import Link from 'next/link'
 import { getOverviewBranches } from '@/lib/reports'
 
@@ -26,7 +27,7 @@ export async function DueList() {
               <span className="truncate font-medium">{b.name}</span>
               <span className="truncate text-muted-foreground">{b.project_name}</span>
               <span className="ml-auto flex items-center gap-1">
-                {b.assignees.map((a) => <span key={a.id} title={a.name} className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: a.color ?? '#94a3b8' }} />)}
+                {b.assignees.map((a) => <PersonDot key={a.id} id={a.id} name={a.name} color={a.color} size={18} dot={10} />)}
               </span>
               <span className="w-10 text-right font-mono text-xs text-muted-foreground">{pct}%</span>
             </Link>

@@ -1,4 +1,5 @@
 'use client'
+import { PersonDot } from '@/components/avatars-context'
 import { useRef, useState } from 'react'
 
 export type Mentionable = { id: string; name: string; color?: string | null }
@@ -63,7 +64,7 @@ export function MentionInput({ value, onChange, onSubmit, onCancel, people, plac
           {matches.map((p, i) => (
             <button key={p.id} type="button" onMouseDown={(e) => { e.preventDefault(); pick(p) }}
               className={`flex items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted ${i === idx ? 'bg-muted' : ''}`}>
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: p.color ?? '#94a3b8' }} /> {p.name}
+              <PersonDot id={p.id} name={p.name} color={p.color} size={20} /> {p.name}
             </button>
           ))}
         </div>

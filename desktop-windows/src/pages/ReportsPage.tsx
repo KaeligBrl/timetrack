@@ -194,7 +194,7 @@ function Workload() {
               return (
                 <div key={r.u.id} className="stack6">
                   <div className="row gap10 align-center">
-                    <Avatar name={displayName(r.u)} size={28} hex={r.u.color} />
+                    <Avatar id={r.u.id} name={displayName(r.u)} size={28} hex={r.u.color} />
                     <div className="stack2 grow min0">
                       <span className="strong small">{displayName(r.u)}</span>
                       <span className="muted tiny-11">{r.tasks} projet{r.tasks > 1 ? 's' : ''} actif{r.tasks > 1 ? 's' : ''} · reste à faire au total {d1(r.backlogJ)} j</span>

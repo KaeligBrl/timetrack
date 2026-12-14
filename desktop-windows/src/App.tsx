@@ -19,6 +19,7 @@ import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
 import { useTodoLive } from './lib/useTodoLive'
 import TodoPresence from './components/TodoPresence'
+import { loadAvatars } from './lib/avatars'
 import type { PresenceUser } from './lib/avatar'
 import TaskListsPage from './pages/TaskListsPage'
 import AppointmentsPage from './pages/AppointmentsPage'
@@ -146,6 +147,7 @@ function MainWindow() {
 
   const [meLive, setMeLive] = useState<PresenceUser | null>(null)
   const loadProfile = useCallback(async () => {
+    loadAvatars().catch(() => undefined)
     const p = await api.getProfile().catch(() => null)
     if (p) {
       setUserName(displayName(p, 'Mon profil'))
@@ -415,7 +417,7 @@ function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose:
               return (
                 <label key={u.id} className={`member-pick-row${on ? ' on' : ''}`}>
                   <input type="checkbox" checked={on} disabled={isMe} onChange={() => toggle(u.id)} />
-                  <Avatar name={label} size={22} colorIndex={i} hex={u.color} />
+                  <Avatar id={u.id} name={label} size={22} colorIndex={i} hex={u.color} />
                   <span className="grow">{label}{isMe && <span className="muted"> (vous)</span>}</span>
                 </label>
               )

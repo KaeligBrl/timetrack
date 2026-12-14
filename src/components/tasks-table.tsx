@@ -1,4 +1,5 @@
 'use client'
+import { PersonDot } from '@/components/avatars-context'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { chipStyle, filterTasks, reorderPositions, nextSort, sortByColumn, type SortKey, type SortState, isOverdue, sortTasks, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from '@/lib/tasks'
@@ -188,7 +189,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                     {t.member_ids.map((id) => {
                       const p = personById.get(id)
                       return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
-                        <span className="h-2 w-2 rounded-full" style={{ background: p?.color ?? '#94a3b8' }} />{p?.name.split(' ')[0] ?? '?'}
+                        <PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}
                       </span>
                     })}
                   </button>
@@ -197,7 +198,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                       {team.map((p) => (
                         <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted">
                           <input type="checkbox" checked={t.member_ids.includes(p.id)} onChange={() => toggleMember(t, p.id)} />
-                          <span className="h-2 w-2 rounded-full" style={{ background: p.color ?? '#94a3b8' }} />{p.name}
+                          <PersonDot id={p.id} name={p.name} color={p.color} size={20} />{p.name}
                         </label>
                       ))}
                     </div>

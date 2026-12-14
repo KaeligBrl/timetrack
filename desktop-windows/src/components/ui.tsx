@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { AVATAR_COLORS, COLOR_PALETTE } from '../lib/colors'
+import { useAvatarSrc } from '../lib/avatars'
 
 /** Texte noir ou blanc selon la clarté du fond (couleurs libres des membres). */
 export function readableOn(hex: string): string {
@@ -10,7 +11,9 @@ export function readableOn(hex: string): string {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#0F172A' : '#fff'
 }
 
-export function Avatar({ name, size = 34, colorIndex = 0, hex, src }: { name: string; size?: number; colorIndex?: number; hex?: string | null; src?: string | null }) {
+export function Avatar({ name, size = 34, colorIndex = 0, hex, src: given, id }: { name: string; size?: number; colorIndex?: number; hex?: string | null; src?: string | null; id?: string | null }) {
+  const found = useAvatarSrc(id, name)
+  const src = given ?? found
   if (src) return <img className="avatar" src={src} alt={name} title={name} style={{ width: size, height: size, objectFit: 'cover' }} />
   const pal = AVATAR_COLORS[colorIndex % AVATAR_COLORS.length]
   const bg = hex || pal.bg
@@ -20,6 +23,14 @@ export function Avatar({ name, size = 34, colorIndex = 0, hex, src }: { name: st
       {(name.trim()[0] ?? '?').toUpperCase()}
     </span>
   )
+}
+
+/** Photo de la personne si elle en a une, sinon pastille de couleur. */
+export function PersonDot({ id, name, color, size = 16 }: { id?: string | null; name?: string; color?: string | null; size?: number }) {
+  const src = useAvatarSrc(id, name)
+  return src
+    ? <img src={src} alt={name ?? ''} title={name} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+    : <span className="dot8" title={name} style={{ background: color ?? '#94a3b8' }} />
 }
 
 export function Card({ children, className = '', style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) {

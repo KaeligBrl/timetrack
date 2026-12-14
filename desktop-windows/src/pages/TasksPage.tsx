@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PersonDot } from '../components/ui'
 import * as api from '../lib/api'
 import { useTodoLive } from '../lib/useTodoLive'
 import DateCell from '../components/DateCell'
@@ -157,7 +158,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
                     {t.member_ids.length === 0 && <span className="muted tiny-11">+ Ajouter</span>}
                     {t.member_ids.map(id => {
                       const p = personById.get(id)
-                      return <span key={id} className="team-chip"><span className="dot8" style={{ background: p?.color ?? '#94a3b8' }} />{p?.name.split(' ')[0] ?? '?'}</span>
+                      return <span key={id} className="team-chip"><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span>
                     })}
                   </button>
                   {teamOpen === t.id && (
@@ -165,7 +166,7 @@ export default function TasksPage({ memberId = null, clientId = null, onChanged,
                       {team.map(p => (
                         <label key={p.id} className="mention-item">
                           <input type="checkbox" checked={t.member_ids.includes(p.id)} onChange={() => toggleMember(t, p.id)} />
-                          <span className="dot8" style={{ background: p.color ?? '#94a3b8' }} /> {p.name}
+                          <PersonDot id={p.id} name={p.name} color={p.color} size={20} /> {p.name}
                         </label>
                       ))}
                     </div>

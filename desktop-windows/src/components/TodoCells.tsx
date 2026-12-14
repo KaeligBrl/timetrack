@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { PersonDot } from './ui'
 import type { TaskPerson } from '../lib/api'
 
 /** Texte modifiable en place. */
@@ -20,7 +21,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: TaskPer
     <div className="rel">
       <button className="cell-team" onClick={() => setOpen(!open)}>
         {ids.length === 0 && <span className="muted tiny-11">+ Ajouter</span>}
-        {ids.map(id => { const p = byId.get(id); return <span key={id} className="team-chip"><span className="dot8" style={{ background: p?.color ?? '#94a3b8' }} />{p?.name.split(' ')[0] ?? '?'}</span> })}
+        {ids.map(id => { const p = byId.get(id); return <span key={id} className="team-chip"><PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}</span> })}
         {ids.length > 0 && <span className="team-plus" title="Ajouter ou retirer des personnes">+</span>}
       </button>
       {open && (
@@ -29,7 +30,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: TaskPer
           {team.map(p => (
             <label key={p.id} className="mention-item">
               <input type="checkbox" checked={ids.includes(p.id)} onChange={() => onChange(ids.includes(p.id) ? ids.filter(x => x !== p.id) : [...ids, p.id])} />
-              <span className="dot8" style={{ background: p.color ?? '#94a3b8' }} /> {p.name}
+              <PersonDot id={p.id} name={p.name} color={p.color} size={20} /> {p.name}
             </label>
           ))}
         </div>

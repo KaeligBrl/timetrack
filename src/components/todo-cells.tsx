@@ -1,4 +1,5 @@
 'use client'
+import { PersonDot } from '@/components/avatars-context'
 import { useEffect, useRef, useState } from 'react'
 import type { Person } from '@/lib/tasks-data'
 
@@ -30,7 +31,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: Person[
         {ids.map((id) => {
           const p = byId.get(id)
           return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
-            <span className="h-2 w-2 rounded-full" style={{ background: p?.color ?? '#94a3b8' }} />{p?.name.split(' ')[0] ?? '?'}
+            <PersonDot id={id} name={p?.name} color={p?.color} />{p?.name.split(' ')[0] ?? '?'}
           </span>
         })}
         {ids.length > 0 && <span title="Ajouter ou retirer des personnes" className="inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs text-muted-foreground hover:bg-muted">+</span>}
@@ -41,7 +42,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: Person[
           {team.map((p) => (
             <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted">
               <input type="checkbox" checked={ids.includes(p.id)} onChange={() => onChange(ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id])} />
-              <span className="h-2 w-2 rounded-full" style={{ background: p.color ?? '#94a3b8' }} />{p.name}
+              <PersonDot id={p.id} name={p.name} color={p.color} size={20} />{p.name}
             </label>
           ))}
         </div>

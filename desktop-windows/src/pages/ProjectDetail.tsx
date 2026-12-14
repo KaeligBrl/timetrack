@@ -318,7 +318,7 @@ function MembersSection({ projectId, members, allUsers, onChanged }: { projectId
           <div className="chips">
             {members.map((m, idx) => (
               <span key={m.id} className="chip">
-                <Avatar name={displayName(m)} size={22} colorIndex={idx} hex={m.color} />
+                <Avatar id={m.id} name={displayName(m)} size={22} colorIndex={idx} hex={m.color} />
                 {displayName(m)}
               </span>
             ))}
