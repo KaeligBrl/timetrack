@@ -47,13 +47,18 @@ export function chipStyle(color: string | null | undefined): { background: strin
 }
 
 /** Pastille d'une personne : fond plein à sa couleur, texte noir ou blanc selon ce qui se lit le mieux. */
-export function personChipStyle(color: string | null | undefined): { background: string; color: string } | undefined {
+export function personChipStyle(color: string | null | undefined): { background: string; color: string; fontWeight: number; textShadow: string } | undefined {
   if (!/^#[0-9a-f]{6}$/i.test(color ?? '')) return undefined
   const n = parseInt(color!.slice(1), 16)
   const lin = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
   const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
   // Contraste WCAG : on garde le texte (noir ou blanc) qui contraste le plus avec le fond
-  return { background: color!, color: (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? '#111827' : '#ffffff' }
+  const dark = (L + 0.05) / 0.05 > 1.05 / (L + 0.05)
+  // Contour léger de la couleur opposée : le prénom reste net même sur les couleurs moyennes (rouge, bleu, vert vif)
+  return {
+    background: color!, color: dark ? '#111827' : '#ffffff', fontWeight: 600,
+    textShadow: dark ? '0 0 2px rgba(255,255,255,.9), 0 0 1px rgba(255,255,255,.9)' : '0 0 2px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.75)',
+  }
 }
 
 /** Prochaine valeur de prio libre (pour « + Ajouter »). */
