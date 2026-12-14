@@ -13,6 +13,7 @@ import type { TimeEntry } from '@/types/database'
 import { ModuleSwitch, ModuleNav, TasksNav, SignOutForm } from '@/components/module-switch'
 import { getTasks } from '@/lib/tasks-data'
 import { openByClient } from '@/lib/tasks'
+import { NotificationBell } from '@/components/notification-bell'
 
 interface SidebarProps {
   /** Pre-fetched active timer entry from the app layout — avoids a first-render flash. */
@@ -40,8 +41,9 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
   return (
     <aside className="flex w-56 flex-col border-r bg-card px-4 py-6">
-      <div className="mb-4">
+      <div className="mb-4 flex items-center justify-between">
         <span className="text-lg font-semibold">She’app</span>
+        <NotificationBell />
       </div>
       <div className="mb-6"><ModuleSwitch /></div>
 

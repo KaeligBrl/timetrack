@@ -208,3 +208,32 @@ export async function resolveCommentAction(formData: FormData): Promise<void> {
   revalidatePath(`/clients/${project_slug}/projets/${tache_id}`)
   revalidatePath(`/clients/${project_slug}`)
 }
+
+// ── Fichiers du projet ─────────────────────────────────────────────────────
+/** Enregistre un fichier déjà envoyé dans le stockage « project-files ». */
+export async function addBranchFileAction(input: { branch_id: string; name: string; path: string; size: number; mime: string | null }): Promise<{ error?: string }> {
+  const supabase = await createServerClient()
+  if (!input.path.startsWith(input.branch_id + '/')) return { error: 'Chemin invalide' }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).from('branch_files').insert(input)
+  revalidatePath('/clients', 'layout')
+  return error ? { error: error.message } : {}
+}
+
+export async function deleteBranchFileAction(id: string): Promise<{ error?: string }> {
+  const supabase = await createServerClient()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any
+  const { data } = await db.from('branch_files').select('path').eq('id', id).maybeSingle()
+  if (data?.path) await supabase.storage.from('project-files').remove([data.path])
+  const { error } = await db.from('branch_files').delete().eq('id', id)
+  revalidatePath('/clients', 'layout')
+  return error ? { error: error.message } : {}
+}
+
+/** Lien de téléchargement temporaire (10 min). */
+export async function branchFileUrlAction(path: string, name: string): Promise<{ url?: string; error?: string }> {
+  const supabase = await createServerClient()
+  const { data, error } = await supabase.storage.from('project-files').createSignedUrl(path, 600, { download: name })
+  return error || !data ? { error: error?.message ?? 'Lien indisponible' } : { url: data.signedUrl }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as api from '../lib/api'
+import { supabase } from '../lib/supabase'
 import { useTimer } from '../lib/timer'
 
 /**
@@ -115,7 +116,12 @@ export default function Assistant() {
     try { localStorage.setItem(KEY, since) } catch { /* */ }
     poll()
     const id = window.setInterval(poll, 20 * 1000)
-    return () => window.clearInterval(id)
+    // Instantané : dès qu'un commentaire est publié (Supabase Realtime) ; la vérification périodique reste en secours
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const ch = supabase.channel('notif-instant').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'branch_comments' }, () => {
+      if (timer) clearTimeout(timer); timer = setTimeout(poll, 300)
+    }).subscribe()
+    return () => { window.clearInterval(id); if (timer) clearTimeout(timer); supabase.removeChannel(ch) }
   }, [])
 
   // Rappels + alertes, chaque minute

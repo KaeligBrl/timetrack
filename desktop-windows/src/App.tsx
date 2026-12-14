@@ -19,6 +19,7 @@ import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
 import { useTodoLive } from './lib/useTodoLive'
 import TodoPresence from './components/TodoPresence'
+import NotificationCenter from './components/NotificationCenter'
 import { loadAvatars } from './lib/avatars'
 import type { PresenceUser } from './lib/avatar'
 import TaskListsPage from './pages/TaskListsPage'
@@ -288,6 +289,7 @@ function MainWindow() {
             <Avatar name={userName} size={28} colorIndex={0} hex={userColor} />
             <span className="sidebar-user">{userName}</span>
           </button>
+          <NotificationCenter onOpenProject={id => { const p = projects.find(x => x.id === id); if (p) { goModule('timer'); setView({ type: 'project', project: p }) } }} />
           <button className="icon-btn" title="Se déconnecter" onClick={() => { try { localStorage.removeItem(MODULE_KEY) } catch { /* */ } setView({ type: 'home' }); supabase.auth.signOut() }}>⇥</button>
         </div>
         {appVersion && (

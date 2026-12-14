@@ -22,14 +22,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const avatarUrls = Object.fromEntries(((pics ?? []) as { id: string; avatar_url: string }[]).map((p) => [p.id, p.avatar_url]))
 
   return (
+    <AvatarsProvider urls={avatarUrls}>
     <div className="flex min-h-screen">
       {theme && <style>{`:root, .dark { ${theme} }`}</style>}
       <PreferencesSyncer />
       <Sidebar initialActiveTimer={initialActiveTimer} />
 
       {/* Main content */}
-      <main className="flex-1 p-6"><AvatarsProvider urls={avatarUrls}>{children}</AvatarsProvider></main>
+      <main className="flex-1 p-6">{children}</main>
     </div>
+    </AvatarsProvider>
   )
 }
 

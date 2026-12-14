@@ -4,6 +4,7 @@ import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
 import type { Branch, BranchEntry, Member } from '../lib/types'
 import CommentThread from './CommentThread'
+import BranchFiles from './BranchFiles'
 import { combineDateTime, displayName, formatDuration, manualEntryError, parseNum, toDateInput } from '../lib/types'
 import { BudgetBar, ColorPalette, ConfirmDialog, Modal } from './ui'
 
@@ -299,6 +300,11 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
               ))}
             </div>
           )}
+        </fieldset>
+
+        <fieldset className="group">
+          <legend>Fichiers</legend>
+          <BranchFiles branchId={branch.id} />
         </fieldset>
 
         <fieldset className="group">

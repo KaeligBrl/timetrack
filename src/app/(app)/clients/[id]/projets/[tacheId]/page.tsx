@@ -14,6 +14,8 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getBranchById, getHistory } from '@/lib/queries'
 import { computeBranchStats } from '@/lib/budget'
 import { BranchCommentsInline } from '@/components/branch-comments-inline'
+import { BranchFiles } from '@/components/branch-files'
+import type { BranchFile } from '@/lib/files'
 import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -74,15 +76,17 @@ export default async function TacheDetailPage({ params }: Props) {
 
   // Échéance, notes de session, commentaires (colonnes hors types générés)
   const untyped = supabase as unknown as { from: (t: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
-  const [{ data: dueRow }, { data: noteRows }, { data: commentRows }] = await Promise.all([
+  const [{ data: dueRow }, { data: noteRows }, { data: commentRows }, { data: fileRows }] = await Promise.all([
     untyped.from('branches').select('due_date').eq('id', tacheId).maybeSingle(),
     untyped.from('time_entries').select('id, note').eq('branch_id', tacheId),
     untyped.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at, resolved_at, resolved_by').eq('branch_id', tacheId).order('created_at'),
+    untyped.from('branch_files').select('id, branch_id, name, path, size, mime, uploaded_by, created_at').eq('branch_id', tacheId).order('created_at', { ascending: false }),
   ])
+  const files = (fileRows ?? []) as BranchFile[]
   const dueDate: string | null = dueRow?.due_date ?? null
   const notes = new Map<string, string | null>(((noteRows ?? []) as { id: string; note: string | null }[]).map((n) => [n.id, n.note]))
   const comments = (commentRows ?? []) as { id: string; user_id: string; body: string; created_at: string; parent_id: string | null; edited_at: string | null; resolved_at: string | null; resolved_by: string | null }[]
-  const authorIds = [...new Set(comments.flatMap((c) => [c.user_id, c.resolved_by]).filter((x): x is string => !!x))]
+  const authorIds = [...new Set([...comments.flatMap((c) => [c.user_id, c.resolved_by]), ...files.map((f) => f.uploaded_by)].filter((x): x is string => !!x))]
   const { data: authorRows } = authorIds.length
     ? await untyped.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', authorIds)
     : { data: [] }
@@ -306,6 +310,16 @@ export default async function TacheDetailPage({ params }: Props) {
           </div>
         </section>
       )}
+
+      {/* Fichiers */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Fichiers ({files.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <BranchFiles branchId={tacheId} files={files} names={Object.fromEntries([...authors].map(([id, a]) => [id, a.name]))} />
+        </CardContent>
+      </Card>
 
       {/* Commentaires */}
       <Card>
