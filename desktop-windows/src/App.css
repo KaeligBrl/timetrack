@@ -468,9 +468,9 @@ select.input { padding-right: 4px; }
 .mention-wrap .mention-menu { top: auto; bottom: calc(100% + 4px); }
 .notif-btn { position: relative; font-size: 15px; }
 .notif-badge { position: absolute; top: -4px; right: -6px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
-.notif-panel { position: absolute; bottom: calc(100% + 8px); left: -120px; width: 320px; z-index: 60; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+.notif-panel { position: fixed; width: min(340px, calc(100vw - 16px)); z-index: 60; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.18); }
 .notif-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border); }
-.notif-list { max-height: 420px; overflow-y: auto; }
+.notif-list { overflow-y: auto; }
 .notif-item { display: flex; gap: 8px; width: 100%; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; cursor: pointer; align-items: flex-start; }
 .notif-item:hover { background: var(--control, #f4f4f5); }
 .notif-item.new { background: var(--accent-bg); }

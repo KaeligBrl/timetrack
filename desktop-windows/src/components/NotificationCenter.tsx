@@ -11,6 +11,7 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
   const [items, setItems] = useState<NotifItem[]>([])
   const [st, setSt] = useState<NotifState>(emptyState())
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState({ left: 8, bottom: 60, maxH: 420 })
   const box = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -52,11 +53,11 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
   const unread = unreadCount(items, st) + (updateVersion ? 1 : 0)
   return (
     <div ref={box} className="rel">
-      <button className={`notif-pill${unread ? ' on' : ''}`} title="Notifications" onClick={() => setOpen(!open)}>
+      <button className={`notif-pill${unread ? ' on' : ''}`} title="Notifications" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setPos({ left: 8, bottom: window.innerHeight - r.top + 8, maxH: r.top - 70 }); setOpen(!open) }}>
         Notifs <span className="notif-count">{unread > 99 ? '99+' : unread}</span>
       </button>
       {open && (
-        <div className="notif-panel">
+        <div className="notif-panel" style={{ left: pos.left, bottom: pos.bottom }}>
           <div className="notif-head">
             <strong className="small">Notifications</strong>
             <span className="row gap10">
@@ -64,7 +65,7 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
               {shown.length > 0 && <button className="link-muted tiny-11" onClick={() => all('clear')}>Tout supprimer</button>}
             </span>
           </div>
-          <div className="notif-list">
+          <div className="notif-list" style={{ maxHeight: Math.max(160, pos.maxH) }}>
             {updateVersion && (
               <div className="notif-item new" style={{ cursor: 'default' }}>
                 <span style={{ fontSize: 20 }}>⬆️</span>

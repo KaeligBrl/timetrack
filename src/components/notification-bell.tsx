@@ -11,6 +11,7 @@ export function NotificationBell() {
   const [items, setItems] = useState<NotifItem[]>([])
   const [st, setSt] = useState<NotifState>(emptyState())
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ left: number; top: number; maxH: number }>({ left: 8, top: 60, maxH: 500 })
   const box = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -50,12 +51,12 @@ export function NotificationBell() {
   const unread = unreadCount(items, st)
   return (
     <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen(!open)} title="Notifications"
+      <button type="button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); const left = Math.max(8, Math.min(r.left, window.innerWidth - 392)); setPos({ left, top: r.bottom + 8, maxH: window.innerHeight - r.bottom - 70 }); setOpen(!open) }} title="Notifications"
         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${unread ? 'border-red-500 bg-red-500 text-white' : 'text-muted-foreground hover:bg-accent'}`}>
         Notifs <span className={`rounded-full px-1.5 text-[10px] font-bold ${unread ? 'bg-white text-red-600' : 'bg-muted'}`}>{unread > 99 ? '99+' : unread}</span>
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-96 rounded-lg border bg-popover shadow-xl">
+        <div className="fixed z-[90] w-96 max-w-[calc(100vw-16px)] rounded-lg border bg-popover shadow-xl" style={{ left: pos.left, top: pos.top }}>
           <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
             <span className="text-sm font-semibold">Notifications</span>
             <span className="flex gap-3 text-xs">
@@ -63,7 +64,7 @@ export function NotificationBell() {
               {shown.length > 0 && <button type="button" onClick={() => all('clear')} className="text-muted-foreground hover:text-destructive hover:underline">Tout supprimer</button>}
             </span>
           </div>
-          <div className="max-h-[440px] overflow-y-auto">
+          <div className="overflow-y-auto" style={{ maxHeight: Math.max(200, pos.maxH) }}>
             {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Rien pour l’instant.</p>}
             {shown.map((n) => {
               const isNew = isUnread(n, st)
