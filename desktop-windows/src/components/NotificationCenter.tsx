@@ -5,7 +5,9 @@ import { ago, loadNotifications, unreadCount, type NotifItem } from '../lib/noti
 import { PersonDot } from './ui'
 
 /** Centre de notifications (cloche) : commentaires sur mes projets et mentions, en direct. */
-export default function NotificationCenter({ onOpenProject }: { onOpenProject: (projectId: string) => void }) {
+export default function NotificationCenter({ onOpenProject, updateVersion, updating, onInstall }: {
+  onOpenProject: (projectId: string) => void; updateVersion?: string | null; updating?: boolean; onInstall?: () => void
+}) {
   const [items, setItems] = useState<NotifItem[]>([])
   const [readAt, setReadAt] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -44,7 +46,7 @@ export default function NotificationCenter({ onOpenProject }: { onOpenProject: (
     if (uid) await supabase.from('profiles').update({ notifications_read_at: now }).eq('id', uid)
   }
 
-  const unread = unreadCount(items, readAt)
+  const unread = unreadCount(items, readAt) + (updateVersion ? 1 : 0)
   return (
     <div ref={box} className="rel">
       <button className="icon-btn notif-btn" title="Notifications" onClick={() => setOpen(!open)}>
@@ -57,7 +59,16 @@ export default function NotificationCenter({ onOpenProject }: { onOpenProject: (
             {unread > 0 && <button className="link-muted tiny-11" onClick={markRead}>Tout marquer comme lu</button>}
           </div>
           <div className="notif-list">
-            {items.length === 0 && <p className="muted small center" style={{ padding: 20 }}>Rien pour l’instant.</p>}
+            {updateVersion && (
+              <div className="notif-item new" style={{ cursor: 'default' }}>
+                <span style={{ fontSize: 20 }}>⬆️</span>
+                <span className="stack4 grow min0" style={{ textAlign: 'left' }}>
+                  <span className="tiny-11"><b>Mise à jour disponible</b> · She’app v{updateVersion}</span>
+                  <button className="btn btn-accent btn-small" style={{ alignSelf: 'flex-start' }} disabled={updating} onClick={onInstall}>{updating ? 'Installation…' : 'Installer maintenant'}</button>
+                </span>
+              </div>
+            )}
+            {items.length === 0 && !updateVersion && <p className="muted small center" style={{ padding: 20 }}>Rien pour l’instant.</p>}
             {items.map(n => {
               const isNew = !readAt || n.created_at > readAt
               return (
