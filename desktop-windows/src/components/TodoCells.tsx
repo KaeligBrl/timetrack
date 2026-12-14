@@ -28,7 +28,7 @@ export function TeamCell({ ids, team, onChange }: { ids: string[]; team: TaskPer
         {ids.length > 0 && <span className="team-plus" title="Ajouter ou retirer des personnes">+</span>}
       </button>
       {open && (
-        <div className="mention-menu" style={{ position: 'fixed', zIndex: 80, maxHeight: '60vh', overflowY: 'auto', right: 'auto', ...pos }} onMouseLeave={() => setOpen(false)}>
+        <div className="mention-menu" style={{ position: 'fixed', zIndex: 80, maxHeight: '60vh', overflowY: 'auto', right: 'auto', left: pos.left, top: pos.top ?? 'auto', bottom: pos.bottom ?? 'auto' }} onMouseLeave={() => setOpen(false)}>
           <div className="muted tiny-11" style={{ padding: '4px 8px' }}>Coche une ou plusieurs personnes</div>
           {team.map(p => (
             <label key={p.id} className="mention-item">
