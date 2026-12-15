@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { data } = await supabase.from('projects').select('name').eq('slug', id).single()
   return { title: data?.name ?? 'Client' }
 }
-import { getProjectWithStats, getHistory } from '@/lib/queries'
+import { getProjectWithStats } from '@/lib/queries'
 import { getProjectMembers, getAvailableProjectMembers } from '@/lib/project-members'
 import { getCalendarEntries } from '@/lib/calendar'
 import { ActivityCalendar } from '@/components/activity-calendar'
@@ -20,7 +20,6 @@ import { Input } from '@/components/ui/input'
 import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
 import type { InlineComment } from '@/components/branch-comments-inline'
-import { HistoryTable } from '@/components/history-table'
 import { ProjectMembersManager } from '@/components/project-members-manager'
 import { DeleteProjectButton } from '@/components/delete-project-button'
 import { EditProjectButton } from '@/components/edit-project-button'
@@ -54,8 +53,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   rangeEnd.setDate(rangeEnd.getDate() + 90)
   rangeEnd.setHours(23, 59, 59, 999)
 
-  const [historySessions, projectMembers, availableMembers, calendarEntries] = await Promise.all([
-    getHistory(supabase, projectWithStats.id),
+  const [projectMembers, availableMembers, calendarEntries] = await Promise.all([
     getProjectMembers(supabase, projectWithStats.id),
     canManageMembers
       ? getAvailableProjectMembers(supabase, projectWithStats.id)
@@ -344,12 +342,6 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         allowTeamToggle
       />
 
-      <section>
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          Historique
-        </h2>
-        <HistoryTable sessions={historySessions} />
-      </section>
     </div>
   )
 }

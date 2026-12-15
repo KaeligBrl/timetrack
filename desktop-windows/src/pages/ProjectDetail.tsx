@@ -4,13 +4,14 @@ import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
-import type { Branch, HistoryRow, Member, Project, ProjectTimeSummary } from '../lib/types'
+import type { Branch, Member, Project, ProjectTimeSummary } from '../lib/types'
 import {
   assigneeName, consumedPct, combineDateTime, displayName, formatDuration, formatElapsed, formatEur,
   manualEntryError, parseNum, toDateInput,
 } from '../lib/types'
 import ActivityCalendar from '../components/ActivityCalendar'
 import BranchDetailModal from '../components/BranchDetailModal'
+import BranchHistory from '../components/BranchHistory'
 import { getFocus } from '../lib/focus'
 import CommentThread from '../components/CommentThread'
 import { exportProjectPdf } from '../lib/pdf'
@@ -26,7 +27,6 @@ export default function ProjectDetail({ project, onExit }: Props) {
   const [branches, setBranches] = useState<Branch[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [allUsers, setAllUsers] = useState<Member[]>([])
-  const [history, setHistory] = useState<HistoryRow[]>([])
   const [taux, setTaux] = useState<number | null>(null)
   const [summary, setSummary] = useState<ProjectTimeSummary | null>(null)
   const [loading, setLoading] = useState(true)
@@ -62,16 +62,14 @@ export default function ProjectDetail({ project, onExit }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [b, m, h, u, prefs] = await Promise.all([
+      const [b, m, u, prefs] = await Promise.all([
         api.getBranchesWithStats(project.id),
         api.getProjectMembers(project.id),
-        api.getProjectHistory(project.id),
         api.getAllUsers().catch(() => [] as Member[]),
         api.getPreferences(),
       ])
       setBranches(b)
       setMembers(m)
-      setHistory(h)
       setAllUsers(u)
       setTaux(prefs.taux_horaire)
       if (project.status === 'completed') setSummary(await api.getProjectTimeSummary(project.id).catch(() => null))
@@ -198,31 +196,6 @@ export default function ProjectDetail({ project, onExit }: Props) {
       <section className="stack10">
         <SectionLabel>Calendrier d'activité</SectionLabel>
         <ActivityCalendar projectId={project.id} />
-      </section>
-
-      <section className="stack12">
-        <SectionLabel>Historique</SectionLabel>
-        {history.length === 0 ? (
-          <p className="muted">Aucune session enregistrée</p>
-        ) : (
-          <Card>
-            <table className="history-table">
-              <thead>
-                <tr><th style={{ width: 110 }}>Date</th><th>Projet</th><th style={{ width: 140 }}>Membre</th><th className="right" style={{ width: 80 }}>Durée</th></tr>
-              </thead>
-              <tbody>
-                {history.map(h => (
-                  <tr key={h.id}>
-                    <td className="muted">{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(h.started_at))}</td>
-                    <td className="medium-weight">{h.branch_name}</td>
-                    <td className="muted">{h.user_name}</td>
-                    <td className="right strong mono">{formatDuration(h.duration_seconds)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
       </section>
 
       <ConfirmDialog
@@ -440,6 +413,8 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
           <BranchCommentsInline branchId={branch.id} />
 
           <BranchBudgetRow branch={branch} taux={taux} onChanged={onChanged} />
+
+          <BranchHistory branchId={branch.id} onChanged={onChanged} />
 
           <div className="divider" />
 

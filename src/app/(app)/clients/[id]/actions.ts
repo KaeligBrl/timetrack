@@ -254,3 +254,28 @@ export async function setProjectShareAction(formData: FormData): Promise<void> {
   await (supabase.rpc as unknown as AnyRpc2).call(supabase, 'set_project_share', { p_project_id: project_id, p_enable: enable })
   revalidatePath(`/clients/${project_slug}`)
 }
+
+export type BranchHistoryEntry = { id: string; user_id: string; user_name: string; started_at: string; ended_at: string }
+
+/** Historique des sessions terminées d'un projet (100 dernières). */
+export async function getBranchHistoryAction(branchId: string): Promise<{ entries: BranchHistoryEntry[]; me: string | null }> {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { entries: [], me: null }
+  const { data } = await supabase
+    .from('time_entries')
+    .select('id, user_id, started_at, ended_at, profiles(first_name, full_name, email)')
+    .eq('branch_id', branchId)
+    .not('ended_at', 'is', null)
+    .order('started_at', { ascending: false })
+    .limit(100)
+  const entries = (data ?? []).map((e) => {
+    const p = (Array.isArray(e.profiles) ? e.profiles[0] : e.profiles) as { first_name?: string | null; full_name?: string | null; email?: string | null } | null
+    return {
+      id: e.id as string, user_id: e.user_id as string,
+      user_name: p?.first_name || p?.full_name?.split(' ')[0] || p?.email || 'Membre',
+      started_at: e.started_at as string, ended_at: e.ended_at as string,
+    }
+  })
+  return { entries, me: user.id }
+}

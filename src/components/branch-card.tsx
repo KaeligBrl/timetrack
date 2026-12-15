@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
+import { BranchHistory } from '@/components/branch-history'
 import { BranchCommentsInline, type InlineComment } from '@/components/branch-comments-inline'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
 import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/clients/[id]/actions'
@@ -357,6 +358,8 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
             <p className="text-xs text-muted-foreground">Aucun budget défini</p>
           )}
         </div>
+
+        <BranchHistory branchId={branch.id} />
 
         {/* Assignees */}
         {branch.branch_assignments.length > 0 ? (

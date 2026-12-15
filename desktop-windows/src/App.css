@@ -496,3 +496,8 @@ select.input { padding-right: 4px; }
 .notif-x:hover { color: #ef4444 !important; }
 .comment-item { border-radius: 6px; transition: background-color 1.5s, box-shadow 1.5s; }
 .comment-flash { background: rgba(250, 204, 21, .35); box-shadow: 0 0 0 2px #facc15; }
+
+/* Historique d'un projet (accordéon) */
+.branch-history { max-height: 288px; overflow-y: auto; }
+.branch-history-edit { padding: 6px; border: 1px solid var(--border, #e5e7eb); border-radius: 6px; }
+.branch-history-edit .input { width: auto; }

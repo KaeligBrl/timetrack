@@ -776,3 +776,24 @@ export async function deleteTodo(table: 'appointments' | 'quotes', id: string) {
 export async function setAppointmentMembers(id: string, ids: string[]) {
   check(await supabase.rpc('set_appointment_members', { p_appointment: id, p_users: ids }))
 }
+
+export interface BranchHistoryEntry { id: string; user_id: string; user_name: string; started_at: string; ended_at: string }
+
+/** Historique des sessions terminées d'un projet (100 dernières). */
+export async function getBranchHistory(branchId: string): Promise<BranchHistoryEntry[]> {
+  const rows = check(await supabase
+    .from('time_entries')
+    .select('id, user_id, started_at, ended_at, profiles(first_name, full_name, email)')
+    .eq('branch_id', branchId)
+    .not('ended_at', 'is', null)
+    .order('started_at', { ascending: false })
+    .limit(100)) as Row[]
+  return rows.map(e => {
+    const p = (Array.isArray(e.profiles) ? e.profiles[0] : e.profiles) as Row | null
+    return {
+      id: e.id as string, user_id: e.user_id as string,
+      user_name: (p?.first_name as string) || (p?.full_name as string | undefined)?.split(' ')[0] || (p?.email as string) || 'Membre',
+      started_at: e.started_at as string, ended_at: e.ended_at as string,
+    }
+  })
+}
