@@ -49,7 +49,7 @@ export default function BranchHistory({ branchId, onChanged }: { branchId: strin
   return (
     <div className="stack6">
       <div className="divider" />
-      <button className="link-muted strong tiny-11" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+      <button className="link-muted strong tiny-11" style={{ alignSelf: "flex-start", textAlign: "left" }} onClick={() => setOpen(o => !o)} aria-expanded={open}>
         {open ? '▾' : '▸'} Historique{entries ? ` · ${entries.length}` : ''}
       </button>
       {open && (entries === null ? <span className="muted tiny-11">Chargement…</span>

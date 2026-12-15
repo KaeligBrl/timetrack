@@ -48,7 +48,7 @@ export function BranchHistory({ branchId }: { branchId: string }) {
   return (
     <div className="border-t pt-2 space-y-1.5">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-        className="text-xs font-medium text-muted-foreground hover:text-foreground">
+        className="block text-left text-xs font-medium text-muted-foreground hover:text-foreground">
         {open ? '▾' : '▸'} Historique{entries ? ` · ${entries.length}` : ''}
       </button>
       {open && (
