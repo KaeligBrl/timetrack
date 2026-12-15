@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NextRequest } from 'next/server'
+import { createSign, generateKeyPairSync } from 'node:crypto'
+import { touchMessage } from '@/lib/vault'
+
+type Row = Record<string, unknown>
+const h = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, signIn: vi.fn(), uid: 'u1' }))
+
+/** Petite base en mémoire : seulement ce que la route utilise. */
+function from(table: string) {
+  const rows = (h.db[table] ??= [])
+  let op = 'select', payload: Row = {}, single = false, head = false
+  const tests: ((r: Row) => boolean)[] = []
+  const run = () => {
+    const hit = rows.filter((r) => tests.every((t) => t(r)))
+    if (op === 'insert' || op === 'upsert') {
+      const row = { id: rows.length + 1, created_at: new Date().toISOString(), ...payload }; rows.push(row)
+      return { data: single ? row : null, error: null }
+    }
+    if (op === 'update') hit.forEach((r) => Object.assign(r, payload))
+    if (op === 'delete') h.db[table] = h.db[table].filter((r) => !hit.includes(r))
+    return { data: single ? hit[0] ?? null : hit.map((r) => ({ ...r })), count: head ? hit.length : null, error: null }
+  }
+  const q: Record<string, unknown> = {}
+  Object.assign(q, {
+    select: (_: string, o?: { head?: boolean }) => { head = !!o?.head; return q },
+    insert: (p: Row) => { op = 'insert'; payload = ['vault_devices', 'vault_challenges'].includes(table) ? { id: crypto.randomUUID(), ...p } : p; return q }, upsert: (p: Row) => { op = 'upsert'; payload = p; return q },
+    update: (p: Row) => { op = 'update'; payload = p; return q }, delete: () => { op = 'delete'; return q },
+    eq: (k: string, v: unknown) => { tests.push((r) => r[k] === v); return q }, gt: (k: string, v: string) => { tests.push((r) => String(r[k]) > v); return q },
+    order: () => q, limit: () => q, single: () => { single = true; return q }, maybeSingle: () => { single = true; return q },
+    then: (res: (v: unknown) => unknown) => res(run()),
+  })
+  return q
+}
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ from, auth: { getUser: async (t: string) => (t === 'ok' ? { data: { user: { id: h.uid, email: 'a@b.fr' } }, error: null } : { data: { user: null }, error: { message: 'x' } }) } }) }))
+vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { signInWithPassword: h.signIn, signOut: async () => ({}) } }) }))
+import { POST } from './route'
+
+const call = async (body: Row, token = 'ok') => {
+  const res = await POST(new NextRequest('http://x/api/vault', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }))
+  return { status: res.status, body: await res.json(), cache: res.headers.get('Cache-Control') }
+}
+const add = () => call({ action: 'save', client_name: 'Élan', label: 'WP', login_url: 'elan.fr', username: 'admin', password: 'S3cret!' })
+
+beforeEach(() => {
+  process.env.VAULT_KEY = Buffer.alloc(32, 7).toString('base64')
+  h.uid = 'u1'
+  h.db = { vault_members: [{ user_id: 'u1', is_manager: true }, { user_id: 'u2', is_manager: false }], profiles: [{ id: 'u1', first_name: 'A' }, { id: 'u2', first_name: 'B' }, { id: 'u3', first_name: 'C' }] }
+  h.signIn.mockReset().mockImplementation(async ({ password }: { password: string }) => password === 'bon'
+    ? { data: { user: { id: h.uid } }, error: null } : { data: { user: null }, error: { code: 'invalid_credentials' } })
+})
+
+describe('/api/vault', () => {
+  it('refuse sans session valide', async () => { expect((await call({ action: 'list' }, 'faux')).status).toBe(401) })
+  it('une personne non autorisée ne voit et ne fait rien', async () => {
+    await add(); h.uid = 'u3'
+    expect((await call({ action: 'list' })).body).toEqual({ access: false, is_manager: false, items: [], devices: [] })
+    for (const action of ['reveal', 'save', 'delete', 'team', 'add_member', 'add_device', 'touch_challenge', 'touch_reveal'])
+      expect((await call({ action, id: h.db.client_credentials[0].id, user_id: 'u3', account_password: 'bon' })).status).toBe(403)
+  })
+  it('rien en clair en base, et la liste ne contient jamais le mot de passe', async () => {
+    await add()
+    expect(JSON.stringify(h.db.client_credentials)).not.toMatch(/S3cret|admin/)
+    const r = await call({ action: 'list' })
+    expect(r.body.items[0]).toMatchObject({ client_name: 'Élan', username: 'admin', login_url: 'https://elan.fr/' })
+    expect(JSON.stringify(r.body)).not.toMatch(/S3cret|password|_enc/)
+    expect(r.cache).toBe('no-store')
+  })
+  it('montre le mot de passe seulement avec le bon mot de passe du compte, et le note au journal', async () => {
+    await add(); const id = h.db.client_credentials[0].id
+    expect((await call({ action: 'reveal', id })).status).toBe(400)
+    const bad = await call({ action: 'reveal', id, account_password: 'faux' })
+    expect(bad.status).toBe(403); expect(JSON.stringify(bad.body)).not.toContain('S3cret')
+    expect((await call({ action: 'reveal', id, account_password: 'bon' })).body).toEqual({ password: 'S3cret!' })
+    expect(h.db.vault_log.map((l) => l.action)).toEqual(['create', 'password_attempt', 'reveal'])
+  })
+  it('bloque au 6e essai, même avec le bon mot de passe', async () => {
+    await add(); const id = h.db.client_credentials[0].id
+    for (let i = 0; i < 5; i++) await call({ action: 'reveal', id, account_password: 'faux' })
+    expect((await call({ action: 'reveal', id, account_password: 'bon' })).status).toBe(429)
+    expect(h.signIn).toHaveBeenCalledTimes(5)
+  })
+  it('modifier sans mot de passe garde l’ancien', async () => {
+    await add(); const id = h.db.client_credentials[0].id
+    await call({ action: 'save', id, client_name: 'Élan 2', label: '', login_url: '', username: 'x', password: '' })
+    expect((await call({ action: 'reveal', id, account_password: 'bon' })).body.password).toBe('S3cret!')
+  })
+  it('seul le responsable donne l’accès, avec son mot de passe', async () => {
+    expect((await call({ action: 'add_member', user_id: 'u3', account_password: 'faux' })).status).toBe(403)
+    expect(h.db.vault_members).toHaveLength(2)
+    expect((await call({ action: 'add_member', user_id: 'u3', account_password: 'bon' })).status).toBe(200)
+    h.uid = 'u2'
+    expect((await call({ action: 'remove_member', user_id: 'u3' })).status).toBe(403)
+  })
+  describe('Touch ID', () => {
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const jwk = publicKey.export({ format: 'jwk' })
+    const x963 = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x!, 'base64url'), Buffer.from(jwk.y!, 'base64url')]).toString('base64')
+    const sign = (t: string) => createSign('sha256').update(t).sign(privateKey, 'base64')
+    const setup = async () => {
+      await add(); await call({ action: 'save', client_name: 'Autre', username: '', password: 'Autre!' })
+      const [a, b] = h.db.client_credentials.map((c) => c.id as string)
+      const device_id = (await call({ action: 'add_device', public_key: x963, account_password: 'bon' })).body.id as string
+      const challenge = async () => (await call({ action: 'touch_challenge', id: a, device_id })).body.challenge as string
+      return { a, b, device_id, challenge }
+    }
+    it('activer Touch ID exige le mot de passe du compte', async () => {
+      expect((await call({ action: 'add_device', public_key: x963, account_password: 'faux' })).status).toBe(403)
+      expect(h.db.vault_devices ?? []).toHaveLength(0)
+    })
+    it('bonne signature acceptée une seule fois', async () => {
+      const { a, device_id, challenge } = await setup(); const c = await challenge()
+      const body = { action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) }
+      expect((await call(body)).body).toEqual({ password: 'S3cret!' })
+      expect((await call(body)).status).toBe(403)
+    })
+    it('refuse signature fausse, autre identifiant, défi expiré, autre personne', async () => {
+      const { a, b, device_id, challenge } = await setup()
+      let c = await challenge()
+      expect((await call({ action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign('autre') })).status).toBe(403)
+      c = await challenge()
+      expect((await call({ action: 'touch_reveal', id: b, device_id, challenge: c, signature: sign(touchMessage(c, b)) })).status).toBe(403)
+      c = await challenge(); h.db.vault_challenges[0].expires_at = '2020-01-01T00:00:00Z'
+      expect((await call({ action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) })).status).toBe(403)
+      c = await challenge(); h.uid = 'u2'
+      expect((await call({ action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) })).status).toBe(403)
+    })
+  })
+  it('sans VAULT_KEY, rien n’est enregistré', async () => {
+    delete process.env.VAULT_KEY
+    expect((await add()).status).toBe(500); expect(h.db.client_credentials ?? []).toHaveLength(0)
+  })
+})

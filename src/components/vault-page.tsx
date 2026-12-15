@@ -1,0 +1,218 @@
+'use client'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { createBrowserClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { LOG_LABELS, searchCredentials, type Credential, type CredentialInput, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
+
+async function call<T>(body: Record<string, unknown>): Promise<T> {
+  const { data: { session } } = await createBrowserClient().auth.getSession()
+  if (!session) throw new Error('Non connecté')
+  const res = await fetch('/api/vault', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || data.error) throw new Error(data.error ?? `Erreur ${res.status}`)
+  return data as T
+}
+
+const EMPTY: CredentialInput = { client_name: '', label: '', login_url: '', username: '', password: '' }
+const SHOW_SECONDS = 30
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** Redemande le mot de passe du compte, puis exécute `run`. */
+function PasswordForm({ submitLabel, run, onClose }: { submitLabel: string; run: (accountPassword: string) => Promise<void>; onClose: () => void }) {
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setError(null)
+    try { await run(value) } catch (err) { setError(message(err)); setValue('') } finally { setBusy(false) }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <label className="block space-y-1 text-sm"><span>Mot de passe de ton compte Sheb’app</span>
+        <Input type="password" autoFocus required autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
+        <Button type="submit" disabled={busy || !value}>{busy ? 'Vérification…' : submitLabel}</Button>
+      </div>
+    </form>
+  )
+}
+
+function RevealDialog({ item, onClose }: { item: Credential; onClose: () => void }) {
+  const [secret, setSecret] = useState<string | null>(null)
+  const [left, setLeft] = useState(SHOW_SECONDS)
+  const [copied, setCopied] = useState<string | null>(null)
+  useEffect(() => {
+    if (secret === null) return
+    if (left <= 0) { onClose(); return }
+    const t = setTimeout(() => setLeft((l) => l - 1), 1000)
+    return () => clearTimeout(t)
+  }, [secret, left, onClose])
+  return (
+    <Dialog title={[item.client_name, item.label].filter(Boolean).join(' · ')} onClose={onClose}>
+      {secret === null ? (
+        <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, account_password: p })).password) }} />
+      ) : (<>
+        <p className="select-all break-all rounded-md border bg-muted px-3 py-2 font-mono">{secret}</p>
+        <div className="flex items-center gap-2">
+          <span className="flex-1 text-xs text-muted-foreground">{copied ?? `Masqué dans ${left} s`}</span>
+          <Button type="button" variant="outline" onClick={onClose}>Masquer</Button>
+          <Button type="button" onClick={() => navigator.clipboard.writeText(secret).then(() => setCopied('Copié ✓'), () => setCopied('Copie refusée : sélectionne le texte'))}>Copier</Button>
+        </div>
+      </>)}
+    </Dialog>
+  )
+}
+
+function EditDialog({ initial, clients, onClose, onSaved }: { initial: CredentialInput; clients: string[]; onClose: () => void; onSaved: () => void }) {
+  const [v, setV] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const set = (patch: Partial<CredentialInput>) => setV((x) => ({ ...x, ...patch }))
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setError(null)
+    try { await call({ action: 'save', ...v }); onSaved() } catch (err) { setError(message(err)); setBusy(false) }
+  }
+  return (
+    <Dialog title={v.id ? 'Modifier l’identifiant' : 'Nouvel identifiant'} onClose={onClose}>
+      <form onSubmit={submit} autoComplete="off" className="space-y-3 text-sm">
+        <label className="block space-y-1"><span>Client *</span><Input autoFocus required list="vault-clients" value={v.client_name} onChange={(e) => set({ client_name: e.target.value })} /></label>
+        <datalist id="vault-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
+        <label className="block space-y-1"><span>Nom de l’accès</span><Input placeholder="WordPress, hébergement, FTP…" value={v.label} onChange={(e) => set({ label: e.target.value })} /></label>
+        <label className="block space-y-1"><span>Adresse de connexion</span><Input placeholder="https://site.fr/wp-admin" value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></label>
+        <label className="block space-y-1"><span>Identifiant</span><Input autoComplete="off" value={v.username} onChange={(e) => set({ username: e.target.value })} /></label>
+        <label className="block space-y-1"><span>Mot de passe {v.id ? '' : '*'}</span><Input type="password" autoComplete="new-password" required={!v.id} placeholder={v.id ? 'Laisser vide pour ne pas le changer' : ''} value={v.password} onChange={(e) => set({ password: e.target.value })} /></label>
+        {error && <p role="alert" className="text-destructive">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+function TeamDialog({ onClose }: { onClose: () => void }) {
+  const [team, setTeam] = useState<VaultTeam | null>(null)
+  const [adding, setAdding] = useState<VaultPerson | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const load = useCallback(() => call<VaultTeam>({ action: 'team' }).then(setTeam, (e) => setError(message(e))), [])
+  useEffect(() => { load() }, [load])
+  if (adding) return (
+    <Dialog title={`Donner l’accès à ${adding.name}`} onClose={() => setAdding(null)}>
+      <p className="text-sm text-muted-foreground">Cette personne pourra voir les identifiants de tous les clients.</p>
+      <PasswordForm submitLabel="Donner l’accès" onClose={() => setAdding(null)} run={async (p) => { await call({ action: 'add_member', user_id: adding.id, account_password: p }); setAdding(null); load() }} />
+    </Dialog>
+  )
+  return (
+    <Dialog title="Accès au coffre" onClose={onClose}>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {!team && !error && <p className="text-sm text-muted-foreground">Chargement…</p>}
+      {team && (<>
+        <ul className="divide-y text-sm">
+          {team.people.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 py-2">
+              <span className="min-w-0 flex-1 break-words">{p.name}</span>
+              {p.is_manager ? <span className="text-xs text-muted-foreground">Responsable</span>
+                : p.member ? <button type="button" className="text-xs text-destructive hover:underline" onClick={() => call({ action: 'remove_member', user_id: p.id }).then(load, (e) => setError(message(e)))}>Retirer l’accès</button>
+                : <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setAdding(p)}>Donner l’accès</button>}
+            </li>
+          ))}
+        </ul>
+        <div>
+          <h3 className="mb-1 text-sm font-medium">Dernières actions</h3>
+          <ul className="max-h-48 space-y-1 overflow-y-auto text-xs text-muted-foreground">
+            {team.log.length === 0 && <li>Aucune action</li>}
+            {team.log.map((l) => <li key={l.id}>{new Date(l.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · <b>{l.name}</b> {LOG_LABELS[l.action] ?? l.action} · {l.target}</li>)}
+          </ul>
+        </div>
+      </>)}
+      <div className="flex justify-end"><Button type="button" variant="outline" onClick={onClose}>Fermer</Button></div>
+    </Dialog>
+  )
+}
+
+/** Coffre des identifiants clients : le mot de passe n'est jamais chargé avec la liste. */
+export function VaultPage({ clients }: { clients: string[] }) {
+  const [data, setData] = useState<VaultList | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+  const [reveal, setReveal] = useState<Credential | null>(null)
+  const [edit, setEdit] = useState<CredentialInput | null>(null)
+  const [team, setTeam] = useState(false)
+  const [confirmDel, setConfirmDel] = useState<string | null>(null)
+  const closeReveal = useCallback(() => setReveal(null), [])
+  const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
+  useEffect(() => { load() }, [load])
+  const rows = searchCredentials(data?.items ?? [], q)
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">Identifiants</h1>
+        {data?.access && (<>
+          <Input aria-label="Rechercher" placeholder="Rechercher un client, un site…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
+          <span className="flex-1" />
+          {data.devices.length > 0 && <button type="button" className="text-xs text-muted-foreground hover:underline" title="Retire Touch ID de tous tes Mac ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID partout</button>}
+          {data.is_manager && <Button type="button" variant="outline" onClick={() => setTeam(true)}>Accès</Button>}
+          <Button type="button" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</Button>
+        </>)}
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {!data && !error && <p className="text-sm text-muted-foreground">Chargement…</p>}
+      {data && !data.access && <p className="rounded-md border p-6 text-sm text-muted-foreground">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
+      {data?.access && (
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'Accès', 'Adresse', 'Identifiant', 'Mot de passe', ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
+              {rows.map((c) => (
+                <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30">
+                  <td className="px-4 py-2 font-medium">{c.client_name}</td>
+                  <td className="px-4 py-2">{c.label}</td>
+                  <td className="max-w-56 truncate px-4 py-2">{c.login_url && <a href={c.login_url} target="_blank" rel="noopener noreferrer" title={c.login_url} className="text-primary hover:underline">{c.login_url.replace(/^https?:\/\//, '')}</a>}</td>
+                  <td className="px-4 py-2">{c.username && <button type="button" title="Copier l’identifiant" className="hover:underline" onClick={() => navigator.clipboard.writeText(c.username).catch(() => setError('Copie refusée par le navigateur.'))}>{c.username}</button>}</td>
+                  <td className="whitespace-nowrap px-4 py-2"><span className="mr-2 text-muted-foreground">••••••••</span><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setReveal(c)}>Voir</button></td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right text-xs">
+                    {confirmDel === c.id ? (<>
+                      <span className="mr-2 text-destructive">Supprimer définitivement ?</span>
+                      <button type="button" className="mr-2 font-medium text-destructive hover:underline" onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
+                      <button type="button" className="text-muted-foreground hover:underline" onClick={() => setConfirmDel(null)}>Non</button>
+                    </>) : (<>
+                      <button type="button" className="mr-3 text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ id: c.id, client_name: c.client_name, label: c.label, login_url: c.login_url, username: c.username, password: '' })}>Modifier</button>
+                      <button type="button" aria-label="Supprimer" title="Supprimer" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDel(c.id)}>✕</button>
+                    </>)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {reveal && <RevealDialog item={reveal} onClose={closeReveal} />}
+      {edit && <EditDialog initial={edit} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
+      {team && <TeamDialog onClose={() => setTeam(false)} />}
+    </div>
+  )
+}

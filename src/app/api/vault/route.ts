@@ -1,0 +1,183 @@
+import { randomUUID } from 'node:crypto'
+import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { decrypt, encrypt, isTouchKey, vaultKey, verifyTouch } from '@/lib/vault-crypto'
+import { cleanUrl, touchMessage } from '@/lib/vault'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+const MAX_ATTEMPTS = 5
+const WINDOW_MIN = 15
+
+class Refused extends Error {
+  constructor(message: string, readonly status = 400) { super(message) }
+}
+type Admin = ReturnType<typeof createAdminClient>
+type Result<T> = { data: T; error: { message: string } | null }
+
+const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v : '').slice(0, max)
+
+/** Toute erreur de base arrête l'opération : on ne continue jamais sans certitude. */
+function ok<T>(r: Result<T>): T {
+  if (r.error) throw new Error(r.error.message)
+  return r.data
+}
+
+async function log(admin: Admin, userId: string, action: string, target: string) {
+  ok(await admin.from('vault_log').insert({ user_id: userId, action, target }))
+}
+
+/** Redemande le mot de passe du compte. L'essai est inscrit AVANT la vérification, pour bloquer aussi les essais simultanés. */
+async function confirmPassword(admin: Admin, user: { id: string; email?: string }, password: unknown, action: string, target: string) {
+  if (typeof password !== 'string' || !password) throw new Refused('Saisis le mot de passe de ton compte.')
+  if (!user.email) throw new Refused('Compte sans adresse e-mail.', 403)
+  const attempt = ok(await admin.from('vault_log').insert({ user_id: user.id, action: 'password_attempt', target }).select('id').single()) as { id: number }
+  const since = new Date(Date.now() - WINDOW_MIN * 60_000).toISOString()
+  const { count, error } = await admin.from('vault_log').select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id).eq('action', 'password_attempt').gt('created_at', since)
+  if (error || count === null) throw new Error(error?.message ?? 'Comptage impossible')
+  if (count > MAX_ATTEMPTS) throw new Refused(`Trop d’essais. Réessaie dans ${WINDOW_MIN} minutes.`, 429)
+
+  const check = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { autoRefreshToken: false, persistSession: false } })
+  const { data, error: bad } = await check.auth.signInWithPassword({ email: user.email, password })
+  if (bad || data.user?.id !== user.id) {
+    if (bad && bad.code !== 'invalid_credentials') throw new Refused('Vérification impossible pour le moment, réessaie.', 503)
+    throw new Refused('Mot de passe du compte incorrect.', 403)
+  }
+  await check.auth.signOut({ scope: 'local' }) // ne ferme que la session ouverte pour cette vérification
+  ok(await admin.from('vault_log').update({ action }).eq('id', attempt.id))
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = req.headers.get('Authorization')
+    if (!auth?.startsWith('Bearer ')) throw new Refused('Non connecté', 401)
+    const admin = createAdminClient()
+    const { data: { user }, error } = await admin.auth.getUser(auth.slice(7))
+    if (error || !user) throw new Refused('Session invalide, reconnecte-toi.', 401)
+
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+    const me = ok(await admin.from('vault_members').select('is_manager').eq('user_id', user.id).maybeSingle()) as { is_manager: boolean } | null
+    if (!me) {
+      if (body.action === 'list') return json({ access: false, is_manager: false, items: [], devices: [] })
+      throw new Refused('Tu n’as pas accès au coffre.', 403)
+    }
+    try { vaultKey() } catch { throw new Refused('Coffre non configuré : la clé VAULT_KEY manque dans Vercel.', 500) }
+
+    const id = text(body.id, 50)
+    const find = async () => {
+      const row = ok(await admin.from('client_credentials').select('id, client_name, label, password_enc').eq('id', id).maybeSingle())
+      if (!row) throw new Refused('Identifiant introuvable.', 404)
+      return { ...row, title: [row.client_name, row.label].filter(Boolean).join(' · ') }
+    }
+
+    switch (body.action) {
+      case 'list': {
+        const rows = ok(await admin.from('client_credentials').select('id, client_name, label, login_url, username_enc, updated_at').order('client_name')) ?? []
+        const items = rows.map((r) => {
+          let username = '⚠ illisible'
+          try { username = decrypt(r.username_enc, `${r.id}:username`) } catch { /* clé changée */ }
+          return { id: r.id, client_name: r.client_name, label: r.label, login_url: r.login_url, username, updated_at: r.updated_at }
+        })
+        const devices = ok(await admin.from('vault_devices').select('id').eq('user_id', user.id)) ?? []
+        return json({ access: true, is_manager: me.is_manager, items, devices: devices.map((d) => d.id) })
+      }
+      case 'save': {
+        const client_name = text(body.client_name, 200).trim()
+        const label = text(body.label, 200).trim()
+        const username = text(body.username, 500).trim()
+        const password = typeof body.password === 'string' ? body.password : ''
+        const login_url = cleanUrl(text(body.login_url, 2000))
+        if (!client_name) throw new Refused('Indique le client.')
+        if (login_url === null) throw new Refused('Adresse de connexion invalide.')
+        if (password.length > 2000) throw new Refused('Mot de passe trop long.')
+        if (!id && !password) throw new Refused('Indique le mot de passe.')
+        const rowId = id ? (await find()).id : randomUUID()
+        const row = { client_name, label, login_url, username_enc: encrypt(username, `${rowId}:username`), updated_at: new Date().toISOString() }
+        const secret = password ? { password_enc: encrypt(password, `${rowId}:password`) } : {}
+        if (id) ok(await admin.from('client_credentials').update({ ...row, ...secret }).eq('id', rowId))
+        else ok(await admin.from('client_credentials').insert({ id: rowId, ...row, ...secret }))
+        await log(admin, user.id, id ? 'update' : 'create', [client_name, label].filter(Boolean).join(' · '))
+        return json({ success: true })
+      }
+      case 'delete': {
+        const row = await find()
+        ok(await admin.from('client_credentials').delete().eq('id', row.id))
+        await log(admin, user.id, 'delete', row.title)
+        return json({ success: true })
+      }
+      case 'reveal': {
+        const row = await find()
+        await confirmPassword(admin, user, body.account_password, 'reveal', row.title)
+        return json({ password: decrypt(row.password_enc, `${row.id}:password`) })
+      }
+      // Touch ID : 1) enregistrement du Mac avec le mot de passe, 2) défi, 3) signature débloquée par l'empreinte
+      case 'add_device': {
+        const key = text(body.public_key, 200)
+        if (!isTouchKey(key)) throw new Refused('Clé Touch ID invalide.')
+        await confirmPassword(admin, user, body.account_password, 'add_device', '')
+        const device = ok(await admin.from('vault_devices').insert({ user_id: user.id, public_key: key }).select('id').single()) as { id: string }
+        return json({ id: device.id })
+      }
+      case 'remove_devices': {
+        ok(await admin.from('vault_devices').delete().eq('user_id', user.id))
+        await log(admin, user.id, 'remove_devices', '')
+        return json({ success: true })
+      }
+      case 'touch_challenge': {
+        const row = await find()
+        const device = ok(await admin.from('vault_devices').select('id').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
+        if (!device) throw new Refused('Touch ID n’est plus activé sur ce Mac.', 403)
+        ok(await admin.from('vault_challenges').delete().eq('device_id', device.id)) // un seul défi en attente par Mac
+        const c = ok(await admin.from('vault_challenges').insert({ device_id: device.id, credential_id: row.id, expires_at: new Date(Date.now() + 120_000).toISOString() }).select('id').single()) as { id: string }
+        return json({ challenge: c.id })
+      }
+      case 'touch_reveal': {
+        const row = await find()
+        const device = ok(await admin.from('vault_devices').select('id, public_key').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
+        if (!device) throw new Refused('Touch ID n’est plus activé sur ce Mac.', 403)
+        const challenge = text(body.challenge, 50)
+        // Supprimé en le lisant : un défi ne sert qu'une fois, même en cas d'échec
+        const used = ok(await admin.from('vault_challenges').delete().eq('id', challenge).eq('device_id', device.id).eq('credential_id', row.id)
+          .gt('expires_at', new Date().toISOString()).select('id').maybeSingle())
+        if (!used || !verifyTouch(device.public_key, touchMessage(challenge, row.id), text(body.signature, 300))) throw new Refused('Touch ID refusé, utilise ton mot de passe.', 403)
+        await log(admin, user.id, 'reveal_touch', row.title)
+        return json({ password: decrypt(row.password_enc, `${row.id}:password`) })
+      }
+      case 'team': case 'add_member': case 'remove_member': {
+        if (!me.is_manager) throw new Refused('Réservé au responsable du coffre.', 403)
+        const profiles = (ok(await admin.from('profiles').select('id, first_name, full_name, email')) ?? []) as { id: string; first_name: string | null; full_name: string | null; email: string | null }[]
+        const nameOf = (uid: string | null) => { const p = profiles.find((x) => x.id === uid); return p?.first_name || p?.full_name || p?.email || 'Compte supprimé' }
+        if (body.action === 'team') {
+          const members = ok(await admin.from('vault_members').select('user_id, is_manager')) ?? []
+          const entries = ok(await admin.from('vault_log').select('id, user_id, action, target, created_at').order('id', { ascending: false }).limit(50)) ?? []
+          return json({
+            // L'e-mail distingue deux personnes au même prénom : on donne accès à des mots de passe
+            people: profiles.map((p) => { const m = members.find((x) => x.user_id === p.id); return { id: p.id, name: `${nameOf(p.id)}${p.email ? ` (${p.email})` : ''}`, member: !!m, is_manager: !!m?.is_manager } })
+              .sort((a, b) => Number(b.member) - Number(a.member) || a.name.localeCompare(b.name, 'fr')),
+            log: entries.map((e) => ({ id: e.id, name: nameOf(e.user_id), action: e.action, target: e.target, created_at: e.created_at })),
+          })
+        }
+        const target = text(body.user_id, 50)
+        if (!profiles.some((p) => p.id === target)) throw new Refused('Personne introuvable.', 404)
+        if (body.action === 'add_member') {
+          await confirmPassword(admin, user, body.account_password, 'add_member', nameOf(target))
+          ok(await admin.from('vault_members').upsert({ user_id: target }, { onConflict: 'user_id', ignoreDuplicates: true }))
+        } else {
+          if (target === user.id) throw new Refused('Tu ne peux pas retirer ton propre accès.')
+          ok(await admin.from('vault_members').delete().eq('user_id', target))
+          await log(admin, user.id, 'remove_member', nameOf(target))
+        }
+        return json({ success: true })
+      }
+      default: throw new Refused('Action inconnue.')
+    }
+  } catch (e) {
+    if (e instanceof Refused) return json({ error: e.message }, e.status)
+    console.error('[vault]', e instanceof Error ? e.message : 'erreur') // jamais le contenu de la requête
+    return json({ error: 'Erreur du serveur, réessaie.' }, 500)
+  }
+}

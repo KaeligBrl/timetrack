@@ -26,6 +26,7 @@ import type { PresenceUser } from './lib/avatar'
 import TaskListsPage from './pages/TaskListsPage'
 import AppointmentsPage from './pages/AppointmentsPage'
 import QuotesPage from './pages/QuotesPage'
+import VaultPage from './pages/VaultPage'
 import { openByClient } from './lib/tasks'
 
 const MODULE_KEY = 'shebam_module'
@@ -42,6 +43,7 @@ type View =
   | { type: 'task-lists' }
   | { type: 'appointments' }
   | { type: 'quotes' }
+  | { type: 'vault' }
   | { type: 'timer' }
   | { type: 'profile' }
   | { type: 'settings' }
@@ -266,6 +268,7 @@ function MainWindow() {
         </nav>
 
         <div className="sidebar-bottom-nav">
+          <NavItem icon="⚿" label="Identifiants" active={view.type === 'vault'} onClick={() => setView({ type: 'vault' })} />
           <NavItem icon="⚙" label="Paramètres" active={view.type === 'settings'} onClick={() => setView({ type: 'settings' })} />
         </div>
 
@@ -314,6 +317,7 @@ function MainWindow() {
         {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.client ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.client ?? null} onChanged={loadTaskClients} onOpenLists={() => setView({ type: 'task-lists' })} />}
         {view.type === 'appointments' && <AppointmentsPage />}
         {view.type === 'quotes' && <QuotesPage />}
+        {view.type === 'vault' && <VaultPage clients={projects.map(p => p.name)} />}
         {view.type === 'task-lists' && <TaskListsPage onBack={() => setView({ type: 'tasks' })} />}
         {view.type === 'dashboard' && (
           <Dashboard

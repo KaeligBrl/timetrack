@@ -8,6 +8,8 @@ use tauri::{
 };
 use tauri_plugin_updater::UpdaterExt;
 
+mod touchid;
+
 #[tauri::command]
 async fn check_for_update(app: tauri::AppHandle) -> Result<Option<String>, String> {
     let updater = app.updater().map_err(|e| e.to_string())?;
@@ -192,7 +194,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             check_for_update,
             install_update,
-            set_tray_timer
+            set_tray_timer,
+            touchid::touch_id_available,
+            touchid::touch_id_create,
+            touchid::touch_id_sign
         ])
         // macOS : la croix cache la fenêtre au lieu de quitter (le chrono continue ;
         // on la rouvre via le Dock ou le menu du chrono). Cmd+Q quitte toujours.

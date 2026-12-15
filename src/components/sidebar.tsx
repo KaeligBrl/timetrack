@@ -80,6 +80,7 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
 
       <div className="space-y-1">
         <div className="space-y-1 border-t pt-2">
+          <Link href="/identifiants" className={linkClass}>Identifiants</Link>
           <Link href="/settings" className={linkClass}>Paramètres</Link>
         </div>
         {user && (
