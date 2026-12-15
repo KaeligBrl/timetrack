@@ -67,7 +67,7 @@ function RevealDialog({ item, devices, onClose }: { item: Credential; devices: s
         <div className="row gap8">
           <span className="muted small" style={{ flex: 1 }}>{copied ?? `Masqué dans ${left} s`}</span>
           <button type="button" className="btn btn-bordered" onClick={onClose}>Masquer</button>
-          <button type="button" className="btn btn-accent" onClick={() => navigator.clipboard.writeText(secret).then(() => setCopied('Copié ✓'), () => setCopied('Copie refusée : sélectionne le texte'))}>Copier</button>
+          <button type="button" className="btn btn-accent" onClick={() => navigator.clipboard.writeText(secret).then(() => setCopied('✓ Copié dans le presse-papiers'), () => setCopied('Copie refusée : sélectionne le texte'))}>Copier</button>
         </div>
       </>)}
     </Dialog>
@@ -151,6 +151,12 @@ export default function VaultPage({ clients }: { clients: string[] }) {
   const [reveal, setReveal] = useState<Credential | null>(null)
   const [edit, setEdit] = useState<CredentialInput | null>(null)
   const [team, setTeam] = useState(false)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!copiedId) return
+    const t = setTimeout(() => setCopiedId(null), 2500)
+    return () => clearTimeout(t)
+  }, [copiedId])
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   const [touchOk, setTouchOk] = useState(false)
   const [touchOn, setTouchOn] = useState(false)
@@ -189,7 +195,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
                   <td>{c.client_name}</td>
                   <td>{c.label}</td>
                   <td className="vault-url">{c.login_url && <button type="button" className="link-accent" title={c.login_url} onClick={() => openUrl(c.login_url).catch((e) => setError(message(e)))}>{c.login_url.replace(/^https?:\/\//, '')}</button>}</td>
-                  <td>{c.username && <button type="button" title="Copier l’identifiant" className="link-muted" onClick={() => navigator.clipboard.writeText(c.username).catch(() => setError('Copie refusée.'))}>{c.username}</button>}</td>
+                  <td>{c.username && <button type="button" title="Copier l’identifiant" className="link-muted" onClick={() => navigator.clipboard.writeText(c.username).then(() => setCopiedId(c.id)).catch(() => setError('Copie refusée.'))}>{c.username}</button>}{copiedId === c.id && <span role="status" className="text-green strong tiny-11" style={{ marginLeft: 8, whiteSpace: "nowrap" }}>✓ Copié dans le presse-papiers</span>}</td>
                   <td style={{ whiteSpace: "nowrap" }}><span className="muted" style={{ marginRight: 8 }}>••••••••</span><button type="button" className="link-accent" onClick={() => setReveal(c)}>Voir</button></td>
                   <td style={{ whiteSpace: "nowrap", textAlign: "right" }}>
                     {confirmDel === c.id ? (<>

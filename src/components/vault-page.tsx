@@ -76,7 +76,7 @@ function RevealDialog({ item, onClose }: { item: Credential; onClose: () => void
         <div className="flex items-center gap-2">
           <span className="flex-1 text-xs text-muted-foreground">{copied ?? `Masqué dans ${left} s`}</span>
           <Button type="button" variant="outline" onClick={onClose}>Masquer</Button>
-          <Button type="button" onClick={() => navigator.clipboard.writeText(secret).then(() => setCopied('Copié ✓'), () => setCopied('Copie refusée : sélectionne le texte'))}>Copier</Button>
+          <Button type="button" onClick={() => navigator.clipboard.writeText(secret).then(() => setCopied('✓ Copié dans le presse-papiers'), () => setCopied('Copie refusée : sélectionne le texte'))}>Copier</Button>
         </div>
       </>)}
     </Dialog>
@@ -160,6 +160,12 @@ export function VaultPage({ clients }: { clients: string[] }) {
   const [reveal, setReveal] = useState<Credential | null>(null)
   const [edit, setEdit] = useState<CredentialInput | null>(null)
   const [team, setTeam] = useState(false)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!copiedId) return
+    const t = setTimeout(() => setCopiedId(null), 2500)
+    return () => clearTimeout(t)
+  }, [copiedId])
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   const closeReveal = useCallback(() => setReveal(null), [])
   const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
@@ -192,7 +198,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
                   <td className="px-4 py-2 font-medium">{c.client_name}</td>
                   <td className="px-4 py-2">{c.label}</td>
                   <td className="max-w-56 truncate px-4 py-2">{c.login_url && <a href={c.login_url} target="_blank" rel="noopener noreferrer" title={c.login_url} className="text-primary hover:underline">{c.login_url.replace(/^https?:\/\//, '')}</a>}</td>
-                  <td className="px-4 py-2">{c.username && <button type="button" title="Copier l’identifiant" className="hover:underline" onClick={() => navigator.clipboard.writeText(c.username).catch(() => setError('Copie refusée par le navigateur.'))}>{c.username}</button>}</td>
+                  <td className="px-4 py-2">{c.username && <button type="button" title="Copier l’identifiant" className="hover:underline" onClick={() => navigator.clipboard.writeText(c.username).then(() => setCopiedId(c.id)).catch(() => setError('Copie refusée par le navigateur.'))}>{c.username}</button>}{copiedId === c.id && <span role="status" className="ml-2 whitespace-nowrap text-xs font-medium text-green-600 dark:text-green-400">✓ Copié dans le presse-papiers</span>}</td>
                   <td className="whitespace-nowrap px-4 py-2"><span className="mr-2 text-muted-foreground">••••••••</span><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setReveal(c)}>Voir</button></td>
                   <td className="whitespace-nowrap px-4 py-2 text-right text-xs">
                     {confirmDel === c.id ? (<>
