@@ -13,7 +13,7 @@ import ActivityCalendar from '../components/ActivityCalendar'
 import BranchDetailModal from '../components/BranchDetailModal'
 import BranchHistory from '../components/BranchHistory'
 import BranchFiles from '../components/BranchFiles'
-import { getFocus } from '../lib/focus'
+import { getFocus, setFocus } from '../lib/focus'
 import CommentThread from '../components/CommentThread'
 import { exportProjectPdf } from '../lib/pdf'
 import { Avatar, BudgetBar, Card, ColorPalette, ConfirmDialog, Field, Modal, SectionLabel, StatusBadge } from '../components/ui'
@@ -244,8 +244,8 @@ export default function ProjectDetail({ project, onExit }: Props) {
           projectId={project.id}
           projectName={project.name}
           members={members}
-          onClose={() => { setDetailBranch(null); load() }}
-          onDeleted={() => { setDetailBranch(null); load() }}
+          onClose={() => { setFocus(null); setDetailBranch(null); load() }}
+          onDeleted={() => { setFocus(null); setDetailBranch(null); load() }}
         />
       )}
     </div>

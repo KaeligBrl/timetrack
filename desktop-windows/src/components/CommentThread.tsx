@@ -21,17 +21,22 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => { api.getComments(branchId).then(setComments).catch(() => undefined) }, [branchId])
+  const [showResolved, setShowResolved] = useState(false)
   // Commentaire ciblé par une notification : défile jusqu'à lui et le surligne quelques secondes
   useEffect(() => {
     const f = getFocus()
     if (!f || f.branchId !== branchId) return
     const el = document.getElementById(`comment-${f.commentId}`)
-    if (!el) return
+    if (!el) {
+      // Commentaire traité (masqué par défaut) : on l'affiche, puis l'effet repasse ici
+      if (!showResolved && comments.some(c => c.id === f.commentId)) setShowResolved(true)
+      return
+    }
     setFocus(null)
     setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
     el.classList.add('comment-flash')
     setTimeout(() => el.classList.remove('comment-flash'), 10000)
-  }, [comments, branchId])
+  }, [comments, branchId, showResolved])
   useEffect(() => { load(); api.getUserId().then(setMe); api.getBranchAssignees(branchId).then(setPeople).catch(() => undefined) }, [load, branchId])
 
   async function run(fn: () => Promise<void>) {
@@ -47,7 +52,6 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
     if (!c.resolved_at) { setUndoId(c.id); setTimeout(() => setUndoId(u => (u === c.id ? null : u)), 3500) }
   })
   const undo = (id: string) => run(async () => { await api.setCommentResolved(id, false); setUndoId(null) })
-  const [showResolved, setShowResolved] = useState(false)
   const remove = (id: string) => run(async () => { await api.deleteComment(id); setConfirmId(null) })
 
   const allRoots = comments.filter(c => !c.parent_id || !comments.some(p => p.id === c.parent_id))

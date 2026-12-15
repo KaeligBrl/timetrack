@@ -22,18 +22,23 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
 }) {
   // Arrivée depuis une notification (#comment-<id>) : défile jusqu'au commentaire et le surligne quelques secondes
   useEffect(() => {
-    const go = () => {
+    const go = (retry = true) => {
       const m = /^#comment-(.+)$/.exec(window.location.hash)
       const el = m && document.getElementById(`comment-${m[1]}`)
-      if (!el) return
+      if (!el) {
+        // Commentaire traité (masqué par défaut) : on l'affiche puis on réessaie une fois
+        if (m && retry && comments.some((c) => c.id === m[1])) { setShowResolved(true); setTimeout(() => go(false), 150) }
+        return
+      }
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       el.classList.add('bg-yellow-200/70', 'ring-2', 'ring-yellow-400')
       setTimeout(() => el.classList.remove('bg-yellow-200/70', 'ring-2', 'ring-yellow-400'), 10000)
     }
-    const t = setTimeout(go, 300)
-    window.addEventListener('hashchange', go)
-    return () => { clearTimeout(t); window.removeEventListener('hashchange', go) }
-  }, [])
+    const onHash = () => go()
+    const t = setTimeout(onHash, 300)
+    window.addEventListener('hashchange', onHash)
+    return () => { clearTimeout(t); window.removeEventListener('hashchange', onHash) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- une seule fois : pas de nouveau défilement à chaque rafraîchissement
 
   const [pending, start] = useTransition()
   const [text, setText] = useState('')
