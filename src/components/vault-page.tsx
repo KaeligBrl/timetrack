@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { createBrowserClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { EVENT_LABELS, searchCredentials, type Credential, type CredentialInput, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
+import { EVENT_LABELS, KINDS, searchCredentials, type Credential, type CredentialInput, type Kind, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await createBrowserClient().auth.getSession()
@@ -14,7 +14,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
-const EMPTY: CredentialInput = { client_name: '', login_url: '', username: '', password: '' }
+const EMPTY: CredentialInput = { client_name: '', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
 const SHOW_SECONDS = 30
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -57,7 +57,7 @@ function PasswordForm({ submitLabel, run, onClose }: { submitLabel: string; run:
   )
 }
 
-function RevealDialog({ item, onClose }: { item: Credential; onClose: () => void }) {
+function RevealDialog({ item, kind, onClose }: { item: Credential; kind: Kind; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null)
   const [left, setLeft] = useState(SHOW_SECONDS)
   const [copied, setCopied] = useState<string | null>(null)
@@ -68,9 +68,9 @@ function RevealDialog({ item, onClose }: { item: Credential; onClose: () => void
     return () => clearTimeout(t)
   }, [secret, left, onClose])
   return (
-    <Dialog title={item.client_name} onClose={onClose}>
+    <Dialog title={`${item.client_name} · identifiant ${kind}`} onClose={onClose}>
       {secret === null ? (
-        <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, account_password: p })).password) }} />
+        <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, account_password: p })).password) }} />
       ) : (<>
         <p className="select-all break-all rounded-md border bg-muted px-3 py-2 font-mono">{secret}</p>
         <div className="flex items-center gap-2">
@@ -83,10 +83,12 @@ function RevealDialog({ item, onClose }: { item: Credential; onClose: () => void
   )
 }
 
-function EditDialog({ initial, clients, onClose, onSaved }: { initial: CredentialInput; clients: string[]; onClose: () => void; onSaved: () => void }) {
+function EditDialog({ initial, saved, clients, onClose, onSaved }: { initial: CredentialInput; saved?: Credential; clients: string[]; onClose: () => void; onSaved: () => void }) {
   const [v, setV] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Kind>('client')
+  const k = KINDS.find((x) => x.key === tab)!
   const set = (patch: Partial<CredentialInput>) => setV((x) => ({ ...x, ...patch }))
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -99,8 +101,12 @@ function EditDialog({ initial, clients, onClose, onSaved }: { initial: Credentia
         <label className="block space-y-1"><span>Client *</span><Input autoFocus required list="vault-clients" value={v.client_name} onChange={(e) => set({ client_name: e.target.value })} /></label>
         <datalist id="vault-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
         <label className="block space-y-1"><span>Adresse de connexion</span><Input placeholder="https://site.fr/wp-admin" value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></label>
-        <label className="block space-y-1"><span>Identifiant</span><Input autoComplete="off" value={v.username} onChange={(e) => set({ username: e.target.value })} /></label>
-        <label className="block space-y-1"><span>Mot de passe {v.id ? '' : '*'}</span><Input type="password" autoComplete="new-password" required={!v.id} placeholder={v.id ? 'Laisser vide pour ne pas le changer' : ''} value={v.password} onChange={(e) => set({ password: e.target.value })} /></label>
+        <div role="tablist" className="flex rounded-md bg-muted p-0.5">
+          {KINDS.map((x) => <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} className={`flex-1 rounded px-2 py-1.5 text-sm font-medium ${tab === x.key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{x.label}{(v[x.pass] || saved?.[x.has]) && ' ✓'}</button>)}
+        </div>
+        <label className="block space-y-1"><span>Identifiant</span><Input key={k.user} autoComplete="off" value={v[k.user]} onChange={(e) => set({ [k.user]: e.target.value })} /></label>
+        <label className="block space-y-1"><span>Mot de passe</span><Input key={k.pass} type="password" autoComplete="new-password" placeholder={saved?.[k.has] ? 'Laisser vide pour ne pas le changer' : ''} value={v[k.pass]} onChange={(e) => set({ [k.pass]: e.target.value })} /></label>
+        {saved && <button type="button" disabled={busy} className="text-xs text-muted-foreground hover:underline" onClick={() => { setBusy(true); call({ action: 'swap', id: saved.id }).then(onSaved, (e) => { setError(message(e)); setBusy(false) }) }}>⇄ Échanger client et admin</button>}
         {error && <p role="alert" className="text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
@@ -173,7 +179,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
   const [data, setData] = useState<VaultList | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const [reveal, setReveal] = useState<Credential | null>(null)
+  const [reveal, setReveal] = useState<{ item: Credential; kind: Kind } | null>(null)
   const [edit, setEdit] = useState<CredentialInput | null>(null)
   const [team, setTeam] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -206,22 +212,29 @@ export function VaultPage({ clients }: { clients: string[] }) {
       {data?.access && (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full min-w-[760px] text-sm">
-            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'Adresse', 'Identifiant', 'Mot de passe', ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'Adresse', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c) => (
                 <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30">
                   <td className="px-4 py-2 font-medium">{c.client_name}</td>
                   <td className="max-w-56 truncate px-4 py-2">{c.login_url && <a href={c.login_url} target="_blank" rel="noopener noreferrer" title={c.login_url} className="text-primary hover:underline">{c.login_url.replace(/^https?:\/\//, '')}</a>}</td>
-                  <td className="px-4 py-2">{c.username && <button type="button" title="Copier l’identifiant" className="hover:underline" onClick={() => navigator.clipboard.writeText(c.username).then(() => setCopiedId(c.id)).catch(() => setError('Copie refusée par le navigateur.'))}>{c.username}</button>}{copiedId === c.id && <span role="status" className="ml-2 whitespace-nowrap text-xs font-medium text-green-600 dark:text-green-400">✓ Copié dans le presse-papiers</span>}</td>
-                  <td className="whitespace-nowrap px-4 py-2"><span className="mr-2 text-muted-foreground">••••••••</span><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setReveal(c)}>Voir</button></td>
+                  {KINDS.map((k) => (
+                    <td key={k.key} className="px-4 py-2 align-top">
+                      {c[k.has] ? (<>
+                        {c[k.user] && <div><button type="button" title="Copier l’identifiant" className="text-left hover:underline" onClick={() => navigator.clipboard.writeText(c[k.user]).then(() => setCopiedId(c.id + k.key)).catch(() => setError('Copie refusée par le navigateur.'))}>{c[k.user]}</button></div>}
+                        <div className="whitespace-nowrap"><span className="mr-2 text-muted-foreground">••••••••</span><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setReveal({ item: c, kind: k.key })}>Voir</button></div>
+                        {copiedId === c.id + k.key && <span role="status" className="text-xs font-medium text-green-600 dark:text-green-400">✓ Copié dans le presse-papiers</span>}
+                      </>) : <span className="text-muted-foreground">—</span>}
+                    </td>
+                  ))}
                   <td className="whitespace-nowrap px-4 py-2 text-right text-xs">
                     {confirmDel === c.id ? (<>
                       <span className="mr-2 text-destructive">Supprimer définitivement ?</span>
                       <button type="button" className="mr-2 font-medium text-destructive hover:underline" onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
                       <button type="button" className="text-muted-foreground hover:underline" onClick={() => setConfirmDel(null)}>Non</button>
                     </>) : (<>
-                      <button type="button" className="mr-3 text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ id: c.id, client_name: c.client_name, login_url: c.login_url, username: c.username, password: '' })}>Modifier</button>
+                      <button type="button" className="mr-3 text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ id: c.id, client_name: c.client_name, login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}>Modifier</button>
                       <button type="button" aria-label="Supprimer" title="Supprimer" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDel(c.id)}>✕</button>
                     </>)}
                   </td>
@@ -231,8 +244,8 @@ export function VaultPage({ clients }: { clients: string[] }) {
           </table>
         </div>
       )}
-      {reveal && <RevealDialog item={reveal} onClose={closeReveal} />}
-      {edit && <EditDialog initial={edit} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
+      {reveal && <RevealDialog item={reveal.item} kind={reveal.kind} onClose={closeReveal} />}
+      {edit && <EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
       {team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
     </div>
   )

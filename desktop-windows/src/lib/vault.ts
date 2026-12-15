@@ -1,6 +1,12 @@
 // Types et petites règles du coffre. Copie identique dans desktop-windows.
-export type Credential = { id: string; client_name: string; login_url: string; username: string; updated_at: string }
-export type CredentialInput = { id?: string; client_name: string; login_url: string; username: string; password: string }
+export type Credential = { id: string; client_name: string; login_url: string; username: string; admin_username: string; has_client: boolean; has_admin: boolean; updated_at: string }
+export type CredentialInput = { id?: string; client_name: string; login_url: string; username: string; password: string; admin_username: string; admin_password: string }
+/** Chaque site a deux identifiants : celui du client et celui de l'équipe (admin). */
+export type Kind = 'client' | 'admin'
+export const KINDS: { key: Kind; label: string; user: 'username' | 'admin_username'; pass: 'password' | 'admin_password'; has: 'has_client' | 'has_admin' }[] = [
+  { key: 'client', label: 'Identifiant client', user: 'username', pass: 'password', has: 'has_client' },
+  { key: 'admin', label: 'Identifiant admin', user: 'admin_username', pass: 'admin_password', has: 'has_admin' },
+]
 export type VaultList = { access: boolean; is_manager: boolean; items: Credential[]; devices: string[] }
 export type VaultPerson = { id: string; name: string; member: boolean; is_manager: boolean }
 export type VaultTeam = { people: VaultPerson[] }
@@ -29,6 +35,6 @@ export function searchCredentials(items: Credential[], q: string): Credential[] 
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const words = norm(q).split(/\s+/).filter(Boolean)
   return items
-    .filter((i) => { const t = norm(`${i.client_name} ${i.login_url} ${i.username}`); return words.every((w) => t.includes(w)) })
+    .filter((i) => { const t = norm(`${i.client_name} ${i.login_url} ${i.username} ${i.admin_username}`); return words.every((w) => t.includes(w)) })
     .sort((a, b) => a.client_name.localeCompare(b.client_name, 'fr') || a.login_url.localeCompare(b.login_url))
 }

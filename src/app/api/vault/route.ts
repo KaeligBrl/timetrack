@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { decrypt, encrypt, isTouchKey, vaultKey, verifyTouch } from '@/lib/vault-crypto'
 import { getCaller } from '@/lib/api-user'
-import { cleanUrl, touchMessage } from '@/lib/vault'
+import { cleanUrl, KINDS, touchMessage, type Kind } from '@/lib/vault'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -75,18 +75,31 @@ export async function POST(req: NextRequest) {
 
     const id = text(body.id, 50)
     const find = async () => {
-      const row = ok(await admin.from('client_credentials').select('id, client_name, login_url, password_enc').eq('id', id).maybeSingle())
+      const row = ok(await admin.from('client_credentials').select('id, client_name, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc').eq('id', id).maybeSingle())
       if (!row) throw new Refused('Identifiant introuvable.', 404)
       return row
     }
 
+    // Absent dans les apps pas encore à jour : identifiant client
+    const asked: Kind = body.kind === 'admin' ? 'admin' : 'client'
+    type Secrets = { id: string; password_enc: string | null; admin_password_enc: string | null }
+    const sealed = (row: Secrets, kind: Kind) => {
+      const v = kind === 'admin' ? row.admin_password_enc : row.password_enc
+      if (!v) throw new Refused(`Aucun mot de passe ${kind} pour ce site.`, 404)
+      return v
+    }
+    const openPassword = (row: Secrets, kind: Kind) => decrypt(sealed(row, kind), `${row.id}:${kind === 'admin' ? 'admin_password' : 'password'}`)
+
     switch (body.action) {
       case 'list': {
-        const rows = ok(await admin.from('client_credentials').select('id, client_name, login_url, username_enc, updated_at').order('client_name')) ?? []
+        const rows = ok(await admin.from('client_credentials').select('id, client_name, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc, updated_at').order('client_name')) ?? []
         const items = rows.map((r) => {
-          let username = '⚠ illisible'
-          try { username = decrypt(r.username_enc, `${r.id}:username`) } catch { /* clé changée */ }
-          return { id: r.id, client_name: r.client_name, label: '' /* attendu par les apps pas encore à jour */, login_url: r.login_url, username, updated_at: r.updated_at }
+          const name = (enc: string | null, field: string) => {
+            if (!enc) return ''
+            try { return decrypt(enc, `${r.id}:${field}`) } catch { return '⚠ illisible' } // clé changée
+          }
+          return { id: r.id, client_name: r.client_name, label: '' /* attendu par les apps pas encore à jour */, login_url: r.login_url,
+            username: name(r.username_enc, 'username'), admin_username: name(r.admin_username_enc, 'admin_username'), has_client: !!r.password_enc, has_admin: !!r.admin_password_enc, updated_at: r.updated_at }
         })
         const devices = ok(await admin.from('vault_devices').select('id').eq('user_id', user.id)) ?? []
         return json({ access: true, is_manager: me.is_manager, items, devices: devices.map((d) => d.id) })
@@ -95,19 +108,43 @@ export async function POST(req: NextRequest) {
         return json({ history: ok(await admin.from('vault_history').select('id, user_name, action, target, created_at').order('id', { ascending: false }).limit(100)) ?? [] })
       case 'save': {
         const client_name = text(body.client_name, 200).trim()
-        const username = text(body.username, 500).trim()
-        const password = typeof body.password === 'string' ? body.password : ''
         const login_url = cleanUrl(text(body.login_url, 2000))
         if (!client_name) throw new Refused('Indique le client.')
         if (login_url === null) throw new Refused('Adresse de connexion invalide.')
-        if (password.length > 2000) throw new Refused('Mot de passe trop long.')
-        if (!id && !password) throw new Refused('Indique le mot de passe.')
-        const rowId = id ? (await find()).id : randomUUID()
-        const row = { client_name, login_url, username_enc: encrypt(username, `${rowId}:username`), updated_at: new Date().toISOString() }
-        const secret = password ? { password_enc: encrypt(password, `${rowId}:password`) } : {}
+        const old = id ? await find() : null
+        const rowId = old?.id ?? randomUUID()
+        const secret: Record<string, string> = {}
+        let filled = false
+        for (const k of KINDS) {
+          const had = !!(k.key === 'admin' ? old?.admin_password_enc : old?.password_enc)
+          if (had) filled = true
+          if (typeof body[k.user] !== 'string' && typeof body[k.pass] !== 'string') continue // champ inconnu d'une ancienne app : inchangé
+          const username = text(body[k.user], 500).trim()
+          const password = typeof body[k.pass] === 'string' ? (body[k.pass] as string) : ''
+          if (password.length > 2000) throw new Refused('Mot de passe trop long.')
+          if (!username && !password && !had) continue
+          if (!password && !had) throw new Refused(`Indique le mot de passe de l’${k.label.toLowerCase()}.`)
+          filled = true
+          secret[`${k.user}_enc`] = encrypt(username, `${rowId}:${k.user}`)
+          if (password) secret[`${k.pass}_enc`] = encrypt(password, `${rowId}:${k.pass}`)
+        }
+        if (!filled) throw new Refused('Remplis au moins un des deux identifiants, client ou admin.')
+        const row = { client_name, login_url, updated_at: new Date().toISOString() }
         if (id) ok(await admin.from('client_credentials').update({ ...row, ...secret }).eq('id', rowId))
         else ok(await admin.from('client_credentials').insert({ id: rowId, ...row, ...secret }))
         await history(id ? 'update' : 'create', siteName(row))
+        return json({ success: true })
+      }
+      // Échange client et admin : rechiffré, car chaque texte est lié à son champ
+      case 'swap': {
+        const row = await find()
+        const move = (enc: string | null, from: string, to: string) => (enc ? encrypt(decrypt(enc, `${row.id}:${from}`), `${row.id}:${to}`) : null)
+        const swapped = {
+          username_enc: move(row.admin_username_enc, 'admin_username', 'username'), password_enc: move(row.admin_password_enc, 'admin_password', 'password'),
+          admin_username_enc: move(row.username_enc, 'username', 'admin_username'), admin_password_enc: move(row.password_enc, 'password', 'admin_password'),
+        }
+        ok(await admin.from('client_credentials').update({ ...swapped, updated_at: new Date().toISOString() }).eq('id', row.id))
+        await history('update', siteName(row))
         return json({ success: true })
       }
       case 'delete': {
@@ -118,9 +155,10 @@ export async function POST(req: NextRequest) {
       }
       case 'reveal': {
         const row = await find()
+        sealed(row, asked)
         await confirmPassword(admin, user, body.account_password)
-        await history('reveal', siteName(row)) // avant l'envoi : pas de consultation sans trace
-        return json({ password: decrypt(row.password_enc, `${row.id}:password`) })
+        await history('reveal', `${siteName(row)}, identifiant ${asked}`) // avant l'envoi : pas de consultation sans trace
+        return json({ password: openPassword(row, asked) })
       }
       // Touch ID : 1) enregistrement du Mac avec le mot de passe, 2) défi, 3) signature débloquée par l'empreinte
       case 'add_device': {
@@ -139,7 +177,7 @@ export async function POST(req: NextRequest) {
         const device = ok(await admin.from('vault_devices').select('id').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
         if (!device) throw new Refused('Touch ID n’est plus activé sur ce Mac.', 403)
         ok(await admin.from('vault_challenges').delete().eq('device_id', device.id)) // un seul défi en attente par Mac
-        const c = ok(await admin.from('vault_challenges').insert({ device_id: device.id, credential_id: row.id, expires_at: new Date(Date.now() + 120_000).toISOString() }).select('id').single()) as { id: string }
+        const c = ok(await admin.from('vault_challenges').insert({ device_id: device.id, credential_id: row.id, kind: asked, expires_at: new Date(Date.now() + 120_000).toISOString() }).select('id').single()) as { id: string }
         return json({ challenge: c.id })
       }
       case 'touch_reveal': {
@@ -149,10 +187,12 @@ export async function POST(req: NextRequest) {
         const challenge = text(body.challenge, 50)
         // Supprimé en le lisant : un défi ne sert qu'une fois, même en cas d'échec
         const used = ok(await admin.from('vault_challenges').delete().eq('id', challenge).eq('device_id', device.id).eq('credential_id', row.id)
-          .gt('expires_at', new Date().toISOString()).select('id').maybeSingle())
+          .gt('expires_at', new Date().toISOString()).select('id, kind').maybeSingle())
         if (!used || !verifyTouch(device.public_key, touchMessage(challenge, row.id), text(body.signature, 300))) throw new Refused('Touch ID refusé, utilise ton mot de passe.', 403)
-        await history('reveal_touch', siteName(row))
-        return json({ password: decrypt(row.password_enc, `${row.id}:password`) })
+        const kind: Kind = used.kind === 'admin' ? 'admin' : 'client' // fixé au moment du défi
+        sealed(row, kind)
+        await history('reveal_touch', `${siteName(row)}, identifiant ${kind}`)
+        return json({ password: openPassword(row, kind) })
       }
       case 'team': case 'add_member': case 'remove_member': {
         if (!me.is_manager) throw new Refused('Réservé au responsable du coffre.', 403)

@@ -80,7 +80,7 @@ describe('/api/vault', () => {
     expect(h.db.vault_attempts).toHaveLength(1) // seulement l'essai raté
     expect(Object.keys(h.db.vault_attempts[0]).sort()).toEqual(['created_at', 'id', 'user_id'])
     const hist = (await call({ action: 'history' })).body.history
-    expect(hist.map((e: Row) => [e.user_name, e.action, e.target])).toEqual([['A', 'create', 'Élan (elan.fr)'], ['A', 'reveal', 'Élan (elan.fr)']])
+    expect(hist.map((e: Row) => [e.user_name, e.action, e.target])).toEqual([['A', 'create', 'Élan (elan.fr)'], ['A', 'reveal', 'Élan (elan.fr), identifiant client']])
     expect(JSON.stringify(hist)).not.toContain('S3cret')
     h.uid = 'u2'; expect((await call({ action: 'history' })).status).toBe(200) // membre sans être responsable
     h.uid = 'u3'; expect((await call({ action: 'history' })).status).toBe(403)
@@ -95,6 +95,20 @@ describe('/api/vault', () => {
     await add(); const id = h.db.client_credentials[0].id
     await call({ action: 'save', id, client_name: 'Élan 2', login_url: '', username: 'x', password: '' })
     expect((await call({ action: 'reveal', id, account_password: 'bon' })).body.password).toBe('S3cret!')
+  })
+  it('identifiants client et admin : séparés, échangeables, et une ancienne app n’efface pas l’admin', async () => {
+    const see = async (id: unknown, kind: string) => (await call({ action: 'reveal', id, kind, account_password: 'bon' })).body
+    expect((await call({ action: 'save', client_name: 'X', username: '', password: '', admin_username: '', admin_password: '' })).status).toBe(400)
+    expect((await call({ action: 'save', client_name: 'X', username: 'sans mdp', password: '', admin_username: 'root', admin_password: 'Adm1n!' })).status).toBe(400)
+    await call({ action: 'save', client_name: 'X', username: '', password: '', admin_username: 'root', admin_password: 'Adm1n!' })
+    const id = h.db.client_credentials[0].id
+    expect((await call({ action: 'list' })).body.items[0]).toMatchObject({ has_client: false, has_admin: true, admin_username: 'root' })
+    expect((await see(id, 'client')).error).toMatch(/Aucun/); expect((await see(id, 'admin')).password).toBe('Adm1n!')
+    await call({ action: 'save', id, client_name: 'X', username: 'cli', password: 'Cli3nt!' }) // ancienne app
+    expect((await see(id, 'admin')).password).toBe('Adm1n!'); expect((await see(id, 'client')).password).toBe('Cli3nt!')
+    await call({ action: 'swap', id })
+    expect((await see(id, 'admin')).password).toBe('Cli3nt!'); expect((await call({ action: 'list' })).body.items[0].username).toBe('root')
+    expect(JSON.stringify(h.db.client_credentials)).not.toMatch(/Adm1n|Cli3nt/)
   })
   it('seul le responsable donne l’accès, avec son mot de passe', async () => {
     expect((await call({ action: 'add_member', user_id: 'u3', account_password: 'faux' })).status).toBe(403)
@@ -124,6 +138,14 @@ describe('/api/vault', () => {
       const body = { action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) }
       expect((await call(body)).body).toEqual({ password: 'S3cret!' })
       expect((await call(body)).status).toBe(403)
+    })
+    it('le type est fixé par le défi : une empreinte pour « client » ne montre jamais « admin »', async () => {
+      const { a, device_id, challenge } = await setup()
+      await call({ action: 'save', id: a, client_name: 'Élan', username: 'admin', password: '', admin_username: 'root', admin_password: 'Adm1n!' })
+      let c = await challenge()
+      expect((await call({ action: 'touch_reveal', id: a, kind: 'admin', device_id, challenge: c, signature: sign(touchMessage(c, a)) })).body.password).toBe('S3cret!')
+      c = (await call({ action: 'touch_challenge', id: a, kind: 'admin', device_id })).body.challenge
+      expect((await call({ action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) })).body.password).toBe('Adm1n!')
     })
     it('refuse signature fausse, autre identifiant, défi expiré, autre personne', async () => {
       const { a, b, device_id, challenge } = await setup()
