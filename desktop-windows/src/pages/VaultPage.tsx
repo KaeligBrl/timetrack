@@ -3,10 +3,10 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { vaultCall as call } from '../lib/api'
 import { Field, Modal } from '../components/ui'
 import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable } from '../lib/touchid'
-import { LOG_LABELS, searchCredentials, type Credential, type CredentialInput, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
+import { searchCredentials, type Credential, type CredentialInput, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
 
 
-const EMPTY: CredentialInput = { client_name: '', label: '', login_url: '', username: '', password: '' }
+const EMPTY: CredentialInput = { client_name: '', login_url: '', username: '', password: '' }
 const SHOW_SECONDS = 30
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -129,13 +129,6 @@ function TeamDialog({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <div>
-          <h3 className="strong small">Dernières actions</h3>
-          <ul className="vault-log muted tiny-11">
-            {team.log.length === 0 && <li>Aucune action</li>}
-            {team.log.map((l) => <li key={l.id}>{new Date(l.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · <b>{l.name}</b> {LOG_LABELS[l.action] ?? l.action} · {l.target}</li>)}
-          </ul>
-        </div>
       </>)}
       <div className="confirm-actions"><button type="button" className="btn btn-bordered" onClick={onClose}>Fermer</button></div>
     </Dialog>
@@ -201,7 +194,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
                       <button type="button" className="link-muted text-red" style={{ marginRight: 8 }} onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
                       <button type="button" className="link-muted" onClick={() => setConfirmDel(null)}>Non</button>
                     </>) : (<>
-                      <button type="button" className="link-muted" style={{ marginRight: 10 }} onClick={() => setEdit({ id: c.id, client_name: c.client_name, label: c.label, login_url: c.login_url, username: c.username, password: '' })}>Modifier</button>
+                      <button type="button" className="link-muted" style={{ marginRight: 10 }} onClick={() => setEdit({ id: c.id, client_name: c.client_name, login_url: c.login_url, username: c.username, password: '' })}>Modifier</button>
                       <button type="button" aria-label="Supprimer" title="Supprimer" className="link-muted" onClick={() => setConfirmDel(c.id)}>✕</button>
                     </>)}
                   </td>

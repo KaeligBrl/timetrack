@@ -26,7 +26,7 @@ function from(table: string) {
     select: (_: string, o?: { head?: boolean }) => { head = !!o?.head; return q },
     insert: (p: Row) => { op = 'insert'; payload = ['vault_devices', 'vault_challenges'].includes(table) ? { id: crypto.randomUUID(), ...p } : p; return q }, upsert: (p: Row) => { op = 'upsert'; payload = p; return q },
     update: (p: Row) => { op = 'update'; payload = p; return q }, delete: () => { op = 'delete'; return q },
-    eq: (k: string, v: unknown) => { tests.push((r) => r[k] === v); return q }, gt: (k: string, v: string) => { tests.push((r) => String(r[k]) > v); return q },
+    eq: (k: string, v: unknown) => { tests.push((r) => r[k] === v); return q }, lt: (k: string, v: string) => { tests.push((r) => String(r[k]) < v); return q }, gt: (k: string, v: string) => { tests.push((r) => String(r[k]) > v); return q },
     order: () => q, limit: () => q, single: () => { single = true; return q }, maybeSingle: () => { single = true; return q },
     then: (res: (v: unknown) => unknown) => res(run()),
   })
@@ -40,7 +40,7 @@ const call = async (body: Row, token = 'ok') => {
   const res = await POST(new NextRequest('http://x/api/vault', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }))
   return { status: res.status, body: await res.json(), cache: res.headers.get('Cache-Control') }
 }
-const add = () => call({ action: 'save', client_name: 'Élan', label: 'WP', login_url: 'elan.fr', username: 'admin', password: 'S3cret!' })
+const add = () => call({ action: 'save', client_name: 'Élan', login_url: 'elan.fr', username: 'admin', password: 'S3cret!' })
 
 beforeEach(() => {
   process.env.VAULT_KEY = Buffer.alloc(32, 7).toString('base64')
@@ -66,13 +66,15 @@ describe('/api/vault', () => {
     expect(JSON.stringify(r.body)).not.toMatch(/S3cret|password|_enc/)
     expect(r.cache).toBe('no-store')
   })
-  it('montre le mot de passe seulement avec le bon mot de passe du compte, et le note au journal', async () => {
+  it('montre le mot de passe seulement avec le bon mot de passe du compte; ne garde aucune trace ensuite', async () => {
     await add(); const id = h.db.client_credentials[0].id
     expect((await call({ action: 'reveal', id })).status).toBe(400)
     const bad = await call({ action: 'reveal', id, account_password: 'faux' })
     expect(bad.status).toBe(403); expect(JSON.stringify(bad.body)).not.toContain('S3cret')
     expect((await call({ action: 'reveal', id, account_password: 'bon' })).body).toEqual({ password: 'S3cret!' })
-    expect(h.db.vault_log.map((l) => l.action)).toEqual(['create', 'password_attempt', 'reveal'])
+    expect(h.db.vault_attempts).toHaveLength(1) // seulement l'essai raté
+    expect(Object.keys(h.db.vault_attempts[0]).sort()).toEqual(['created_at', 'id', 'user_id'])
+    expect(h.db.vault_log).toBeUndefined()
   })
   it('bloque au 6e essai, même avec le bon mot de passe', async () => {
     await add(); const id = h.db.client_credentials[0].id
@@ -82,7 +84,7 @@ describe('/api/vault', () => {
   })
   it('modifier sans mot de passe garde l’ancien', async () => {
     await add(); const id = h.db.client_credentials[0].id
-    await call({ action: 'save', id, client_name: 'Élan 2', label: '', login_url: '', username: 'x', password: '' })
+    await call({ action: 'save', id, client_name: 'Élan 2', login_url: '', username: 'x', password: '' })
     expect((await call({ action: 'reveal', id, account_password: 'bon' })).body.password).toBe('S3cret!')
   })
   it('seul le responsable donne l’accès, avec son mot de passe', async () => {

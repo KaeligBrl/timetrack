@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { createBrowserClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { LOG_LABELS, searchCredentials, type Credential, type CredentialInput, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
+import { searchCredentials, type Credential, type CredentialInput, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await createBrowserClient().auth.getSession()
@@ -14,7 +14,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
-const EMPTY: CredentialInput = { client_name: '', label: '', login_url: '', username: '', password: '' }
+const EMPTY: CredentialInput = { client_name: '', login_url: '', username: '', password: '' }
 const SHOW_SECONDS = 30
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -138,13 +138,6 @@ function TeamDialog({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <div>
-          <h3 className="mb-1 text-sm font-medium">Dernières actions</h3>
-          <ul className="max-h-48 space-y-1 overflow-y-auto text-xs text-muted-foreground">
-            {team.log.length === 0 && <li>Aucune action</li>}
-            {team.log.map((l) => <li key={l.id}>{new Date(l.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · <b>{l.name}</b> {LOG_LABELS[l.action] ?? l.action} · {l.target}</li>)}
-          </ul>
-        </div>
       </>)}
       <div className="flex justify-end"><Button type="button" variant="outline" onClick={onClose}>Fermer</Button></div>
     </Dialog>
@@ -204,7 +197,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
                       <button type="button" className="mr-2 font-medium text-destructive hover:underline" onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
                       <button type="button" className="text-muted-foreground hover:underline" onClick={() => setConfirmDel(null)}>Non</button>
                     </>) : (<>
-                      <button type="button" className="mr-3 text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ id: c.id, client_name: c.client_name, label: c.label, login_url: c.login_url, username: c.username, password: '' })}>Modifier</button>
+                      <button type="button" className="mr-3 text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ id: c.id, client_name: c.client_name, login_url: c.login_url, username: c.username, password: '' })}>Modifier</button>
                       <button type="button" aria-label="Supprimer" title="Supprimer" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDel(c.id)}>✕</button>
                     </>)}
                   </td>

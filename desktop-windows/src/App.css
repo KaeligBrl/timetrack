@@ -510,7 +510,6 @@ select.input { padding-right: 4px; }
 /* Coffre des identifiants */
 .vault-dialog { padding: 20px; max-height: 85vh; overflow-y: auto; }
 .vault-secret { font-family: ui-monospace, Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--control); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
-.vault-people, .vault-log { list-style: none; margin: 0; padding: 0; }
+.vault-people { list-style: none; margin: 0; padding: 0; }
 .vault-people li { padding: 8px 0; border-bottom: 1px solid var(--border); }
-.vault-log { max-height: 190px; overflow-y: auto; }
 .vault-url { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

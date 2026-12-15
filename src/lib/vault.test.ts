@@ -32,7 +32,7 @@ describe('règles du coffre', () => {
     for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x']) expect(cleanUrl(bad)).toBeNull()
   })
   it('recherche sans accents', () => {
-    const items = [{ client_name: 'Élan', label: 'FTP' }, { client_name: 'Breizh', label: 'WordPress' }].map((x, i) => ({ id: String(i), login_url: '', username: '', updated_at: '', ...x })) as Credential[]
+    const items = [{ client_name: 'Élan', login_url: 'ftp.elan.fr' }, { client_name: 'Breizh', login_url: '' }].map((x, i) => ({ id: String(i), username: '', updated_at: '', ...x })) as Credential[]
     expect(searchCredentials(items, 'elan ftp').map((x) => x.client_name)).toEqual(['Élan'])
     expect(searchCredentials(items, '').map((x) => x.client_name)).toEqual(['Breizh', 'Élan'])
   })
