@@ -26,6 +26,10 @@ function ok<T>(r: Result<T>): T {
   return r.data
 }
 
+const siteName = (r: { client_name: string; login_url: string }) => {
+  try { return `${r.client_name} (${new URL(r.login_url).host})` } catch { return r.client_name }
+}
+
 /** Redemande le mot de passe du compte. L'essai est compté AVANT la vérification, pour bloquer aussi les essais simultanés. */
 async function confirmPassword(admin: Admin, user: { id: string; email?: string }, password: unknown) {
   if (typeof password !== 'string' || !password) throw new Refused('Saisis le mot de passe de ton compte.')
@@ -64,9 +68,14 @@ export async function POST(req: NextRequest) {
     }
     try { vaultKey() } catch { throw new Refused('Coffre non configuré : la clé VAULT_KEY manque dans Vercel.', 500) }
 
+    const history = async (action: string, target = '') => {
+      const p = ok(await admin.from('profiles').select('first_name, full_name, email').eq('id', user.id).maybeSingle()) as { first_name: string | null; full_name: string | null; email: string | null } | null
+      ok(await admin.from('vault_history').insert({ user_id: user.id, user_name: p?.first_name || p?.full_name || user.email || 'Membre', action, target }))
+    }
+
     const id = text(body.id, 50)
     const find = async () => {
-      const row = ok(await admin.from('client_credentials').select('id, password_enc').eq('id', id).maybeSingle())
+      const row = ok(await admin.from('client_credentials').select('id, client_name, login_url, password_enc').eq('id', id).maybeSingle())
       if (!row) throw new Refused('Identifiant introuvable.', 404)
       return row
     }
@@ -82,6 +91,8 @@ export async function POST(req: NextRequest) {
         const devices = ok(await admin.from('vault_devices').select('id').eq('user_id', user.id)) ?? []
         return json({ access: true, is_manager: me.is_manager, items, devices: devices.map((d) => d.id) })
       }
+      case 'history':
+        return json({ history: ok(await admin.from('vault_history').select('id, user_name, action, target, created_at').order('id', { ascending: false }).limit(100)) ?? [] })
       case 'save': {
         const client_name = text(body.client_name, 200).trim()
         const username = text(body.username, 500).trim()
@@ -96,16 +107,19 @@ export async function POST(req: NextRequest) {
         const secret = password ? { password_enc: encrypt(password, `${rowId}:password`) } : {}
         if (id) ok(await admin.from('client_credentials').update({ ...row, ...secret }).eq('id', rowId))
         else ok(await admin.from('client_credentials').insert({ id: rowId, ...row, ...secret }))
+        await history(id ? 'update' : 'create', siteName(row))
         return json({ success: true })
       }
       case 'delete': {
         const row = await find()
         ok(await admin.from('client_credentials').delete().eq('id', row.id))
+        await history('delete', siteName(row))
         return json({ success: true })
       }
       case 'reveal': {
         const row = await find()
         await confirmPassword(admin, user, body.account_password)
+        await history('reveal', siteName(row)) // avant l'envoi : pas de consultation sans trace
         return json({ password: decrypt(row.password_enc, `${row.id}:password`) })
       }
       // Touch ID : 1) enregistrement du Mac avec le mot de passe, 2) défi, 3) signature débloquée par l'empreinte
@@ -137,6 +151,7 @@ export async function POST(req: NextRequest) {
         const used = ok(await admin.from('vault_challenges').delete().eq('id', challenge).eq('device_id', device.id).eq('credential_id', row.id)
           .gt('expires_at', new Date().toISOString()).select('id').maybeSingle())
         if (!used || !verifyTouch(device.public_key, touchMessage(challenge, row.id), text(body.signature, 300))) throw new Refused('Touch ID refusé, utilise ton mot de passe.', 403)
+        await history('reveal_touch', siteName(row))
         return json({ password: decrypt(row.password_enc, `${row.id}:password`) })
       }
       case 'team': case 'add_member': case 'remove_member': {
@@ -157,9 +172,11 @@ export async function POST(req: NextRequest) {
         if (body.action === 'add_member') {
           await confirmPassword(admin, user, body.account_password)
           ok(await admin.from('vault_members').upsert({ user_id: target }, { onConflict: 'user_id', ignoreDuplicates: true }))
+          await history('add_member', nameOf(target))
         } else {
           if (target === user.id) throw new Refused('Tu ne peux pas retirer ton propre accès.')
           ok(await admin.from('vault_members').delete().eq('user_id', target))
+          await history('remove_member', nameOf(target))
         }
         return json({ success: true })
       }

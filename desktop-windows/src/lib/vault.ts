@@ -5,6 +5,12 @@ export type VaultList = { access: boolean; is_manager: boolean; items: Credentia
 export type VaultPerson = { id: string; name: string; member: boolean; is_manager: boolean }
 export type VaultTeam = { people: VaultPerson[] }
 
+export type VaultEvent = { id: number; user_name: string; action: string; target: string; created_at: string }
+export const EVENT_LABELS: Record<string, string> = {
+  reveal: 'a vu le mot de passe de', reveal_touch: 'a vu (Touch ID) le mot de passe de', create: 'a ajouté', update: 'a modifié', delete: 'a supprimé',
+  add_member: 'a donné l’accès à', remove_member: 'a retiré l’accès à',
+}
+
 /** Texte signé par le Mac : lié à un seul défi et à un seul identifiant. */
 export const touchMessage = (challenge: string, credentialId: string) => `shebapp-vault:reveal:${challenge}:${credentialId}`
 

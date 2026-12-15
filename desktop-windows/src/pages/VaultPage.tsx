@@ -3,7 +3,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { vaultCall as call } from '../lib/api'
 import { Field, Modal } from '../components/ui'
 import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable } from '../lib/touchid'
-import { searchCredentials, type Credential, type CredentialInput, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
+import { EVENT_LABELS, searchCredentials, type Credential, type CredentialInput, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
 
 
 const EMPTY: CredentialInput = { client_name: '', login_url: '', username: '', password: '' }
@@ -135,6 +135,28 @@ function TeamDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** Accordéon chargé à l'ouverture ; `refresh` change après chaque action. */
+function History({ refresh }: { refresh: unknown }) {
+  const [open, setOpen] = useState(false)
+  const [events, setEvents] = useState<VaultEvent[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (open) call<{ history: VaultEvent[] }>({ action: 'history' }).then((r) => { setEvents(r.history); setError(null) }, (e) => setError(message(e)))
+  }, [open, refresh])
+  return (
+    <div className="stack6">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="link-muted strong" style={{ alignSelf: "flex-start", textAlign: "left" }}>{open ? '▾' : '▸'} Historique</button>
+      {open && error && <p role="alert" className="error">{error}</p>}
+      {open && !events && !error && <p className="muted small">Chargement…</p>}
+      {open && events && (events.length === 0 ? <p className="muted small">Aucune action pour le moment.</p> : (
+        <ul className="vault-history muted small">
+          {events.map((h) => <li key={h.id}>{new Date(h.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · <b>{h.user_name}</b> {EVENT_LABELS[h.action] ?? h.action} {h.target}</li>)}
+        </ul>
+      ))}
+    </div>
+  )
+}
+
 /** Coffre des identifiants clients : le mot de passe n'est jamais chargé avec la liste. */
 export default function VaultPage({ clients }: { clients: string[] }) {
   const [data, setData] = useState<VaultList | null>(null)
@@ -155,7 +177,8 @@ export default function VaultPage({ clients }: { clients: string[] }) {
   const [touchSetup, setTouchSetup] = useState(false)
   useEffect(() => { touchIdAvailable().then(setTouchOk) }, [])
   useEffect(() => { savedTouchId(data?.devices ?? []).then((s) => setTouchOn(!!s)) }, [data])
-  const closeReveal = useCallback(() => setReveal(null), [])
+  const [seen, setSeen] = useState(0)
+  const closeReveal = useCallback(() => { setReveal(null); setSeen((n) => n + 1) }, [])
   const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
   useEffect(() => { load() }, [load])
   const rows = searchCredentials(data?.items ?? [], q)
@@ -204,10 +227,11 @@ export default function VaultPage({ clients }: { clients: string[] }) {
           </table>
         </div>
       )}
+      {data?.access && <History refresh={`${data.items.map((i) => i.id + i.updated_at).join()}${seen}`} />}
       {reveal && <RevealDialog item={reveal} devices={data?.devices ?? []} onClose={closeReveal} />}
       {touchSetup && <Dialog title="Activer Touch ID sur ce Mac" onClose={() => setTouchSetup(false)}><p className="muted small">Ensuite, ton empreinte remplacera ton mot de passe pour voir un identifiant.</p><PasswordForm submitLabel="Activer" onClose={() => setTouchSetup(false)} run={async (p) => { await enableTouchId(p); setTouchSetup(false); load() }} /></Dialog>}
       {edit && <EditDialog initial={edit} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
-      {team && <TeamDialog onClose={() => setTeam(false)} />}
+      {team && <TeamDialog onClose={() => { setTeam(false); setSeen((n) => n + 1) }} />}
     </div>
   )
 }

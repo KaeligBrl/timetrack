@@ -66,7 +66,7 @@ describe('/api/vault', () => {
     expect(JSON.stringify(r.body)).not.toMatch(/S3cret|password|_enc/)
     expect(r.cache).toBe('no-store')
   })
-  it('montre le mot de passe seulement avec le bon mot de passe du compte; ne garde aucune trace ensuite', async () => {
+  it('montre le mot de passe seulement avec le bon mot de passe du compte, et le note dans l’historique', async () => {
     await add(); const id = h.db.client_credentials[0].id
     expect((await call({ action: 'reveal', id })).status).toBe(400)
     const bad = await call({ action: 'reveal', id, account_password: 'faux' })
@@ -74,7 +74,11 @@ describe('/api/vault', () => {
     expect((await call({ action: 'reveal', id, account_password: 'bon' })).body).toEqual({ password: 'S3cret!' })
     expect(h.db.vault_attempts).toHaveLength(1) // seulement l'essai raté
     expect(Object.keys(h.db.vault_attempts[0]).sort()).toEqual(['created_at', 'id', 'user_id'])
-    expect(h.db.vault_log).toBeUndefined()
+    const hist = (await call({ action: 'history' })).body.history
+    expect(hist.map((e: Row) => [e.user_name, e.action, e.target])).toEqual([['A', 'create', 'Élan (elan.fr)'], ['A', 'reveal', 'Élan (elan.fr)']])
+    expect(JSON.stringify(hist)).not.toContain('S3cret')
+    h.uid = 'u2'; expect((await call({ action: 'history' })).status).toBe(200) // membre sans être responsable
+    h.uid = 'u3'; expect((await call({ action: 'history' })).status).toBe(403)
   })
   it('bloque au 6e essai, même avec le bon mot de passe', async () => {
     await add(); const id = h.db.client_credentials[0].id
