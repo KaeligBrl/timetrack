@@ -1,10 +1,12 @@
-// Centre de notifications : commentaires sur mes projets assignés + mentions.
+// Centre de notifications : commentaires sur mes projets assignés + mentions + mes commentaires traités.
 // Copie identique dans desktop-windows (le client Supabase est passé en paramètre).
 
 export type NotifItem = {
   id: string; created_at: string; body: string
   branch_id: string; branch_name: string; project_id: string | null; project_slug: string | null; project_name: string | null
   author_id: string; author: string; mentioned: boolean
+  /** `resolved` : quelqu'un a marqué mon commentaire comme traité (created_at = date du traitement). */
+  kind: 'comment' | 'resolved'
 }
 
 type Row = Record<string, unknown>
@@ -25,8 +27,19 @@ export async function loadNotifications(db: Client, uid: string, opts: { since?:
     .select('id, branch_id, user_id, body, created_at, mentions, branches(name, project_id, projects(name, slug))')
     .or(filter).neq('user_id', uid)
   if (opts.since) q = q.gt('created_at', opts.since)
-  const { data } = await q.order('created_at', { ascending: false }).limit(opts.limit ?? 40)
-  const rows = (data ?? []) as Row[]
+  // Mes commentaires traités par quelqu'un d'autre
+  let rq = db.from('branch_comments')
+    .select('id, branch_id, body, resolved_at, resolved_by, branches(name, project_id, projects(name, slug))')
+    .eq('user_id', uid).not('resolved_by', 'is', null).neq('resolved_by', uid)
+  if (opts.since) rq = rq.gt('resolved_at', opts.since)
+  const [{ data }, { data: rdata }] = await Promise.all([
+    q.order('created_at', { ascending: false }).limit(opts.limit ?? 40),
+    rq.order('resolved_at', { ascending: false }).limit(opts.limit ?? 40),
+  ])
+  const rows = [
+    ...((data ?? []) as Row[]).map((r) => ({ ...r, kind: 'comment' })),
+    ...((rdata ?? []) as Row[]).filter((r) => r.resolved_at).map((r) => ({ ...r, user_id: r.resolved_by, created_at: r.resolved_at, mentions: null, kind: 'resolved' })),
+  ].sort((a: Row, b: Row) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, opts.limit ?? 40) as Row[]
   if (!rows.length) return []
   const uids = [...new Set(rows.map((r) => r.user_id as string))]
   const { data: profs } = await db.from('profiles').select('id, first_name, last_name, full_name, email').in('id', uids)
@@ -40,6 +53,7 @@ export async function loadNotifications(db: Client, uid: string, opts: { since?:
       project_id: (b?.project_id as string) ?? null, project_slug: (p?.slug as string) ?? null, project_name: (p?.name as string) ?? null,
       author_id: r.user_id as string, author: nameOf(byId.get(r.user_id as string)),
       mentioned: ((r.mentions as string[] | null) ?? []).includes(uid),
+      kind: r.kind as NotifItem['kind'],
     }
   })
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, emptyState, isUnread, unreadCount, visibleItems, type NotifItem } from './notifications'
+import { ago, emptyState, loadNotifications, isUnread, unreadCount, visibleItems, type NotifItem } from './notifications'
 
 const n = (id: string, created_at: string) => ({ id, created_at } as NotifItem)
 describe('notifications', () => {
@@ -19,5 +19,27 @@ describe('notifications', () => {
     expect(ago('2026-12-14T11:59:30Z', now)).toBe('à l’instant')
     expect(ago('2026-12-14T11:30:00Z', now)).toBe('il y a 30 min')
     expect(ago('2026-12-13T10:00:00Z', now)).toBe('hier')
+  })
+  it('mes commentaires traités par un autre deviennent des notifications « resolved »', async () => {
+    const tables: Record<string, unknown[]> = {
+      branch_assignments: [], profiles: [{ id: 'u2', first_name: 'Léa' }],
+    }
+    let call = 0
+    const chain = (rows: unknown[]) => {
+      const q: Record<string, unknown> = {}
+      for (const m of ['select', 'eq', 'or', 'neq', 'not', 'gt', 'in', 'order', 'limit']) q[m] = () => q
+      q.then = (r: (v: { data: unknown[] }) => unknown) => r({ data: rows })
+      return q
+    }
+    const db = { from: (t: string) => {
+      if (t !== 'branch_comments') return chain(tables[t] ?? [])
+      call++
+      if (call === 1) return chain([])   // mes commentaires (projets suivis)
+      if (call === 2) return chain([])   // commentaires des autres
+      return chain([{ id: 'c1', branch_id: 'b1', body: 'À corriger', resolved_at: '2026-12-15T09:00:00Z', resolved_by: 'u2', branches: { name: 'Site' } }])
+    } }
+    const items = await loadNotifications(db, 'me')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ id: 'c1', kind: 'resolved', author: 'Léa', author_id: 'u2', created_at: '2026-12-15T09:00:00Z' })
   })
 })

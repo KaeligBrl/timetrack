@@ -105,7 +105,7 @@ export default function Assistant() {
         const list = await api.getNewCommentsForMe(since)
         if (!list.length) return
         if (list.length <= 3) {
-          for (const c of list) notify(c.mentioned ? `📣 ${c.author} t'a mentionné(e) · ${c.branch_name}` : `💬 ${c.author} · ${c.branch_name}`, c.body.length > 120 ? c.body.slice(0, 117) + '…' : c.body)
+          for (const c of list) notify(c.resolved ? `✓ ${c.author} a traité ton commentaire · ${c.branch_name}` : c.mentioned ? `📣 ${c.author} t'a mentionné(e) · ${c.branch_name}` : `💬 ${c.author} · ${c.branch_name}`, c.body.length > 120 ? c.body.slice(0, 117) + '…' : c.body)
         } else {
           notify('💬 Nouveaux commentaires', `${list.length} nouveaux commentaires sur tes projets.`)
         }
@@ -118,7 +118,7 @@ export default function Assistant() {
     const id = window.setInterval(poll, 20 * 1000)
     // Instantané : dès qu'un commentaire est publié (Supabase Realtime) ; la vérification périodique reste en secours
     let timer: ReturnType<typeof setTimeout> | null = null
-    const ch = supabase.channel('notif-instant').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'branch_comments' }, () => {
+    const ch = supabase.channel('notif-instant').on('postgres_changes', { event: '*', schema: 'public', table: 'branch_comments' }, () => {
       if (timer) clearTimeout(timer); timer = setTimeout(poll, 300)
     }).subscribe()
     return () => { window.clearInterval(id); if (timer) clearTimeout(timer); supabase.removeChannel(ch) }

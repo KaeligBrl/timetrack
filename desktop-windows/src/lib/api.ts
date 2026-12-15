@@ -502,7 +502,7 @@ export async function getComments(branchId: string): Promise<BranchComment[]> {
 }
 
 /** Commentaires des autres postés depuis `since` sur les projets où je suis assigné(e). */
-export async function getNewCommentsForMe(since: string): Promise<{ id: string; created_at: string; body: string; branch_name: string; author: string; mentioned: boolean }[]> {
+export async function getNewCommentsForMe(since: string): Promise<{ id: string; created_at: string; body: string; branch_name: string; author: string; mentioned: boolean; resolved: boolean }[]> {
   const uid = await getUserId()
   if (!uid) return []
   const assigned = check(await supabase.from('branch_assignments').select('branch_id, branches(name)').eq('user_id', uid)) as Row[]
@@ -513,6 +513,12 @@ export async function getNewCommentsForMe(since: string): Promise<{ id: string; 
   const filter = ids.length ? `branch_id.in.(${ids.join(',')}),mentions.cs.{${uid}}` : `mentions.cs.{${uid}}`
   const rows = check(await supabase.from('branch_comments').select('id, branch_id, user_id, body, created_at, mentions, branches(name)')
     .or(filter).neq('user_id', uid).gt('created_at', since).order('created_at')) as Row[]
+  // Mes commentaires traités par quelqu'un d'autre depuis `since`
+  const resolved = (check(await supabase.from('branch_comments').select('id, branch_id, body, resolved_at, resolved_by, branches(name)')
+    .eq('user_id', uid).not('resolved_by', 'is', null).neq('resolved_by', uid).gt('resolved_at', since)) as Row[])
+    .map(r => ({ ...r, user_id: r.resolved_by, created_at: r.resolved_at, mentions: null, resolved: true }))
+  rows.push(...resolved)
+  rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
   if (!rows.length) return []
   const uids = [...new Set(rows.map(r => r.user_id as string))]
   const profs = check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email').in('id', uids)) as Row[]
@@ -522,6 +528,7 @@ export async function getNewCommentsForMe(since: string): Promise<{ id: string; 
     branch_name: names.get(r.branch_id as string) ?? ((r.branches as Row | null)?.name as string) ?? 'Projet',
     author: displayName(byId.get(r.user_id as string) ?? null, 'Quelqu\'un'),
     mentioned: ((r.mentions as string[] | null) ?? []).includes(uid),
+    resolved: r.resolved === true,
   }))
 }
 

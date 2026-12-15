@@ -26,7 +26,7 @@ export function NotificationBell() {
     load()
     const poll = setInterval(load, 60_000)
     const supabase = createBrowserClient()
-    const ch = supabase.channel('notif-bell').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'branch_comments' }, () => load()).subscribe()
+    const ch = supabase.channel('notif-bell').on('postgres_changes', { event: '*', schema: 'public', table: 'branch_comments' }, () => load()).subscribe()
     return () => { clearInterval(poll); supabase.removeChannel(ch) }
   }, [load])
 
@@ -74,7 +74,7 @@ export function NotificationBell() {
                   <Link href={href} onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }) }} className="flex min-w-0 flex-1 gap-2">
                     <span className="mt-0.5"><PersonDot id={n.author_id} name={n.author} size={24} dot={10} /></span>
                     <span className="min-w-0 flex-1 text-xs">
-                      <span className="block"><b>{n.author}</b> {n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="text-muted-foreground">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
+                      <span className="block"><b>{n.author}</b> {n.kind === 'resolved' ? 'a traité ton commentaire ✓' : n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="text-muted-foreground">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
                       <span className="line-clamp-2 block text-muted-foreground">{n.body}</span>
                       <span className="block text-[10px] text-muted-foreground">{ago(n.created_at)}</span>
                     </span>

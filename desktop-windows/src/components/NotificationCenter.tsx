@@ -26,7 +26,7 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
   useEffect(() => {
     load()
     const poll = setInterval(load, 60_000)
-    const ch = supabase.channel('notif-center').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'branch_comments' }, () => load()).subscribe()
+    const ch = supabase.channel('notif-center').on('postgres_changes', { event: '*', schema: 'public', table: 'branch_comments' }, () => load()).subscribe()
     return () => { clearInterval(poll); supabase.removeChannel(ch) }
   }, [load])
 
@@ -83,7 +83,7 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
                   <button className="notif-main" onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }); if (n.project_id) onOpenProject(n.project_id, n.branch_id, n.id) }}>
                     <PersonDot id={n.author_id} name={n.author} size={24} />
                     <span className="stack2 grow min0" style={{ textAlign: 'left' }}>
-                      <span className="tiny-11"><b>{n.author}</b> {n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="muted">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
+                      <span className="tiny-11"><b>{n.author}</b> {n.kind === 'resolved' ? 'a traité ton commentaire ✓' : n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="muted">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
                       <span className="tiny-11 muted notif-body">{n.body}</span>
                       <span className="muted" style={{ fontSize: 10 }}>{ago(n.created_at)}</span>
                     </span>
