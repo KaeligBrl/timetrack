@@ -46,8 +46,9 @@ describe('notifications', () => {
     const q: Record<string, unknown> = { then: (r: (v: unknown) => unknown) => r({ data: [] }) }
     for (const m of ['select', 'eq', 'or', 'neq', 'not', 'gt', 'in', 'order', 'limit']) q[m] = () => q
     const row = { id: 'a1', created_at: '2026-12-15T09:00:00Z', threshold: 100, logged_seconds: 37800, allocated_seconds: 36000, monthly: false, branch_id: 'b', branch_name: 'Site', project_id: 'p', project_slug: 'client', project_name: 'Client' }
-    const items = await loadNotifications({ from: () => q, rpc: async () => ({ data: [row] }) }, 'me')
-    expect(items[0]).toMatchObject({ kind: 'budget', threshold: 100, body: '10,5 h passées sur 10 h (105 %)' })
+    const items = await loadNotifications({ from: () => q, rpc: async (fn: string) => ({ data: fn === 'get_budget_alerts' ? [row] : [{ ...row, id: 'r1', created_at: '2026-01-01T08:00:00Z', due_date: '2026-01-31' }] }) }, 'me')
+    expect(items[0]).toMatchObject({ kind: 'alert', title: 'Temps alloué atteint', body: '10,5 h passées sur 10 h (105 %)' })
+    expect(items[1]).toMatchObject({ id: 'r1', kind: 'alert', icon: '🔁' })
     expect(await loadNotifications({ from: () => q, rpc: async () => ({ data: null, error: {} }) }, 'me')).toEqual([])
   })
 })

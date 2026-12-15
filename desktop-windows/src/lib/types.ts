@@ -49,6 +49,10 @@ export interface Branch {
   status: string
   completed_at: string | null
   due_date?: string | null
+  /** Accompagnement : durée d'une période en mois ; null = projet ponctuel */
+  renewal_months: number | null
+  /** Dates des rendez-vous de bilan reliés */
+  review_dates: string[]
   logged_seconds: number
   /** Temps passé depuis le 1er du mois en cours */
   month_logged_seconds: number

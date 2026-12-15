@@ -1,4 +1,5 @@
 import { dueInfo } from '../lib/due'
+import RenewalRow from '../components/RenewalRow'
 import { WEB_URL } from '../lib/config'
 import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
@@ -403,7 +404,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
             <div className="row gap11 grow min0">
               <Avatar name={firstAssignee ? assigneeName(firstAssignee) : branch.name} size={34} colorIndex={colorIndex} hex={firstAssignee?.profiles?.color ?? branch.color} />
               <div className="stack2 min0">
-                <span className="row gap6 align-center"><span className="branch-name">{branch.name}</span>{(() => { const d = dueInfo(branch.due_date, branch.status === 'completed'); return d ? <span className={`due-chip${d.late ? ' late' : ''}`}>⚑ {d.label}</span> : null })()}</span>
+                <span className="row gap6 align-center"><span className="branch-name">{branch.name}</span>{!branch.renewal_months && (() => { const d = dueInfo(branch.due_date, branch.status === 'completed'); return d ? <span className={`due-chip${d.late ? ' late' : ''}`}>⚑ {d.label}</span> : null })()}</span>
                 <span className="muted small">{firstAssignee ? assigneeName(firstAssignee) : 'Non assigné'}</span>
               </div>
             </div>
@@ -420,6 +421,8 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
           </div>
 
           <BudgetBar pct={pct} height={6} />
+
+          {branch.status !== 'completed' && <RenewalRow branchId={branch.id} months={branch.renewal_months} due={branch.due_date ?? null} reviews={branch.review_dates} onChanged={onChanged} />}
 
           <BranchCommentsInline branchId={branch.id} />
 

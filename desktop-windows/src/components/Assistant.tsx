@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react'
 import * as api from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { useTimer } from '../lib/timer'
-import { budgetIcon, budgetTitle, loadBudgetAlerts } from '../lib/notifications'
+import { loadAlerts } from '../lib/notifications'
 
 /**
  * Traitements de fond sans interface :
  *  - raccourci global ⌘/Ctrl + ⇧ + Espace : pause / reprise / relance de la dernier projet ;
  *  - rappel quand aucun timer n'a été lancé dans la journée ;
  *  - rappel quand un timer tourne depuis 3 h, 6 h… ;
+ *  - rappel avant la fin d'un accompagnement ;
  *  - alerte quand un projet assigné atteint 80 % puis 100 % de son temps alloué.
  */
 export const SHORTCUT = 'CommandOrControl+Shift+Space'
@@ -133,12 +134,12 @@ export default function Assistant() {
       const now = new Date()
       const today = now.toISOString().slice(0, 10)
 
-      // Temps alloué des projets assignés, même si c'est un collègue qui travaille dessus
+      // Temps alloué (même si c'est un collègue qui travaille dessus) et fins d'accompagnement
       try {
-        for (const n of await loadBudgetAlerts(supabase)) {
+        for (const n of await loadAlerts(supabase)) {
           if (stopped) return
-          // Au-delà d'un jour : déjà vu ailleurs, le centre de notifications suffit
-          if (now.getTime() - new Date(n.created_at).getTime() < 86400_000 && once(`budget:${n.id}`)) notify(`${budgetIcon(n)} ${budgetTitle(n)}`, `${n.project_name} › ${n.branch_name} : ${n.body}`)
+          // Au-delà d'une semaine : déjà vu ailleurs, le centre de notifications suffit
+          if (now.getTime() - new Date(n.created_at).getTime() < 7 * 86400_000 && once(`alert:${n.id}`)) notify(`${n.icon} ${n.title}`, `${n.project_name} › ${n.branch_name} : ${n.body}`)
         }
       } catch { /* réseau */ }
 

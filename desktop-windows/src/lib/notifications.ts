@@ -1,13 +1,15 @@
 // Centre de notifications : commentaires sur mes projets assignés + mentions + mes commentaires traités + temps alloué.
-// Copie identique dans desktop-windows (le client Supabase est passé en paramètre).
+// + fins d'accompagnement. Copie identique dans desktop-windows (le client Supabase est passé en paramètre).
+
+import { longDate, remaining } from './renewal'
 
 export type NotifItem = {
   id: string; created_at: string; body: string
   branch_id: string; branch_name: string; project_id: string | null; project_slug: string | null; project_name: string | null
   author_id: string; author: string; mentioned: boolean
-  /** `resolved` : quelqu'un a marqué mon commentaire comme traité (created_at = date du traitement). `budget` : temps alloué à 80 ou 100 %. */
-  kind: 'comment' | 'resolved' | 'budget'
-  threshold?: number
+  /** `resolved` : quelqu'un a marqué mon commentaire comme traité (created_at = date du traitement). `alert` : rappel automatique, avec son titre et son icône. */
+  kind: 'comment' | 'resolved' | 'alert'
+  title?: string; icon?: string
 }
 
 type Row = Record<string, unknown>
@@ -18,29 +20,45 @@ const nameOf = (p: Row | undefined) =>
   [p?.first_name].filter(Boolean).join(' ') || (p?.full_name as string) || (p?.email as string) || 'Quelqu’un'
 
 const hours = (s: number) => `${(Math.round(s / 360) / 10).toLocaleString('fr-FR')} h`
-export const budgetTitle = (n: { threshold?: number }) => (n.threshold === 100 ? 'Temps alloué atteint' : '80 % du temps alloué')
-export const budgetIcon = (n: { threshold?: number }) => (n.threshold === 100 ? '🔴' : '🟠')
+const alertOf = (r: Row, title: string, icon: string, body: string): NotifItem => ({
+  id: r.id as string, created_at: r.created_at as string, body, title, icon, kind: 'alert',
+  branch_id: r.branch_id as string, branch_name: r.branch_name as string,
+  project_id: r.project_id as string, project_slug: (r.project_slug as string) ?? null, project_name: r.project_name as string,
+  author_id: '', author: '', mentioned: false,
+})
 
 /** Projets assignés ayant atteint 80 % ou 100 % de leur temps (calculé par la base). */
-export async function loadBudgetAlerts(db: Client): Promise<NotifItem[]> {
+async function loadBudgetAlerts(db: Client): Promise<NotifItem[]> {
   if (!db.rpc) return []
   const { data } = await db.rpc('get_budget_alerts')
   return ((data ?? []) as Row[]).map((r) => {
     const used = Number(r.logged_seconds), total = Number(r.allocated_seconds)
-    return {
-      id: r.id as string, created_at: r.created_at as string,
-      body: `${hours(used)} passées sur ${hours(total)}${r.monthly ? ' ce mois-là' : ''} (${Math.floor((used / total) * 100)} %)`,
-      branch_id: r.branch_id as string, branch_name: r.branch_name as string,
-      project_id: r.project_id as string, project_slug: (r.project_slug as string) ?? null, project_name: r.project_name as string,
-      author_id: '', author: '', mentioned: false, kind: 'budget', threshold: Number(r.threshold),
-    }
+    const full = Number(r.threshold) === 100
+    return alertOf(r, full ? 'Temps alloué atteint' : '80 % du temps alloué', full ? '🔴' : '🟠',
+      `${hours(used)} passées sur ${hours(total)}${r.monthly ? ' ce mois-là' : ''} (${Math.floor((used / total) * 100)} %)`)
   })
+}
+
+/** Accompagnements assignés qui se terminent bientôt (30 jours, 7 jours, jour même). */
+async function loadRenewalAlerts(db: Client): Promise<NotifItem[]> {
+  if (!db.rpc) return []
+  const { data } = await db.rpc('get_renewal_alerts')
+  return ((data ?? []) as Row[]).map((r) => {
+    const due = r.due_date as string, left = remaining(due)
+    return alertOf(r, left.days < 0 ? 'Accompagnement terminé' : `Accompagnement : fin ${left.label}`, '🔁',
+      left.days < 0 ? `Fini le ${longDate(due)}. Prolonge-le ou termine le projet.` : `Jusqu’au ${longDate(due)}. Pense à le renouveler avec le client.`)
+  })
+}
+
+/** Rappels automatiques : temps alloué et fins d'accompagnement. */
+export async function loadAlerts(db: Client): Promise<NotifItem[]> {
+  return (await Promise.all([loadBudgetAlerts(db), loadRenewalAlerts(db)])).flat()
 }
 
 /** Derniers commentaires des autres sur mes projets assignés ou qui me mentionnent (les plus récents d'abord). */
 export async function loadNotifications(db: Client, uid: string, opts: { since?: string; limit?: number } = {}): Promise<NotifItem[]> {
-  const [comments, budget] = await Promise.all([loadComments(db, uid, opts), loadBudgetAlerts(db)])
-  return [...comments, ...budget.filter((n) => !opts.since || n.created_at > opts.since)]
+  const [comments, alerts] = await Promise.all([loadComments(db, uid, opts), loadAlerts(db)])
+  return [...comments, ...alerts.filter((n) => !opts.since || n.created_at > opts.since)]
     .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, opts.limit ?? 40)
 }
 

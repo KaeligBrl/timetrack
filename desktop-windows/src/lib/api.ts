@@ -216,7 +216,7 @@ export async function unassignUserFromBranch(branchId: string, userId: string) {
 export async function getBranchesWithStats(projectId: string): Promise<Branch[]> {
   const raw = check(await supabase
     .from('branches')
-    .select('id, name, project_id, allocated_hours, allocation_period, color, budget_ht, status, completed_at, due_date, branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
+    .select('id, name, project_id, allocated_hours, allocation_period, color, budget_ht, status, completed_at, due_date, renewal_months, appointments(date), branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
     .eq('project_id', projectId)
     .order('name')) as Row[]
   const ids = raw.map(b => b.id as string)
@@ -241,6 +241,8 @@ export async function getBranchesWithStats(projectId: string): Promise<Branch[]>
     status: (b.status as string) ?? 'active',
     completed_at: (b.completed_at as string | null) ?? null,
     due_date: (b.due_date as string | null) ?? null,
+    renewal_months: (b.renewal_months as number | null) ?? null,
+    review_dates: ((b.appointments as { date: string }[] | null) ?? []).map(a => a.date),
     logged_seconds: secs[b.id as string] ?? 0,
     month_logged_seconds: monthSecs[b.id as string] ?? 0,
     branch_assignments: (b.branch_assignments as BranchAssignment[]) ?? [],
@@ -780,6 +782,14 @@ export async function deleteTodo(table: 'appointments' | 'quotes', id: string) {
 export async function setAppointmentMembers(id: string, ids: string[]) {
   check(await supabase.rpc('set_appointment_members', { p_appointment: id, p_users: ids }))
 }
+
+/** Accompagnement : période en mois (null = projet ponctuel) et date de fin. */
+export const setBranchRenewal = (branchId: string, months: number | null, due: string | null) =>
+  rpcFetch('set_branch_renewal', { p_branch_id: branchId, p_months: months, p_due_date: due })
+
+/** Crée le rendez-vous de bilan avec les personnes assignées. */
+export const scheduleReview = (branchId: string, date: string) =>
+  rpcFetch('schedule_branch_review', { p_branch_id: branchId, p_date: date })
 
 export interface BranchHistoryEntry { id: string; user_id: string; user_name: string; started_at: string; ended_at: string }
 

@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
-import { ago, budgetIcon, budgetTitle, emptyState, isUnread, unreadCount, visibleItems, type NotifItem, type NotifState } from '@/lib/notifications'
+import { ago, emptyState, isUnread, unreadCount, visibleItems, type NotifItem, type NotifState } from '@/lib/notifications'
 import { PersonDot } from '@/components/avatars-context'
 import { getNotificationsAction, markAllNotificationsAction, setNotifStateAction } from '@/app/(app)/notifications-actions'
 
@@ -68,13 +68,13 @@ export function NotificationBell() {
             {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Rien pour l’instant.</p>}
             {shown.map((n) => {
               const isNew = isUnread(n, st)
-              const href = n.project_slug ? `/clients/${n.project_slug}/projets/${n.branch_id}${n.kind === 'budget' ? '' : `#comment-${n.id}`}` : '#'
+              const href = n.project_slug ? `/clients/${n.project_slug}/projets/${n.branch_id}${n.kind === 'alert' ? '' : `#comment-${n.id}`}` : '#'
               return (
                 <div key={n.id} className={`group flex gap-2 border-b px-3 py-2 last:border-0 hover:bg-muted ${isNew ? 'bg-primary/5' : ''}`}>
                   <Link href={href} onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }) }} className="flex min-w-0 flex-1 gap-2">
-                    <span className="mt-0.5">{n.kind === 'budget' ? <span className="flex h-6 w-6 items-center justify-center text-sm" aria-hidden>{budgetIcon(n)}</span> : <PersonDot id={n.author_id} name={n.author} size={24} dot={10} />}</span>
+                    <span className="mt-0.5">{n.kind === 'alert' ? <span className="flex h-6 w-6 items-center justify-center text-sm" aria-hidden>{n.icon}</span> : <PersonDot id={n.author_id} name={n.author} size={24} dot={10} />}</span>
                     <span className="min-w-0 flex-1 text-xs">
-                      <span className="block">{n.kind === 'budget' ? <b>{budgetTitle(n)}</b> : <b>{n.author}</b>} {n.kind === 'budget' ? '' : n.kind === 'resolved' ? 'a traité ton commentaire ✓' : n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="text-muted-foreground">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
+                      <span className="block">{n.kind === 'alert' ? <b>{n.title}</b> : <b>{n.author}</b>} {n.kind === 'alert' ? '' : n.kind === 'resolved' ? 'a traité ton commentaire ✓' : n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="text-muted-foreground">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
                       <span className="line-clamp-2 block text-muted-foreground">{n.body}</span>
                       <span className="block text-[10px] text-muted-foreground">{ago(n.created_at)}</span>
                     </span>
