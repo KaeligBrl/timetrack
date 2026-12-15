@@ -102,12 +102,13 @@ function EditDialog({ initial, clients, onClose, onSaved }: { initial: Credentia
   )
 }
 
-function TeamDialog({ onClose }: { onClose: () => void }) {
+/** Responsable : accès + historique. Autres membres : historique seul. */
+function TeamDialog({ manager, onClose }: { manager: boolean; onClose: () => void }) {
   const [team, setTeam] = useState<VaultTeam | null>(null)
   const [adding, setAdding] = useState<VaultPerson | null>(null)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(() => call<VaultTeam>({ action: 'team' }).then(setTeam, (e) => setError(message(e))), [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { if (manager) load() }, [manager, load])
   if (adding) return (
     <Dialog title={`Donner l’accès à ${adding.name}`} onClose={() => setAdding(null)}>
       <p className="muted small">Cette personne pourra voir les identifiants de tous les clients.</p>
@@ -115,9 +116,9 @@ function TeamDialog({ onClose }: { onClose: () => void }) {
     </Dialog>
   )
   return (
-    <Dialog title="Accès au coffre" onClose={onClose}>
+    <Dialog title={manager ? 'Accès au coffre' : 'Historique du coffre'} onClose={onClose}>
       {error && <p role="alert" className="error">{error}</p>}
-      {!team && !error && <p className="muted small">Chargement…</p>}
+      {manager && !team && !error && <p className="muted small">Chargement…</p>}
       {team && (<>
         <ul className="vault-people">
           {team.people.map((p) => (
@@ -130,14 +131,15 @@ function TeamDialog({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       </>)}
+      <History refresh={team} initialOpen={!manager} />
       <div className="confirm-actions"><button type="button" className="btn btn-bordered" onClick={onClose}>Fermer</button></div>
     </Dialog>
   )
 }
 
 /** Accordéon chargé à l'ouverture ; `refresh` change après chaque action. */
-function History({ refresh }: { refresh: unknown }) {
-  const [open, setOpen] = useState(false)
+function History({ refresh, initialOpen }: { refresh: unknown; initialOpen: boolean }) {
+  const [open, setOpen] = useState(initialOpen)
   const [events, setEvents] = useState<VaultEvent[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -177,8 +179,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
   const [touchSetup, setTouchSetup] = useState(false)
   useEffect(() => { touchIdAvailable().then(setTouchOk) }, [])
   useEffect(() => { savedTouchId(data?.devices ?? []).then((s) => setTouchOn(!!s)) }, [data])
-  const [seen, setSeen] = useState(0)
-  const closeReveal = useCallback(() => { setReveal(null); setSeen((n) => n + 1) }, [])
+  const closeReveal = useCallback(() => setReveal(null), [])
   const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
   useEffect(() => { load() }, [load])
   const rows = searchCredentials(data?.items ?? [], q)
@@ -192,7 +193,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
           <span className="spacer" />
           {touchOk && !touchOn && <button type="button" className="btn btn-bordered" onClick={() => setTouchSetup(true)}>Activer Touch ID</button>}
           {data.devices.length > 0 && <button type="button" className="link-muted" title="Retire Touch ID de tous tes Mac ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID partout</button>}
-          {data.is_manager && <button type="button" className="btn btn-bordered" onClick={() => setTeam(true)}>Accès</button>}
+          <button type="button" className="btn btn-bordered" onClick={() => setTeam(true)}>{data.is_manager ? 'Accès' : 'Historique'}</button>
           <button type="button" className="btn btn-accent" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</button>
         </>)}
       </div>
@@ -227,11 +228,10 @@ export default function VaultPage({ clients }: { clients: string[] }) {
           </table>
         </div>
       )}
-      {data?.access && <History refresh={`${data.items.map((i) => i.id + i.updated_at).join()}${seen}`} />}
       {reveal && <RevealDialog item={reveal} devices={data?.devices ?? []} onClose={closeReveal} />}
       {touchSetup && <Dialog title="Activer Touch ID sur ce Mac" onClose={() => setTouchSetup(false)}><p className="muted small">Ensuite, ton empreinte remplacera ton mot de passe pour voir un identifiant.</p><PasswordForm submitLabel="Activer" onClose={() => setTouchSetup(false)} run={async (p) => { await enableTouchId(p); setTouchSetup(false); load() }} /></Dialog>}
       {edit && <EditDialog initial={edit} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
-      {team && <TeamDialog onClose={() => { setTeam(false); setSeen((n) => n + 1) }} />}
+      {team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
     </div>
   )
 }

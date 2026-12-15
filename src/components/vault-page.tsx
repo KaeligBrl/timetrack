@@ -111,12 +111,13 @@ function EditDialog({ initial, clients, onClose, onSaved }: { initial: Credentia
   )
 }
 
-function TeamDialog({ onClose }: { onClose: () => void }) {
+/** Responsable : accès + historique. Autres membres : historique seul. */
+function TeamDialog({ manager, onClose }: { manager: boolean; onClose: () => void }) {
   const [team, setTeam] = useState<VaultTeam | null>(null)
   const [adding, setAdding] = useState<VaultPerson | null>(null)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(() => call<VaultTeam>({ action: 'team' }).then(setTeam, (e) => setError(message(e))), [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { if (manager) load() }, [manager, load])
   if (adding) return (
     <Dialog title={`Donner l’accès à ${adding.name}`} onClose={() => setAdding(null)}>
       <p className="text-sm text-muted-foreground">Cette personne pourra voir les identifiants de tous les clients.</p>
@@ -124,9 +125,9 @@ function TeamDialog({ onClose }: { onClose: () => void }) {
     </Dialog>
   )
   return (
-    <Dialog title="Accès au coffre" onClose={onClose}>
+    <Dialog title={manager ? 'Accès au coffre' : 'Historique du coffre'} onClose={onClose}>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {!team && !error && <p className="text-sm text-muted-foreground">Chargement…</p>}
+      {manager && !team && !error && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {team && (<>
         <ul className="divide-y text-sm">
           {team.people.map((p) => (
@@ -139,14 +140,15 @@ function TeamDialog({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       </>)}
+      <History refresh={team} initialOpen={!manager} />
       <div className="flex justify-end"><Button type="button" variant="outline" onClick={onClose}>Fermer</Button></div>
     </Dialog>
   )
 }
 
 /** Accordéon chargé à l'ouverture ; `refresh` change après chaque action. */
-function History({ refresh }: { refresh: unknown }) {
-  const [open, setOpen] = useState(false)
+function History({ refresh, initialOpen }: { refresh: unknown; initialOpen: boolean }) {
+  const [open, setOpen] = useState(initialOpen)
   const [events, setEvents] = useState<VaultEvent[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -181,8 +183,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
     return () => clearTimeout(t)
   }, [copiedId])
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
-  const [seen, setSeen] = useState(0)
-  const closeReveal = useCallback(() => { setReveal(null); setSeen((n) => n + 1) }, [])
+  const closeReveal = useCallback(() => setReveal(null), [])
   const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
   useEffect(() => { load() }, [load])
   const rows = searchCredentials(data?.items ?? [], q)
@@ -195,7 +196,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
           <Input aria-label="Rechercher" placeholder="Rechercher un client, un site…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
           <span className="flex-1" />
           {data.devices.length > 0 && <button type="button" className="text-xs text-muted-foreground hover:underline" title="Retire Touch ID de tous tes Mac ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID partout</button>}
-          {data.is_manager && <Button type="button" variant="outline" onClick={() => setTeam(true)}>Accès</Button>}
+          <Button type="button" variant="outline" onClick={() => setTeam(true)}>{data.is_manager ? 'Accès' : 'Historique'}</Button>
           <Button type="button" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</Button>
         </>)}
       </div>
@@ -230,10 +231,9 @@ export function VaultPage({ clients }: { clients: string[] }) {
           </table>
         </div>
       )}
-      {data?.access && <History refresh={`${data.items.map((i) => i.id + i.updated_at).join()}${seen}`} />}
       {reveal && <RevealDialog item={reveal} onClose={closeReveal} />}
       {edit && <EditDialog initial={edit} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
-      {team && <TeamDialog onClose={() => { setTeam(false); setSeen((n) => n + 1) }} />}
+      {team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
     </div>
   )
 }
