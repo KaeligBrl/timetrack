@@ -68,7 +68,7 @@ function RevealDialog({ item, onClose }: { item: Credential; onClose: () => void
     return () => clearTimeout(t)
   }, [secret, left, onClose])
   return (
-    <Dialog title={[item.client_name, item.label].filter(Boolean).join(' · ')} onClose={onClose}>
+    <Dialog title={item.client_name} onClose={onClose}>
       {secret === null ? (
         <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, account_password: p })).password) }} />
       ) : (<>
@@ -98,7 +98,6 @@ function EditDialog({ initial, clients, onClose, onSaved }: { initial: Credentia
       <form onSubmit={submit} autoComplete="off" className="space-y-3 text-sm">
         <label className="block space-y-1"><span>Client *</span><Input autoFocus required list="vault-clients" value={v.client_name} onChange={(e) => set({ client_name: e.target.value })} /></label>
         <datalist id="vault-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
-        <label className="block space-y-1"><span>Nom de l’accès</span><Input placeholder="WordPress, hébergement, FTP…" value={v.label} onChange={(e) => set({ label: e.target.value })} /></label>
         <label className="block space-y-1"><span>Adresse de connexion</span><Input placeholder="https://site.fr/wp-admin" value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></label>
         <label className="block space-y-1"><span>Identifiant</span><Input autoComplete="off" value={v.username} onChange={(e) => set({ username: e.target.value })} /></label>
         <label className="block space-y-1"><span>Mot de passe {v.id ? '' : '*'}</span><Input type="password" autoComplete="new-password" required={!v.id} placeholder={v.id ? 'Laisser vide pour ne pas le changer' : ''} value={v.password} onChange={(e) => set({ password: e.target.value })} /></label>
@@ -190,13 +189,12 @@ export function VaultPage({ clients }: { clients: string[] }) {
       {data?.access && (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full min-w-[760px] text-sm">
-            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'Accès', 'Adresse', 'Identifiant', 'Mot de passe', ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'Adresse', 'Identifiant', 'Mot de passe', ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c) => (
                 <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30">
                   <td className="px-4 py-2 font-medium">{c.client_name}</td>
-                  <td className="px-4 py-2">{c.label}</td>
                   <td className="max-w-56 truncate px-4 py-2">{c.login_url && <a href={c.login_url} target="_blank" rel="noopener noreferrer" title={c.login_url} className="text-primary hover:underline">{c.login_url.replace(/^https?:\/\//, '')}</a>}</td>
                   <td className="px-4 py-2">{c.username && <button type="button" title="Copier l’identifiant" className="hover:underline" onClick={() => navigator.clipboard.writeText(c.username).then(() => setCopiedId(c.id)).catch(() => setError('Copie refusée par le navigateur.'))}>{c.username}</button>}{copiedId === c.id && <span role="status" className="ml-2 whitespace-nowrap text-xs font-medium text-green-600 dark:text-green-400">✓ Copié dans le presse-papiers</span>}</td>
                   <td className="whitespace-nowrap px-4 py-2"><span className="mr-2 text-muted-foreground">••••••••</span><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setReveal(c)}>Voir</button></td>

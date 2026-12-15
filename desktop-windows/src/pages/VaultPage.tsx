@@ -58,7 +58,7 @@ function RevealDialog({ item, devices, onClose }: { item: Credential; devices: s
     return () => clearTimeout(t)
   }, [secret, left, onClose])
   return (
-    <Dialog title={[item.client_name, item.label].filter(Boolean).join(' · ')} onClose={onClose}>
+    <Dialog title={item.client_name} onClose={onClose}>
       {secret === null ? (<>
         {touch === 'ready' && <div className="row gap8"><span className={touchError ? 'error' : 'muted small'} style={{ flex: 1 }}>{touchError ?? 'Pose ton doigt sur Touch ID, ou saisis ton mot de passe.'}</span>{touchError && <button type="button" className="btn btn-bordered" onClick={askTouch}>Réessayer Touch ID</button>}</div>}
         <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, account_password: p })).password) }} />
@@ -89,7 +89,6 @@ function EditDialog({ initial, clients, onClose, onSaved }: { initial: Credentia
       <form onSubmit={submit} autoComplete="off" className="stack12">
         <Field label={'Client *'}><input className="input" autoFocus required list="vault-clients" value={v.client_name} onChange={(e) => set({ client_name: e.target.value })} /></Field>
         <datalist id="vault-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
-        <Field label={'Nom de l’accès'}><input className="input" placeholder="WordPress, hébergement, FTP…" value={v.label} onChange={(e) => set({ label: e.target.value })} /></Field>
         <Field label={'Adresse de connexion'}><input className="input" placeholder="https://site.fr/wp-admin" value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></Field>
         <Field label={'Identifiant'}><input className="input" autoComplete="off" value={v.username} onChange={(e) => set({ username: e.target.value })} /></Field>
         <Field label={`Mot de passe${v.id ? '' : ' *'}`}><input className="input" type="password" autoComplete="new-password" required={!v.id} placeholder={v.id ? 'Laisser vide pour ne pas le changer' : ''} value={v.password} onChange={(e) => set({ password: e.target.value })} /></Field>
@@ -187,13 +186,12 @@ export default function VaultPage({ clients }: { clients: string[] }) {
       {data?.access && (
         <div className="tasks-table-wrap">
           <table className="tasks-table" style={{ minWidth: 820 }}>
-            <thead><tr>{['Client', 'Accès', 'Adresse', 'Identifiant', 'Mot de passe', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Client', 'Adresse', 'Identifiant', 'Mot de passe', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={5} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c) => (
                 <tr key={c.id}>
                   <td>{c.client_name}</td>
-                  <td>{c.label}</td>
                   <td className="vault-url">{c.login_url && <button type="button" className="link-accent" title={c.login_url} onClick={() => openUrl(c.login_url).catch((e) => setError(message(e)))}>{c.login_url.replace(/^https?:\/\//, '')}</button>}</td>
                   <td>{c.username && <button type="button" title="Copier l’identifiant" className="link-muted" onClick={() => navigator.clipboard.writeText(c.username).then(() => setCopiedId(c.id)).catch(() => setError('Copie refusée.'))}>{c.username}</button>}{copiedId === c.id && <span role="status" className="text-green strong tiny-11" style={{ marginLeft: 8, whiteSpace: "nowrap" }}>✓ Copié dans le presse-papiers</span>}</td>
                   <td style={{ whiteSpace: "nowrap" }}><span className="muted" style={{ marginRight: 8 }}>••••••••</span><button type="button" className="link-accent" onClick={() => setReveal(c)}>Voir</button></td>
