@@ -26,7 +26,7 @@ interface Props {
 export default function ProjectDetail({ project, onExit }: Props) {
   const { version } = useTimer()
   const [branches, setBranches] = useState<Branch[]>([])
-  const [projetsFilter, setProjetsFilter] = useState<'tous' | 'en-cours' | 'termines'>('tous')
+  const [projetsFilter, setProjetsFilter] = useState<'en-cours' | 'termines'>('en-cours')
   const [members, setMembers] = useState<Member[]>([])
   const [allUsers, setAllUsers] = useState<Member[]>([])
   const [taux, setTaux] = useState<number | null>(null)
@@ -184,16 +184,15 @@ export default function ProjectDetail({ project, onExit }: Props) {
         <section className="stack12">
           <div className="row gap8 wrap">
             <SectionLabel>Projets</SectionLabel>
-            {([['tous', 'Tous'], ['en-cours', 'En cours'], ['termines', 'Terminés']] as const).map(([k, label]) => (
+            {([['en-cours', 'En cours'], ['termines', 'Terminés']] as const).map(([k, label]) => (
               <button key={k} className={`filter-pill ${projetsFilter === k ? 'active' : ''}`} onClick={() => setProjetsFilter(k)}>
-                {label} ({k === 'tous' ? branches.length : branches.filter(b => (b.status === 'completed') === (k === 'termines')).length})
+                {label} ({branches.filter(b => (b.status === 'completed') === (k === 'termines')).length})
               </button>
             ))}
           </div>
           <div className="stack10">
-            {[...branches]
-              .filter(b => projetsFilter === 'tous' || (b.status === 'completed') === (projetsFilter === 'termines'))
-              .sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed'))
+            {branches
+              .filter(b => (b.status === 'completed') === (projetsFilter === 'termines'))
               .map((b, idx) => (
               <BranchCard key={b.id} branch={b} colorIndex={idx} taux={taux} onChanged={load} onDetail={() => setDetailBranch(b)} />
             ))}

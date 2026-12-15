@@ -502,7 +502,7 @@ select.input { padding-right: 4px; }
 .branch-history-edit { padding: 6px; border: 1px solid var(--border, #e5e7eb); border-radius: 6px; }
 .branch-history-edit .input { width: auto; }
 
-/* Filtre Tous / En cours / Terminés des projets */
+/* Filtre En cours / Terminés des projets */
 .filter-pill { border: 1px solid var(--border, #e5e7eb); border-radius: 999px; padding: 2px 10px; font-size: 11px; background: transparent; color: var(--muted, #6b7280); cursor: pointer; }
 .filter-pill:hover { color: var(--text, #111827); }
 .filter-pill.active { background: var(--text, #111827); color: var(--surface, #fff); border-color: transparent; }

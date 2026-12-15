@@ -41,7 +41,7 @@ interface ProjectDetailPageProps {
 
 export default async function ProjectDetailPage({ params, searchParams }: ProjectDetailPageProps) {
   const { id: slug } = await params
-  const projetsFilter = (await searchParams)?.projets ?? 'tous'
+  const projetsFilter = (await searchParams)?.projets === 'termines' ? 'termines' : 'en-cours'
   const supabase = await createServerClient()
 
   const projectWithStats = await getProjectWithStats(supabase, slug)
@@ -271,18 +271,17 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Projets</h2>
             <div className="flex gap-1 text-xs">
-              {([['tous', 'Tous'], ['en-cours', 'En cours'], ['termines', 'Terminés']] as const).map(([k, label]) => (
-                <Link key={k} href={k === 'tous' ? `/clients/${project.slug}` : `/clients/${project.slug}?projets=${k}`} scroll={false}
+              {([['en-cours', 'En cours'], ['termines', 'Terminés']] as const).map(([k, label]) => (
+                <Link key={k} href={k === 'en-cours' ? `/clients/${project.slug}` : `/clients/${project.slug}?projets=${k}`} scroll={false}
                   className={`rounded-full border px-2.5 py-0.5 ${projetsFilter === k ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}>
-                  {label} ({k === 'tous' ? branches.length : branches.filter((b) => (b.status === 'completed') === (k === 'termines')).length})
+                  {label} ({branches.filter((b) => (b.status === 'completed') === (k === 'termines')).length})
                 </Link>
               ))}
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[...branches]
-              .filter((b) => projetsFilter === 'tous' || (b.status === 'completed') === (projetsFilter === 'termines'))
-              .sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed'))
+            {branches
+              .filter((b) => (b.status === 'completed') === (projetsFilter === 'termines'))
               .map((branch) => (
               <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} currentUserId={user?.id ?? null} files={filesByBranch.get(branch.id) ?? []} names={authorNames} />
             ))}
