@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { createSign, generateKeyPairSync } from 'node:crypto'
+import { createHash, createSign, generateKeyPairSync } from 'node:crypto'
 import { touchMessage } from '@/lib/vault'
 
 type Row = Record<string, unknown>
@@ -157,6 +157,46 @@ describe('/api/vault', () => {
       expect((await call({ action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) })).status).toBe(403)
       c = await challenge(); h.uid = 'u2'
       expect((await call({ action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) })).status).toBe(403)
+    })
+  })
+  describe.each([['Touch ID', 'ec', 'https://bantime.vercel.app'], ['Windows Hello', 'rsa', 'http://tauri.localhost']] as const)('navigateur : %s', (_, type, site) => {
+    const { privateKey, publicKey } = type === 'ec' ? generateKeyPairSync('ec', { namedCurve: 'P-256' }) : generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const passkey = publicKey.export({ format: 'der', type: 'spki' }).toString('base64url')
+    const sha = (b: string | Buffer) => createHash('sha256').update(b).digest()
+    /** Imite la réponse du navigateur. */
+    const answer = (text: string, o: { origin?: string; rp?: string; flags?: number; type?: string; crossOrigin?: boolean } = {}) => {
+      const client = Buffer.from(JSON.stringify({ type: o.type ?? 'webauthn.get', challenge: Buffer.from(text).toString('base64url'), origin: o.origin ?? site, crossOrigin: o.crossOrigin ?? false }))
+      const auth = Buffer.concat([sha(o.rp ?? new URL(site).hostname), Buffer.from([o.flags ?? 5, 0, 0, 0, 0])])
+      return { client_data: client.toString('base64url'), authenticator_data: auth.toString('base64url'), signature: createSign('sha256').update(Buffer.concat([auth, sha(client)])).sign(privateKey, 'base64url') }
+    }
+    const setup = async () => {
+      await add(); const id = h.db.client_credentials[0].id as string
+      const r = await call({ action: 'add_device', passkey, origin: site, account_password: 'bon' })
+      const ref = { id, device_id: r.body.id }
+      return { id, reveal: async (make: (text: string) => Row) => { const c = (await call({ action: 'touch_challenge', ...ref })).body.challenge; const body = { action: 'touch_reveal', ...ref, challenge: c, ...make(touchMessage(c, id)) }; return { body, res: await call(body) } } }
+    }
+    it('accepte une vraie réponse, une seule fois', async () => {
+      const { reveal } = await setup(); const { body, res } = await reveal((t) => answer(t))
+      expect(res.body).toEqual({ password: 'S3cret!' }); expect((await call(body)).status).toBe(403)
+    })
+    it('activation : exige le mot de passe, une adresse connue et une vraie clé', async () => {
+      const on = (o: Row) => call({ action: 'add_device', passkey, origin: site, account_password: 'bon', ...o })
+      expect((await on({ account_password: 'faux' })).status).toBe(403)
+      expect((await on({ origin: 'https://pirate.fr' })).status).toBe(400)
+      expect((await on({ passkey: 'abc' })).status).toBe(400)
+      expect(h.db.vault_devices ?? []).toHaveLength(0)
+    })
+    it('refuse toute réponse trafiquée', async () => {
+      const { reveal } = await setup(); const no = async (make: (t: string) => Row) => expect((await reveal(make)).res.status).toBe(403)
+      await no(() => answer('autre défi'))
+      await no((t) => answer(t, { origin: 'https://pirate.fr' }))
+      await no((t) => answer(t, { rp: 'pirate.fr' }))
+      await no((t) => answer(t, { flags: 1 })) // présence sans empreinte ni code
+      await no((t) => answer(t, { type: 'webauthn.create' }))
+      await no((t) => answer(t, { crossOrigin: true }))
+      await no((t) => ({ ...answer(t), signature: answer('autre').signature }))
+      await no((t) => ({ signature: answer(t).signature }))
+      expect((await reveal((t) => answer(t))).res.status).toBe(200)
     })
   })
   it('sans VAULT_KEY, rien n’est enregistré', async () => {

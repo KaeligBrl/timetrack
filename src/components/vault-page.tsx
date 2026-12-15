@@ -1,8 +1,9 @@
 'use client'
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedPasskey } from '@/lib/passkey'
 import { EVENT_LABELS, KINDS, searchCredentials, type Credential, type CredentialInput, type Kind, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -12,6 +13,12 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   const data = await res.json().catch(() => ({}))
   if (!res.ok || data.error) throw new Error(data.error ?? `Erreur ${res.status}`)
   return data as T
+}
+
+async function currentUser() {
+  const { data: { session } } = await createBrowserClient().auth.getSession()
+  if (!session) throw new Error('Non connecté')
+  return { id: session.user.id, email: session.user.email ?? 'Sheb’app' }
 }
 
 const EMPTY: CredentialInput = { client_name: '', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
@@ -57,7 +64,19 @@ function PasswordForm({ submitLabel, run, onClose }: { submitLabel: string; run:
   )
 }
 
-function RevealDialog({ item, kind, onClose }: { item: Credential; kind: Kind; onClose: () => void }) {
+function RevealDialog({ item, kind, devices, onClose }: { item: Credential; kind: Kind; devices: string[]; onClose: () => void }) {
+  const [touch, setTouch] = useState(false)
+  const [touchError, setTouchError] = useState<string | null>(null)
+  const asked = useRef(false)
+  const askTouch = useCallback(async () => {
+    setTouchError(null)
+    try {
+      const saved = savedPasskey((await currentUser()).id, devices)
+      setTouch(!!saved)
+      if (saved) setSecret(await revealWithPasskey(call, saved, item.id, kind))
+    } catch (e) { setTouchError(message(e)) }
+  }, [devices, item, kind])
+  useEffect(() => { if (!asked.current) { asked.current = true; askTouch() } }, [askTouch])
   const [secret, setSecret] = useState<string | null>(null)
   const [left, setLeft] = useState(SHOW_SECONDS)
   const [copied, setCopied] = useState<string | null>(null)
@@ -69,9 +88,10 @@ function RevealDialog({ item, kind, onClose }: { item: Credential; kind: Kind; o
   }, [secret, left, onClose])
   return (
     <Dialog title={`${item.client_name} · identifiant ${kind}`} onClose={onClose}>
-      {secret === null ? (
+      {secret === null ? (<>
+        {touch && <div className="flex items-center gap-2 text-sm"><span role={touchError ? 'alert' : undefined} className={`flex-1 ${touchError ? 'text-destructive' : 'text-muted-foreground'}`}>{touchError ?? `Utilise ${passkeyName()}, ou saisis ton mot de passe.`}</span>{touchError && <Button type="button" variant="outline" size="sm" onClick={askTouch}>Réessayer</Button>}</div>}
         <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, account_password: p })).password) }} />
-      ) : (<>
+      </>) : (<>
         <p className="select-all break-all rounded-md border bg-muted px-3 py-2 font-mono">{secret}</p>
         <div className="flex items-center gap-2">
           <span className="flex-1 text-xs text-muted-foreground">{copied ?? `Masqué dans ${left} s`}</span>
@@ -189,6 +209,12 @@ export function VaultPage({ clients }: { clients: string[] }) {
     return () => clearTimeout(t)
   }, [copiedId])
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
+  const [touchOk, setTouchOk] = useState(false)
+  const [touchOn, setTouchOn] = useState(false)
+  const [touchSetup, setTouchSetup] = useState(false)
+  const closeSetup = useCallback(() => setTouchSetup(false), [])
+  useEffect(() => { passkeyAvailable().then(setTouchOk) }, [])
+  useEffect(() => { currentUser().then((u) => setTouchOn(!!savedPasskey(u.id, data?.devices ?? [])), () => undefined) }, [data])
   const closeReveal = useCallback(() => setReveal(null), [])
   const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
   useEffect(() => { load() }, [load])
@@ -201,7 +227,8 @@ export function VaultPage({ clients }: { clients: string[] }) {
         {data?.access && (<>
           <Input aria-label="Rechercher" placeholder="Rechercher un client, un site…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
           <span className="flex-1" />
-          {data.devices.length > 0 && <button type="button" className="text-xs text-muted-foreground hover:underline" title="Retire Touch ID de tous tes Mac ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID partout</button>}
+          {touchOk && !touchOn && <Button type="button" variant="outline" onClick={() => setTouchSetup(true)}>Activer {passkeyName()}</Button>}
+          {data.devices.length > 0 && <button type="button" className="text-xs text-muted-foreground hover:underline" title="Retire Touch ID et Windows Hello de tous tes appareils ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID / Windows Hello partout</button>}
           <Button type="button" variant="outline" onClick={() => setTeam(true)}>{data.is_manager ? 'Accès' : 'Historique'}</Button>
           <Button type="button" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</Button>
         </>)}
@@ -244,7 +271,8 @@ export function VaultPage({ clients }: { clients: string[] }) {
           </table>
         </div>
       )}
-      {reveal && <RevealDialog item={reveal.item} kind={reveal.kind} onClose={closeReveal} />}
+      {touchSetup && <Dialog title={`Activer ${passkeyName()} sur cet appareil`} onClose={closeSetup}><p className="text-sm text-muted-foreground">Ensuite, {passkeyName()} remplacera ton mot de passe pour voir un identifiant, dans ce navigateur.</p><PasswordForm submitLabel="Activer" onClose={closeSetup} run={async (p) => { await enablePasskey(call, await currentUser(), p); closeSetup(); load() }} /></Dialog>}
+      {reveal && <RevealDialog item={reveal.item} kind={reveal.kind} devices={data?.devices ?? []} onClose={closeReveal} />}
       {edit && <EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
       {team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
     </div>

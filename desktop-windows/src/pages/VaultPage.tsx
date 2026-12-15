@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { vaultCall as call } from '../lib/api'
 import { Field, Modal } from '../components/ui'
-import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable } from '../lib/touchid'
+import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable, touchName } from '../lib/touchid'
 import { EVENT_LABELS, KINDS, searchCredentials, type Credential, type CredentialInput, type Kind, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
 
 
@@ -60,7 +60,7 @@ function RevealDialog({ item, kind, devices, onClose }: { item: Credential; kind
   return (
     <Dialog title={`${item.client_name} · identifiant ${kind}`} onClose={onClose}>
       {secret === null ? (<>
-        {touch === 'ready' && <div className="row gap8"><span className={touchError ? 'error' : 'muted small'} style={{ flex: 1 }}>{touchError ?? 'Pose ton doigt sur Touch ID, ou saisis ton mot de passe.'}</span>{touchError && <button type="button" className="btn btn-bordered" onClick={askTouch}>Réessayer Touch ID</button>}</div>}
+        {touch === 'ready' && <div className="row gap8"><span className={touchError ? 'error' : 'muted small'} style={{ flex: 1 }}>{touchError ?? `Utilise ${touchName}, ou saisis ton mot de passe.`}</span>{touchError && <button type="button" className="btn btn-bordered" onClick={askTouch}>Réessayer {touchName}</button>}</div>}
         <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, account_password: p })).password) }} />
       </>) : (<>
         <p className="vault-secret">{secret}</p>
@@ -197,8 +197,8 @@ export default function VaultPage({ clients }: { clients: string[] }) {
         {data?.access && (<>
           <input aria-label="Rechercher" placeholder="Rechercher un client, un site…" value={q} onChange={(e) => setQ(e.target.value)} className="input" style={{ width: 260 }} />
           <span className="spacer" />
-          {touchOk && !touchOn && <button type="button" className="btn btn-bordered" onClick={() => setTouchSetup(true)}>Activer Touch ID</button>}
-          {data.devices.length > 0 && <button type="button" className="link-muted" title="Retire Touch ID de tous tes Mac ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID partout</button>}
+          {touchOk && !touchOn && <button type="button" className="btn btn-bordered" onClick={() => setTouchSetup(true)}>Activer {touchName}</button>}
+          {data.devices.length > 0 && <button type="button" className="link-muted" title="Retire Touch ID et Windows Hello de tous tes appareils ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID / Windows Hello partout</button>}
           <button type="button" className="btn btn-bordered" onClick={() => setTeam(true)}>{data.is_manager ? 'Accès' : 'Historique'}</button>
           <button type="button" className="btn btn-accent" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</button>
         </>)}
@@ -242,7 +242,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
         </div>
       )}
       {reveal && <RevealDialog item={reveal.item} kind={reveal.kind} devices={data?.devices ?? []} onClose={closeReveal} />}
-      {touchSetup && <Dialog title="Activer Touch ID sur ce Mac" onClose={() => setTouchSetup(false)}><p className="muted small">Ensuite, ton empreinte remplacera ton mot de passe pour voir un identifiant.</p><PasswordForm submitLabel="Activer" onClose={() => setTouchSetup(false)} run={async (p) => { await enableTouchId(p); setTouchSetup(false); load() }} /></Dialog>}
+      {touchSetup && <Dialog title={`Activer ${touchName} sur cet ordinateur`} onClose={() => setTouchSetup(false)}><p className="muted small">Ensuite, {touchName} remplacera ton mot de passe pour voir un identifiant.</p><PasswordForm submitLabel="Activer" onClose={() => setTouchSetup(false)} run={async (p) => { await enableTouchId(p); setTouchSetup(false); load() }} /></Dialog>}
       {edit && <EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
       {team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
     </div>

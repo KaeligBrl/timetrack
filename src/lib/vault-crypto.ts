@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createPublicKey, randomBytes, verify } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createPublicKey, randomBytes, verify } from 'node:crypto'
 
 // Serveur uniquement. Format : v1.<iv>.<tag>.<données>, en base64.
 // Le contexte (id de la ligne + champ) est authentifié : un texte chiffré recopié sur une autre ligne est refusé.
@@ -37,4 +37,40 @@ export function isTouchKey(x963: string): boolean {
 }
 export function verifyTouch(x963: string, text: string, signature: string): boolean {
   try { return verify('sha256', Buffer.from(text), touchKey(x963), Buffer.from(signature, 'base64')) } catch { return false }
+}
+
+// ── Touch ID du navigateur et Windows Hello (WebAuthn) ──
+// Enregistré dans la même colonne que les clés Touch ID de l'app : « passkey|<adresse>|<clé publique> ».
+
+/** Le site, et l'app Windows. Une clé créée sur une adresse ne vaut que pour elle. */
+const ORIGINS = ['https://bantime.vercel.app', 'http://tauri.localhost', ...(process.env.NODE_ENV === 'development' ? ['http://localhost:3000'] : [])]
+
+function passkeyKey(spki: string) {
+  const k = createPublicKey({ key: Buffer.from(spki, 'base64url'), format: 'der', type: 'spki' })
+  const d = k.asymmetricKeyDetails
+  const good = k.asymmetricKeyType === 'ec' ? d?.namedCurve === 'prime256v1' : k.asymmetricKeyType === 'rsa' && (d?.modulusLength ?? 0) >= 2048
+  if (!good) throw new Error('Type de clé refusé')
+  return k
+}
+/** Valeur à enregistrer, ou null si l'adresse ou la clé est refusée. */
+export function packPasskey(origin: string, spki: string): string | null {
+  if (!ORIGINS.includes(origin)) return null
+  try { passkeyKey(spki) } catch { return null }
+  return `passkey|${origin}|${spki}`
+}
+export const isPasskey = (stored: string) => stored.startsWith('passkey|')
+
+/** Vérifie la réponse du navigateur : bon défi, bonne adresse, personne vérifiée (empreinte, visage ou code), bonne signature. */
+export function verifyPasskey(stored: string, expected: string, r: { signature: string; authenticatorData: string; clientData: string }): boolean {
+  try {
+    const [, origin, spki] = stored.split('|')
+    if (!ORIGINS.includes(origin)) return false
+    const clientData = Buffer.from(r.clientData, 'base64url'), auth = Buffer.from(r.authenticatorData, 'base64url')
+    const c = JSON.parse(clientData.toString('utf8')) as Record<string, unknown>
+    if (c.type !== 'webauthn.get' || c.origin !== origin || c.crossOrigin === true) return false
+    if (c.challenge !== Buffer.from(expected).toString('base64url')) return false
+    if (auth.length < 37 || !auth.subarray(0, 32).equals(createHash('sha256').update(new URL(origin).hostname).digest())) return false
+    if ((auth[32] & 0b101) !== 0b101) return false // présente ET vérifiée
+    return verify('sha256', Buffer.concat([auth, createHash('sha256').update(clientData).digest()]), passkeyKey(spki), Buffer.from(r.signature, 'base64url'))
+  } catch { return false }
 }

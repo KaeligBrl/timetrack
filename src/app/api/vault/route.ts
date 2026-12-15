@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { decrypt, encrypt, isTouchKey, vaultKey, verifyTouch } from '@/lib/vault-crypto'
+import { decrypt, encrypt, isPasskey, isTouchKey, packPasskey, vaultKey, verifyPasskey, verifyTouch } from '@/lib/vault-crypto'
 import { getCaller } from '@/lib/api-user'
 import { cleanUrl, KINDS, touchMessage, type Kind } from '@/lib/vault'
 
@@ -160,10 +160,11 @@ export async function POST(req: NextRequest) {
         await history('reveal', `${siteName(row)}, identifiant ${asked}`) // avant l'envoi : pas de consultation sans trace
         return json({ password: openPassword(row, asked) })
       }
-      // Touch ID : 1) enregistrement du Mac avec le mot de passe, 2) défi, 3) signature débloquée par l'empreinte
+      // Touch ID et Windows Hello : 1) enregistrement de l'appareil avec le mot de passe, 2) défi, 3) signature débloquée par l'empreinte
       case 'add_device': {
-        const key = text(body.public_key, 200)
-        if (!isTouchKey(key)) throw new Refused('Clé Touch ID invalide.')
+        const native = text(body.public_key, 200)
+        const key = body.passkey ? packPasskey(text(body.origin, 200), text(body.passkey, 2000)) : isTouchKey(native) ? native : null
+        if (!key) throw new Refused('Clé de l’appareil invalide.')
         await confirmPassword(admin, user, body.account_password)
         const device = ok(await admin.from('vault_devices').insert({ user_id: user.id, public_key: key }).select('id').single()) as { id: string }
         return json({ id: device.id })
@@ -175,20 +176,24 @@ export async function POST(req: NextRequest) {
       case 'touch_challenge': {
         const row = await find()
         const device = ok(await admin.from('vault_devices').select('id').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
-        if (!device) throw new Refused('Touch ID n’est plus activé sur ce Mac.', 403)
-        ok(await admin.from('vault_challenges').delete().eq('device_id', device.id)) // un seul défi en attente par Mac
+        if (!device) throw new Refused('Cet appareil n’est plus activé, utilise ton mot de passe.', 403)
+        ok(await admin.from('vault_challenges').delete().eq('device_id', device.id)) // un seul défi en attente par appareil
         const c = ok(await admin.from('vault_challenges').insert({ device_id: device.id, credential_id: row.id, kind: asked, expires_at: new Date(Date.now() + 120_000).toISOString() }).select('id').single()) as { id: string }
         return json({ challenge: c.id })
       }
       case 'touch_reveal': {
         const row = await find()
         const device = ok(await admin.from('vault_devices').select('id, public_key').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
-        if (!device) throw new Refused('Touch ID n’est plus activé sur ce Mac.', 403)
+        if (!device) throw new Refused('Cet appareil n’est plus activé, utilise ton mot de passe.', 403)
         const challenge = text(body.challenge, 50)
         // Supprimé en le lisant : un défi ne sert qu'une fois, même en cas d'échec
         const used = ok(await admin.from('vault_challenges').delete().eq('id', challenge).eq('device_id', device.id).eq('credential_id', row.id)
           .gt('expires_at', new Date().toISOString()).select('id, kind').maybeSingle())
-        if (!used || !verifyTouch(device.public_key, touchMessage(challenge, row.id), text(body.signature, 300))) throw new Refused('Touch ID refusé, utilise ton mot de passe.', 403)
+        const signed = touchMessage(challenge, row.id)
+        const valid = isPasskey(device.public_key)
+          ? verifyPasskey(device.public_key, signed, { signature: text(body.signature, 2000), authenticatorData: text(body.authenticator_data, 4000), clientData: text(body.client_data, 4000) })
+          : verifyTouch(device.public_key, signed, text(body.signature, 300))
+        if (!used || !valid) throw new Refused('Vérification refusée, utilise ton mot de passe.', 403)
         const kind: Kind = used.kind === 'admin' ? 'admin' : 'client' // fixé au moment du défi
         sealed(row, kind)
         await history('reveal_touch', `${siteName(row)}, identifiant ${kind}`)
