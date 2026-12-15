@@ -1,23 +1,50 @@
-// Centre de notifications : commentaires sur mes projets assignés + mentions + mes commentaires traités.
+// Centre de notifications : commentaires sur mes projets assignés + mentions + mes commentaires traités + temps alloué.
 // Copie identique dans desktop-windows (le client Supabase est passé en paramètre).
 
 export type NotifItem = {
   id: string; created_at: string; body: string
   branch_id: string; branch_name: string; project_id: string | null; project_slug: string | null; project_name: string | null
   author_id: string; author: string; mentioned: boolean
-  /** `resolved` : quelqu'un a marqué mon commentaire comme traité (created_at = date du traitement). */
-  kind: 'comment' | 'resolved'
+  /** `resolved` : quelqu'un a marqué mon commentaire comme traité (created_at = date du traitement). `budget` : temps alloué à 80 ou 100 %. */
+  kind: 'comment' | 'resolved' | 'budget'
+  threshold?: number
 }
 
 type Row = Record<string, unknown>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Client = { from: (t: string) => any }
+type Client = { from: (t: string) => any; rpc?: (fn: string) => any }
 
 const nameOf = (p: Row | undefined) =>
   [p?.first_name].filter(Boolean).join(' ') || (p?.full_name as string) || (p?.email as string) || 'Quelqu’un'
 
+const hours = (s: number) => `${(Math.round(s / 360) / 10).toLocaleString('fr-FR')} h`
+export const budgetTitle = (n: { threshold?: number }) => (n.threshold === 100 ? 'Temps alloué atteint' : '80 % du temps alloué')
+export const budgetIcon = (n: { threshold?: number }) => (n.threshold === 100 ? '🔴' : '🟠')
+
+/** Projets assignés ayant atteint 80 % ou 100 % de leur temps (calculé par la base). */
+export async function loadBudgetAlerts(db: Client): Promise<NotifItem[]> {
+  if (!db.rpc) return []
+  const { data } = await db.rpc('get_budget_alerts')
+  return ((data ?? []) as Row[]).map((r) => {
+    const used = Number(r.logged_seconds), total = Number(r.allocated_seconds)
+    return {
+      id: r.id as string, created_at: r.created_at as string,
+      body: `${hours(used)} passées sur ${hours(total)}${r.monthly ? ' ce mois-là' : ''} (${Math.floor((used / total) * 100)} %)`,
+      branch_id: r.branch_id as string, branch_name: r.branch_name as string,
+      project_id: r.project_id as string, project_slug: (r.project_slug as string) ?? null, project_name: r.project_name as string,
+      author_id: '', author: '', mentioned: false, kind: 'budget', threshold: Number(r.threshold),
+    }
+  })
+}
+
 /** Derniers commentaires des autres sur mes projets assignés ou qui me mentionnent (les plus récents d'abord). */
 export async function loadNotifications(db: Client, uid: string, opts: { since?: string; limit?: number } = {}): Promise<NotifItem[]> {
+  const [comments, budget] = await Promise.all([loadComments(db, uid, opts), loadBudgetAlerts(db)])
+  return [...comments, ...budget.filter((n) => !opts.since || n.created_at > opts.since)]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, opts.limit ?? 40)
+}
+
+async function loadComments(db: Client, uid: string, opts: { since?: string; limit?: number }): Promise<NotifItem[]> {
   const { data: assigned } = await db.from('branch_assignments').select('branch_id').eq('user_id', uid)
   // Projets suivis : assignés + ceux où j'ai déjà commenté (pour recevoir les réponses)
   const { data: mine } = await db.from('branch_comments').select('branch_id').eq('user_id', uid)

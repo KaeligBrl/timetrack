@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import * as api from '../lib/api'
-import { ago, emptyState, isUnread, loadNotifState, loadNotifications, markAll, setNotifState, unreadCount, visibleItems, type NotifItem, type NotifState } from '../lib/notifications'
+import { ago, budgetIcon, budgetTitle, emptyState, isUnread, loadNotifState, loadNotifications, markAll, setNotifState, unreadCount, visibleItems, type NotifItem, type NotifState } from '../lib/notifications'
 import { PersonDot } from './ui'
 
 /** Centre de notifications (cloche) : commentaires sur mes projets et mentions, en direct. */
@@ -80,10 +80,10 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
               const isNew = isUnread(n, st)
               return (
                 <div key={n.id} className={`notif-item${isNew ? ' new' : ''}`}>
-                  <button className="notif-main" onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }); if (n.project_id) onOpenProject(n.project_id, n.branch_id, n.id) }}>
-                    <PersonDot id={n.author_id} name={n.author} size={24} />
+                  <button className="notif-main" onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }); if (n.project_id) onOpenProject(n.project_id, n.branch_id, n.kind === 'budget' ? '' : n.id) }}>
+                    {n.kind === 'budget' ? <span style={{ width: 24, textAlign: 'center' }} aria-hidden>{budgetIcon(n)}</span> : <PersonDot id={n.author_id} name={n.author} size={24} />}
                     <span className="stack2 grow min0" style={{ textAlign: 'left' }}>
-                      <span className="tiny-11"><b>{n.author}</b> {n.kind === 'resolved' ? 'a traité ton commentaire ✓' : n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="muted">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
+                      <span className="tiny-11">{n.kind === 'budget' ? <b>{budgetTitle(n)}</b> : <b>{n.author}</b>} {n.kind === 'budget' ? '' : n.kind === 'resolved' ? 'a traité ton commentaire ✓' : n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="muted">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>
                       <span className="tiny-11 muted notif-body">{n.body}</span>
                       <span className="muted" style={{ fontSize: 10 }}>{ago(n.created_at)}</span>
                     </span>

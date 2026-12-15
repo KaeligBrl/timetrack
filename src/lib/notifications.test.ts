@@ -42,4 +42,12 @@ describe('notifications', () => {
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ id: 'c1', kind: 'resolved', author: 'Léa', author_id: 'u2', created_at: '2026-12-15T09:00:00Z' })
   })
+  it('temps alloué : mêlé aux commentaires, et ignoré si la base ne répond pas', async () => {
+    const q: Record<string, unknown> = { then: (r: (v: unknown) => unknown) => r({ data: [] }) }
+    for (const m of ['select', 'eq', 'or', 'neq', 'not', 'gt', 'in', 'order', 'limit']) q[m] = () => q
+    const row = { id: 'a1', created_at: '2026-12-15T09:00:00Z', threshold: 100, logged_seconds: 37800, allocated_seconds: 36000, monthly: false, branch_id: 'b', branch_name: 'Site', project_id: 'p', project_slug: 'client', project_name: 'Client' }
+    const items = await loadNotifications({ from: () => q, rpc: async () => ({ data: [row] }) }, 'me')
+    expect(items[0]).toMatchObject({ kind: 'budget', threshold: 100, body: '10,5 h passées sur 10 h (105 %)' })
+    expect(await loadNotifications({ from: () => q, rpc: async () => ({ data: null, error: {} }) }, 'me')).toEqual([])
+  })
 })

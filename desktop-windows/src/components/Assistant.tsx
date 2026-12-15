@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react'
 import * as api from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { useTimer } from '../lib/timer'
+import { budgetIcon, budgetTitle, loadBudgetAlerts } from '../lib/notifications'
 
 /**
  * Traitements de fond sans interface :
  *  - raccourci global ⌘/Ctrl + ⇧ + Espace : pause / reprise / relance de la dernier projet ;
  *  - rappel quand aucun timer n'a été lancé dans la journée ;
  *  - rappel quand un timer tourne depuis 3 h, 6 h… ;
- *  - alerte quand le projet en cours atteint 80 % puis 100 % de son temps alloué.
+ *  - alerte quand un projet assigné atteint 80 % puis 100 % de son temps alloué.
  */
 export const SHORTCUT = 'CommandOrControl+Shift+Space'
 export const SHORTCUT_LABEL = navigator.platform.toLowerCase().includes('mac') ? '⌘ ⇧ Espace' : 'Ctrl + Maj + Espace'
@@ -132,6 +133,15 @@ export default function Assistant() {
       const now = new Date()
       const today = now.toISOString().slice(0, 10)
 
+      // Temps alloué des projets assignés, même si c'est un collègue qui travaille dessus
+      try {
+        for (const n of await loadBudgetAlerts(supabase)) {
+          if (stopped) return
+          // Au-delà d'un jour : déjà vu ailleurs, le centre de notifications suffit
+          if (now.getTime() - new Date(n.created_at).getTime() < 86400_000 && once(`budget:${n.id}`)) notify(`${budgetIcon(n)} ${budgetTitle(n)}`, `${n.project_name} › ${n.branch_name} : ${n.body}`)
+        }
+      } catch { /* réseau */ }
+
       if (t.active) {
         // Timer long
         const runH = (now.getTime() - new Date(t.active.started_at).getTime()) / 3600_000
@@ -139,18 +149,6 @@ export default function Assistant() {
         if (step >= 3 && once(`long:${t.active.id}:${step}`)) {
           notify(`⏱ Timer actif depuis ${step} h`, `Tu es toujours sur « ${t.active.branch_name} » ?`)
         }
-        // Dépassement
-        try {
-          const u = await api.getBranchUsage(t.active.branch_id)
-          if (u && u.allocated_hours > 0 && !stopped) {
-            const pct = (u.logged_seconds / 3600 / u.allocated_hours) * 100
-            if (pct >= 100 && once(`over100:${t.active.branch_id}`)) {
-              notify('🔴 Temps alloué dépassé', `« ${t.active.branch_name} » (${t.active.project_name}) a atteint ${Math.round(pct)} % de son temps.`)
-            } else if (pct >= 80 && pct < 100 && once(`over80:${t.active.branch_id}`)) {
-              notify('🟠 80 % du temps alloué', `« ${t.active.branch_name} » (${t.active.project_name}) arrive au bout de son budget temps.`)
-            }
-          }
-        } catch { /* réseau */ }
         return
       }
 

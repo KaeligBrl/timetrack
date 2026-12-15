@@ -656,16 +656,6 @@ export async function getMyLoggedSecondsSince(since: Date): Promise<number> {
   return rows.reduce((s, e) => s + (e.ended_at ? durationOf(e) : 0), 0)
 }
 
-export async function getBranchUsage(branchId: string): Promise<{ allocated_hours: number; logged_seconds: number } | null> {
-  const b = check(await supabase.from('branches').select('allocated_hours, allocation_period').eq('id', branchId).maybeSingle()) as Row | null
-  if (!b) return null
-  let q = supabase.from('time_entries').select('started_at, ended_at, duration_seconds').eq('branch_id', branchId)
-  if (b.allocation_period === 'monthly') q = q.gte('started_at', startOfMonth().toISOString())
-  const entries = check(await q) as Row[]
-  const logged = entries.reduce((s, e) => s + (e.ended_at ? durationOf(e) : Math.floor((Date.now() - new Date(e.started_at as string).getTime()) / 1000)), 0)
-  return { allocated_hours: Number(b.allocated_hours ?? 0), logged_seconds: logged }
-}
-
 // ── Tâches (liste Shebam, séparée du timer) ───────────────────────────────────
 
 export interface TaskPerson { id: string; name: string; color: string | null }

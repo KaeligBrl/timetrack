@@ -39,7 +39,7 @@ export default function ProjectDetail({ project, onExit }: Props) {
   const [detailBranch, setDetailBranch] = useState<Branch | null>(null)
   // Arrivée depuis une notification : ouvre la fiche de la tâche concernée
   useEffect(() => {
-    const open = () => { const f = getFocus(); const b = f && branches.find(x => x.id === f.branchId); if (b) setDetailBranch(b) }
+    const open = () => { const f = getFocus(); const b = f && branches.find(x => x.id === f.branchId); if (b) { setDetailBranch(b); if (!f.commentId) setFocus(null) } }
     open()
     window.addEventListener('tt-focus', open)
     return () => window.removeEventListener('tt-focus', open)
