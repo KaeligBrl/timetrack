@@ -1,3 +1,4 @@
+import { MfaSettings } from '@/components/mfa'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
@@ -57,6 +58,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             )}
           </form>
         </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Double authentification</CardTitle><CardDescription>Protège ton compte même si ton mot de passe est volé.</CardDescription></CardHeader>
+        <CardContent><MfaSettings /></CardContent>
       </Card>
       <Card>
         <CardHeader><CardTitle>Sécurité</CardTitle><CardDescription>Modifiez le mot de passe de votre compte.</CardDescription></CardHeader>

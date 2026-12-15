@@ -32,7 +32,7 @@ function from(table: string) {
   })
   return q
 }
-vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ from, auth: { getUser: async (t: string) => (t === 'ok' ? { data: { user: { id: h.uid, email: 'a@b.fr' } }, error: null } : { data: { user: null }, error: { message: 'x' } }) } }) }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ from, auth: { getUser: async (t: string) => (t.startsWith('x.') ? { data: { user: { id: h.uid, email: 'a@b.fr', factors: [{ status: 'verified' }] } }, error: null } : t === 'ok' ? { data: { user: { id: h.uid, email: 'a@b.fr' } }, error: null } : { data: { user: null }, error: { message: 'x' } }) } }) }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { signInWithPassword: h.signIn, signOut: async () => ({}) } }) }))
 import { POST } from './route'
 
@@ -52,6 +52,11 @@ beforeEach(() => {
 
 describe('/api/vault', () => {
   it('refuse sans session valide', async () => { expect((await call({ action: 'list' }, 'faux')).status).toBe(401) })
+  it('double authentification activée : refuse une session sans code', async () => {
+    const jwt = (aal: string) => `x.${Buffer.from(JSON.stringify({ aal })).toString('base64url')}.y`
+    expect((await call({ action: 'list' }, jwt('aal1'))).status).toBe(401)
+    expect((await call({ action: 'list' }, jwt('aal2'))).status).toBe(200)
+  })
   it('une personne non autorisée ne voit et ne fait rien', async () => {
     await add(); h.uid = 'u3'
     expect((await call({ action: 'list' })).body).toEqual({ access: false, is_manager: false, items: [], devices: [] })

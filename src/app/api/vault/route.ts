@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { decrypt, encrypt, isTouchKey, vaultKey, verifyTouch } from '@/lib/vault-crypto'
+import { getCaller } from '@/lib/api-user'
 import { cleanUrl, touchMessage } from '@/lib/vault'
 
 export const runtime = 'nodejs'
@@ -54,11 +55,10 @@ async function confirmPassword(admin: Admin, user: { id: string; email?: string 
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = req.headers.get('Authorization')
-    if (!auth?.startsWith('Bearer ')) throw new Refused('Non connecté', 401)
     const admin = createAdminClient()
-    const { data: { user }, error } = await admin.auth.getUser(auth.slice(7))
-    if (error || !user) throw new Refused('Session invalide, reconnecte-toi.', 401)
+    const caller = await getCaller(admin, req.headers.get('Authorization'))
+    if ('error' in caller) throw new Refused(caller.error, caller.status)
+    const { user } = caller
 
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
     const me = ok(await admin.from('vault_members').select('is_manager').eq('user_id', user.id).maybeSingle()) as { is_manager: boolean } | null

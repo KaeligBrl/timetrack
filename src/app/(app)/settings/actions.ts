@@ -33,11 +33,23 @@ export async function deleteUserAction(formData: FormData) {
   redirect('/settings?team=deleted')
 }
 
+/** Paramètres › Équipe : nomme ou retire un admin (la base vérifie que l'appelant est admin). */
+export async function setAdminAction(userId: string, admin: boolean): Promise<{ error?: string }> {
+  const supabase = await createServerClient()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).rpc('set_admin', { p_user_id: userId, p_admin: admin })
+  if (!error) revalidatePath('/settings')
+  return error ? { error: error.message } : {}
+}
+
 /** Paramètres › Équipe : ajoute un compte (prénom, nom, e-mail, mot de passe). */
 export async function createMemberAction(input: { first_name: string; last_name: string; email: string; password: string }): Promise<{ error?: string }> {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Non connecté' }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: isAdmin } = await (supabase as any).rpc('is_admin')
+  if (isAdmin !== true) return { error: 'Réservé aux admins.' }
   const { createMember } = await import('@/lib/create-member')
   let r: { id?: string; error?: string }
   try { r = await createMember(input) } catch {

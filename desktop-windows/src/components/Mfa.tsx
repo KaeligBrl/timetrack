@@ -1,0 +1,70 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { supabase } from '../lib/supabase'
+import { activeFactor, cleanCode, disableMfa, needsCode, startEnroll, verifyCode } from '../lib/mfa'
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+function CodeForm({ label, run, onCancel }: { label: string; run: (code: string) => Promise<void>; onCancel?: () => void }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setError(null)
+    try { await run(code) } catch (err) { setError(message(err)); setCode(''); setBusy(false) }
+  }
+  return (
+    <form onSubmit={submit} className="stack12">
+      <input className="input" style={{ maxWidth: 170, textAlign: 'center', fontSize: 18, letterSpacing: 4 }} aria-label="Code à 6 chiffres" autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="123456" value={code} onChange={e => setCode(cleanCode(e.target.value))} />
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="row gap8">
+        <button type="submit" className="btn btn-accent" disabled={busy || code.length !== 6}>{busy ? 'Vérification…' : label}</button>
+        {onCancel && <button type="button" className="btn btn-bordered" onClick={onCancel}>Annuler</button>}
+      </div>
+    </form>
+  )
+}
+
+/** N'affiche l'app qu'une fois le code saisi, si la double authentification est activée. */
+export function MfaGate({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<'loading' | 'code' | 'ok'>('loading')
+  useEffect(() => { needsCode(supabase).then(n => setState(n ? 'code' : 'ok')) }, [])
+  if (state === 'loading') return <div className="splash">Chargement…</div>
+  if (state === 'ok') return <>{children}</>
+  return (
+    <div className="login-screen">
+      <div className="login-card stack12">
+        <h3>Vérification</h3>
+        <p className="muted small">Saisis le code à 6 chiffres de ton application d’authentification.</p>
+        <CodeForm label="Valider" run={async c => { await verifyCode(supabase, c); setState('ok') }} />
+        <p className="muted tiny-11">Téléphone perdu ? Demande à un admin de réinitialiser ta double authentification.</p>
+        <button type="button" className="link-muted" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>
+      </div>
+    </div>
+  )
+}
+
+/** Mon profil : activer ou désactiver. */
+export function MfaSettings() {
+  const [on, setOn] = useState<boolean | null>(null)
+  const [setup, setSetup] = useState<{ id: string; qr: string; secret: string } | null>(null)
+  const [disabling, setDisabling] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { activeFactor(supabase).then(f => setOn(!!f), e => setError(message(e))) }, [])
+  return (
+    <fieldset className="group">
+      <h3>Double authentification</h3>
+      {error && <p role="alert" className="error">{error}</p>}
+      {on === null && !error && <p className="muted small">Chargement…</p>}
+      {on === true && !disabling && <div className="row gap12"><span className="text-green strong">✓ Activée</span><button type="button" className="btn btn-bordered btn-small" onClick={() => setDisabling(true)}>Désactiver</button></div>}
+      {on === true && disabling && (<><p className="small">Saisis ton code actuel pour désactiver.</p><CodeForm label="Désactiver" onCancel={() => setDisabling(false)} run={async c => { await disableMfa(supabase, c); setDisabling(false); setOn(false) }} /></>)}
+      {on === false && !setup && (<><p className="muted small">À chaque connexion, un code à 6 chiffres sera demandé en plus du mot de passe.</p><div><button type="button" className="btn btn-accent" onClick={() => { setError(null); startEnroll(supabase).then(setSetup, e => setError(message(e))) }}>Activer</button></div></>)}
+      {on === false && setup && (<>
+        <p className="small">1. Scanne ce code avec ton application d’authentification (Mots de passe d’Apple, Google Authenticator…).<br />2. Saisis le code à 6 chiffres affiché.</p>
+        <img src={setup.qr} alt="QR code à scanner" width={180} height={180} style={{ background: '#fff', padding: 8, borderRadius: 6 }} />
+        <p className="muted tiny-11">Sans appareil photo, saisis cette clé : <code style={{ userSelect: 'all', WebkitUserSelect: 'all', overflowWrap: 'anywhere' }}>{setup.secret}</code></p>
+        <CodeForm label="Activer" onCancel={() => setSetup(null)} run={async c => { await verifyCode(supabase, c, setup.id); setSetup(null); setOn(true) }} />
+      </>)}
+    </fieldset>
+  )
+}

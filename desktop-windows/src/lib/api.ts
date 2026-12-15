@@ -75,6 +75,13 @@ export async function createMember(input: { first_name: string; last_name: strin
   if (!res.ok || body.error) throw new Error(body.error ?? `Erreur ${res.status}`)
 }
 
+export type TeamStatus = { user_id: string; is_admin: boolean; has_mfa: boolean | null }
+export const getTeamStatus = async () => ((await rpcFetch('team_status', {})) ?? []) as TeamStatus[]
+export const setAdmin = (userId: string, admin: boolean) => rpcFetch('set_admin', { p_user_id: userId, p_admin: admin })
+
+/** Téléphone perdu : retire la double authentification d'un collègue (admins). */
+export const resetMfa = (userId: string) => sitePost('/api/admin/reset-mfa', { user_id: userId })
+
 export async function deleteUser(userId: string) {
   await rpcFetch('admin_delete_user', { p_user_id: userId })
 }
@@ -806,11 +813,13 @@ export async function getBranchHistory(branchId: string): Promise<BranchHistoryE
 }
 
 /** Coffre des identifiants : tout passe par le site, la base refuse l'accès direct. */
-export async function vaultCall<T>(body: Record<string, unknown>): Promise<T> {
+export const vaultCall = <T>(body: Record<string, unknown>) => sitePost<T>('/api/vault', body)
+
+async function sitePost<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('Non connecté')
   const { fetch: nativeFetch } = await import('@tauri-apps/plugin-http')
-  const res = await nativeFetch(`${WEB_URL}/api/vault`, {
+  const res = await nativeFetch(`${WEB_URL}${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({})) as { error?: string }

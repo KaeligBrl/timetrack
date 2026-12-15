@@ -1,4 +1,5 @@
 import AccountEditor from '../components/AccountEditor'
+import { MfaSettings } from '../components/Mfa'
 
 export default function ProfilePage({ onSignOut, onProfileSaved }: { onSignOut: () => void; onProfileSaved: () => void }) {
   return (
@@ -9,6 +10,8 @@ export default function ProfilePage({ onSignOut, onProfileSaved }: { onSignOut: 
       </div>
 
       <AccountEditor onSaved={onProfileSaved} />
+
+      <MfaSettings />
 
       <fieldset className="group">
         <h3>Compte</h3>

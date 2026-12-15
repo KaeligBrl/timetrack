@@ -11,6 +11,7 @@ import { SettingsTabs } from './settings-tabs'
 import { setProjectStatusAction } from './actions'
 import { DeleteUserButton } from './delete-user-button'
 import { AddMemberForm } from './add-member-form'
+import { MemberAdmin } from './member-admin'
 
 type ProjectRow = { id: string; name: string; slug: string; status: 'active' | 'archived'; created_by: string }
 type Profile = { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null }
@@ -37,13 +38,18 @@ export default async function SettingsPage() {
   const { data: allProfiles } = await supabase.from('profiles').select('id, first_name, last_name, full_name, email').order('full_name')
   const profiles: Profile[] = (allProfiles ?? []) as Profile[]
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: statusRows } = await (supabase as any).rpc('team_status')
+  const team = new Map(((statusRows ?? []) as { user_id: string; is_admin: boolean; has_mfa: boolean | null }[]).map((r) => [r.user_id, r]))
+  const iAmAdmin = !!team.get(user.id)?.is_admin
+
   const teamContent = (
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Equipe</h2>
         <p className="text-sm text-muted-foreground">Tous les comptes de l&apos;espace de travail.</p>
       </div>
-      <AddMemberForm />
+      {iAmAdmin ? <AddMemberForm /> : <p className="text-sm text-muted-foreground">Seuls les admins peuvent ajouter ou supprimer un compte.</p>}
       <Card>
         <CardContent className="divide-y p-0">
           {profiles.length === 0 && (
@@ -54,6 +60,8 @@ export default async function SettingsPage() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {getDisplayName(profile)}{profile.id === user.id ? ' (vous)' : ''}
+                  {team.get(profile.id)?.is_admin && <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">Admin</span>}
+                  {team.get(profile.id)?.has_mfa && <span className="ml-2 text-xs text-green-700 dark:text-green-400">✓ Double authentification</span>}
                 </p>
                 {profile.email && (
                   <p className="truncate text-xs text-muted-foreground">{profile.email}</p>
@@ -62,8 +70,11 @@ export default async function SettingsPage() {
               {profile.id === user.id && (
                 <Link href="/profile" className="text-sm font-medium underline-offset-4 hover:underline">✎ Modifier</Link>
               )}
-              {profile.id !== user.id && (
-                <DeleteUserButton userId={profile.id} name={getDisplayName(profile)} />
+              {iAmAdmin && profile.id !== user.id && (
+                <span className="flex items-center gap-3">
+                  <MemberAdmin userId={profile.id} isAdmin={!!team.get(profile.id)?.is_admin} hasMfa={!!team.get(profile.id)?.has_mfa} />
+                  <DeleteUserButton userId={profile.id} name={getDisplayName(profile)} />
+                </span>
               )}
             </div>
           ))}

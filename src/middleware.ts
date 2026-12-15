@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { needsCode } from '@/lib/mfa'
 
 /**
  * Middleware: refresh Supabase auth tokens and enforce route protection.
@@ -51,6 +52,17 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
+  }
+
+  // Double authentification activée mais code pas encore saisi : rien d'autre n'est accessible
+  const open = ['/verification', '/auth/', '/mot-de-passe-oublie', '/suivi/', '/api/'].some((p) => pathname.startsWith(p))
+  if (user && !open && (await needsCode(supabase))) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/verification'
+    url.search = pathname === '/login' || pathname === '/' ? '' : `?next=${encodeURIComponent(pathname)}`
+    const redirect = NextResponse.redirect(url)
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c)) // garde la session rafraîchie
+    return redirect
   }
 
   // Redirect authenticated users away from auth pages

@@ -141,6 +141,13 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
     } finally { setAddBusy(false) }
   }
   const [editingSelf, setEditingSelf] = useState(false)
+  const [status, setStatus] = useState<Map<string, api.TeamStatus>>(new Map())
+  const [unlock, setUnlock] = useState<Member | null>(null)
+  const iAmAdmin = !!(me && status.get(me)?.is_admin)
+  async function act(fn: () => Promise<unknown>) {
+    setUnlock(null)
+    try { await fn(); await load() } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -148,6 +155,7 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
     try {
       setUsers(await api.getAllUsers())
       setMe(await api.getUserId())
+      setStatus(new Map((await api.getTeamStatus()).map(s => [s.user_id, s])))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -175,7 +183,7 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
       <div className="team-head">
         <strong className="small">Equipe</strong>
         <div className="spacer" />
-        <button className="btn btn-accent btn-small" onClick={() => { setAdding(!adding); setAddMsg(null) }}>+ Ajouter un compte</button>
+        {iAmAdmin ? <button className="btn btn-accent btn-small" onClick={() => { setAdding(!adding); setAddMsg(null) }}>+ Ajouter un compte</button> : <span className="muted tiny-11">Ajout et suppression réservés aux admins</span>}
         {loading ? <Spinner /> : <button className="icon-btn" title="Rafraîchir" onClick={load}>↻</button>}
       </div>
       {adding && (
@@ -205,13 +213,17 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
               <div className="stack1 grow">
                 <span className="small medium-weight">
                   {displayName(u)} {u.id === me && <span className="muted">(vous)</span>}
+                  {status.get(u.id)?.is_admin && <span className="accent tiny-11"> · Admin</span>}
+                  {status.get(u.id)?.has_mfa && <span className="text-green tiny-11"> · ✓ Double authentification</span>}
                 </span>
                 {u.email && <span className="muted tiny-11">{u.email}</span>}
               </div>
               {u.id === me && (
                 <button className="btn btn-bordered btn-small" onClick={() => setEditingSelf(true)}>✎ Modifier</button>
               )}
-              {u.id !== me && (
+              {iAmAdmin && u.id !== me && <button className="link-muted" onClick={() => act(() => api.setAdmin(u.id, !status.get(u.id)?.is_admin))}>{status.get(u.id)?.is_admin ? 'Retirer admin' : 'Nommer admin'}</button>}
+              {iAmAdmin && u.id !== me && status.get(u.id)?.has_mfa && <button className="link-muted" onClick={() => setUnlock(u)}>Téléphone perdu</button>}
+              {iAmAdmin && u.id !== me && (
                 deletingId === u.id ? <Spinner /> : (
                   <button className="icon-btn" title="Supprimer ce compte" onClick={() => setConfirm(u)}>🗑</button>
                 )
@@ -229,6 +241,15 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
           <AccountEditor onSaved={() => { load(); onProfileSaved?.() }} />
         </div>
       </Modal>
+      <ConfirmDialog
+        open={unlock != null}
+        title="Retirer sa double authentification ?"
+        message={unlock ? `${displayName(unlock)} pourra se connecter avec son seul mot de passe, puis la réactiver sur son nouveau téléphone.` : ''}
+        confirmLabel="Retirer"
+        danger
+        onConfirm={() => unlock && act(() => api.resetMfa(unlock.id))}
+        onCancel={() => setUnlock(null)}
+      />
       <ConfirmDialog
         open={confirm != null}
         title="Supprimer ce compte ?"

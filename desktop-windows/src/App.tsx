@@ -10,6 +10,7 @@ import { displayName } from './lib/types'
 import { Avatar, ColorPalette, Field, Modal, readableOn } from './components/ui'
 import { parseNum, slugify } from './lib/types'
 import Login from './pages/Login'
+import { MfaGate } from './components/Mfa'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
 import ProjectsPage from './pages/ProjectsPage'
@@ -68,9 +69,11 @@ export default function App() {
   if (!session) return <Login />
 
   return (
-    <TimerProvider key={session.user.id}>
-      <MainWindow />
-    </TimerProvider>
+    <MfaGate key={session.user.id}>
+      <TimerProvider>
+        <MainWindow />
+      </TimerProvider>
+    </MfaGate>
   )
 }
 
