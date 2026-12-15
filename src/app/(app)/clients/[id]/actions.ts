@@ -279,22 +279,3 @@ export async function getBranchHistoryAction(branchId: string): Promise<{ entrie
   })
   return { entries, me: user.id }
 }
-
-/** Accompagnement : période en mois (null = projet ponctuel) et date de fin. */
-export async function setRenewalAction(branchId: string, projectSlug: string, months: number | null, due: string | null): Promise<{ error?: string }> {
-  return renewalRpc(projectSlug, 'set_branch_renewal', { p_branch_id: branchId, p_months: months, p_due_date: due })
-}
-
-/** Crée le rendez-vous de bilan avec les personnes assignées. */
-export async function scheduleReviewAction(branchId: string, projectSlug: string, date: string): Promise<{ error?: string }> {
-  return renewalRpc(projectSlug, 'schedule_branch_review', { p_branch_id: branchId, p_date: date })
-}
-
-async function renewalRpc(projectSlug: string, fn: string, args: Record<string, unknown>): Promise<{ error?: string }> {
-  const supabase = await createServerClient()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any).rpc(fn, args)
-  if (error) return { error: error.message }
-  revalidatePath(`/clients/${projectSlug}`)
-  return {}
-}

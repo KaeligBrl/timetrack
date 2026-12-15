@@ -39,11 +39,6 @@ export type Branch = {
   name: string;
   allocated_hours: number;
   allocation_period?: 'total' | 'monthly';
-  due_date?: string | null;
-  /** Accompagnement : durée d'une période en mois ; null = projet ponctuel */
-  renewal_months?: number | null;
-  /** Rendez-vous de bilan reliés */
-  appointments?: { date: string }[];
   created_at: string;
   color: string | null;
   budget_ht: number | null;

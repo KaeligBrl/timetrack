@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentReview, extendDate, remaining, reviewDate } from './renewal'
+import { changePeriod, currentReview, extendDate, remaining, reviewDate, splitAccompaniments, type Accompaniment } from './renewal'
 
 describe('fin d’accompagnement', () => {
   it('prolonge depuis la date de fin, fins de mois comprises', () => {
@@ -26,6 +26,14 @@ describe('fin d’accompagnement', () => {
     expect(currentReview(['2026-12-10'], '2027-01-10', now)).toBe('2026-12-10')
     expect(currentReview(['2026-12-10'], '2027-04-10', now)).toBeNull()
     expect(currentReview(['2026-12-10', '2027-03-10'], '2027-04-10', now)).toBe('2027-03-10')
+  })
+  it('tableau : fin la plus proche d’abord, et durée qui recale la fin automatique', () => {
+    const a = (id: string, end_date: string | null, ended = false) => ({ id, client: null, subject: id, months: 3, end_date, notes: null, ended, member_ids: [], reviews: [] }) as Accompaniment
+    const s = splitAccompaniments([a('x', null), a('y', '2027-05-01'), a('z', '2027-01-01'), a('w', '2026-01-01', true)])
+    expect(s.current.map((r) => r.id)).toEqual(['z', 'y', 'x']); expect(s.ended.map((r) => r.id)).toEqual(['w'])
+    const now = new Date(2026, 11, 15)
+    expect(changePeriod(a('x', '2027-03-15'), 12, now)).toEqual({ months: 12, end_date: '2027-12-15' })
+    expect(changePeriod(a('x', '2027-04-02'), 12, now)).toEqual({ months: 12 })
   })
   it('temps restant', () => {
     const now = new Date(2026, 11, 15, 18)

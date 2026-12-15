@@ -63,3 +63,13 @@ export async function getQuotes(supabase: unknown): Promise<import('@/lib/todo')
   const { data } = await db(supabase).from('quotes').select('id, name, client, status, sent_on, decided_on, notes, created_at')
   return (data ?? []) as import('@/lib/todo').Quote[]
 }
+
+export async function getAccompaniments(supabase: unknown): Promise<import('@/lib/renewal').Accompaniment[]> {
+  const { data } = await db(supabase).from('accompaniments')
+    .select('id, client, subject, months, end_date, notes, ended, accompaniment_members(user_id), appointments(date)')
+  return ((data ?? []) as any[]).map(({ accompaniment_members, appointments, ...r }) => ({
+    ...r,
+    member_ids: ((accompaniment_members ?? []) as { user_id: string }[]).map((m) => m.user_id),
+    reviews: ((appointments ?? []) as { date: string }[]).map((x) => x.date),
+  }))
+}

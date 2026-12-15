@@ -97,13 +97,20 @@ export async function listAction(fd: FormData): Promise<{ error?: string }> {
 const TODO = {
   appointments: ['date', 'time', 'client', 'place', 'subject', 'notes', 'keep_upcoming'],
   quotes: ['name', 'client', 'status', 'sent_on', 'decided_on', 'notes'],
+  accompaniments: ['client', 'subject', 'months', 'end_date', 'notes', 'ended'],
 } as const
 type TodoTable = keyof typeof TODO
 
-/** Crée / modifie / supprime un rendez-vous ou un devis ; « members » = équipe d'un rendez-vous. */
+/** Tables avec une équipe : table des personnes, colonne, fonction qui remplace l'équipe et son paramètre. */
+const MEMBERS: Partial<Record<TodoTable, { table: string; col: string; rpc: string; arg: string }>> = {
+  appointments: { table: 'appointment_members', col: 'appointment_id', rpc: 'set_appointment_members', arg: 'p_appointment' },
+  accompaniments: { table: 'accompaniment_members', col: 'accompaniment_id', rpc: 'set_accompaniment_members', arg: 'p_accompaniment' },
+}
+
+/** Crée / modifie / supprime une ligne ; « members » = équipe ; « review » = rendez-vous de bilan d'un accompagnement. */
 export async function todoAction(fd: FormData): Promise<{ id?: string; error?: string }> {
   const table = fd.get('table') as TodoTable
-  const op = fd.get('op') as 'add' | 'update' | 'delete' | 'members'
+  const op = fd.get('op') as 'add' | 'update' | 'delete' | 'members' | 'review'
   if (!TODO[table]) return { error: 'Table inconnue' }
   const raw = JSON.parse((fd.get('data') as string) || '{}') as Record<string, unknown>
   const data = Object.fromEntries(Object.entries(raw)
@@ -113,18 +120,21 @@ export async function todoAction(fd: FormData): Promise<{ id?: string; error?: s
   const s = await db()
   let error: { message: string } | null = null
   let newId: string | undefined
+  const team = MEMBERS[table]
   if (op === 'add') {
     const r = await s.from(table).insert(data).select('id').single()
     error = r.error; newId = r.data?.id
     const me = raw.member_id as string | undefined
-    if (!error && newId && me && table === 'appointments') await s.from('appointment_members').insert({ appointment_id: newId, user_id: me })
+    if (!error && newId && me && team) await s.from(team.table).insert({ [team.col]: newId, user_id: me })
   } else if (op === 'update') {
     error = (await s.from(table).update(data).eq('id', id)).error
   } else if (op === 'delete') {
     error = (await s.from(table).delete().eq('id', id)).error
-  } else if (op === 'members' && table === 'appointments') {
+  } else if (op === 'members' && team) {
     const ids = (raw.member_ids as string[] | undefined) ?? []
-    error = (await s.rpc('set_appointment_members', { p_appointment: id, p_users: ids })).error
+    error = (await s.rpc(team.rpc, { [team.arg]: id, p_users: ids })).error
+  } else if (op === 'review' && table === 'accompaniments') {
+    error = (await s.rpc('schedule_accompaniment_review', { p_accompaniment: id, p_date: raw.date })).error
   }
   revalidatePath('/taches', 'layout')
   return error ? { error: error.message } : { id: newId }

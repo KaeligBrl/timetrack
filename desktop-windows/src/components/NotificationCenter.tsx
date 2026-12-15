@@ -5,8 +5,8 @@ import { ago, emptyState, isUnread, loadNotifState, loadNotifications, markAll, 
 import { PersonDot } from './ui'
 
 /** Centre de notifications (cloche) : commentaires sur mes projets et mentions, en direct. */
-export default function NotificationCenter({ onOpenProject, updateVersion, updating, onInstall }: {
-  onOpenProject: (projectId: string, branchId: string, commentId: string) => void; updateVersion?: string | null; updating?: boolean; onInstall?: () => void
+export default function NotificationCenter({ onOpenProject, onOpenAccompaniments, updateVersion, updating, onInstall }: {
+  onOpenProject: (projectId: string, branchId: string, commentId: string) => void; onOpenAccompaniments: () => void; updateVersion?: string | null; updating?: boolean; onInstall?: () => void
 }) {
   const [items, setItems] = useState<NotifItem[]>([])
   const [st, setSt] = useState<NotifState>(emptyState())
@@ -80,7 +80,7 @@ export default function NotificationCenter({ onOpenProject, updateVersion, updat
               const isNew = isUnread(n, st)
               return (
                 <div key={n.id} className={`notif-item${isNew ? ' new' : ''}`}>
-                  <button className="notif-main" onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }); if (n.project_id) onOpenProject(n.project_id, n.branch_id, n.kind === 'alert' ? '' : n.id) }}>
+                  <button className="notif-main" onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }); if (n.accompaniment) onOpenAccompaniments(); else if (n.project_id) onOpenProject(n.project_id, n.branch_id, n.kind === 'alert' ? '' : n.id) }}>
                     {n.kind === 'alert' ? <span style={{ width: 24, textAlign: 'center' }} aria-hidden>{n.icon}</span> : <PersonDot id={n.author_id} name={n.author} size={24} />}
                     <span className="stack2 grow min0" style={{ textAlign: 'left' }}>
                       <span className="tiny-11">{n.kind === 'alert' ? <b>{n.title}</b> : <b>{n.author}</b>} {n.kind === 'alert' ? '' : n.kind === 'resolved' ? 'a traité ton commentaire ✓' : n.mentioned ? 't’a mentionné(e)' : 'a commenté'} · <span className="muted">{n.project_name ? `${n.project_name} › ` : ''}{n.branch_name}</span></span>

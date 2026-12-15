@@ -155,7 +155,7 @@ export async function removeProjectMember(
 export async function getBranches(supabase: SupabaseDb, project_id: string): Promise<BranchWithAssignments[]> {
   const { data, error } = await supabase
     .from('branches')
-    .select('*, branch_assignments(user_id, profiles(first_name, last_name, full_name)), appointments(date)')
+    .select('*, branch_assignments(user_id, profiles(first_name, last_name, full_name))')
     .eq('project_id', project_id)
 
   if (error) throw new Error(error.message)

@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase/client'
 
-const TABLES = ['tasks', 'task_members', 'appointments', 'appointment_members', 'quotes', 'task_statuses', 'task_priorities', 'task_clients', 'appointment_places']
+const TABLES = ['tasks', 'task_members', 'appointments', 'appointment_members', 'quotes', 'task_statuses', 'task_priorities', 'task_clients', 'appointment_places', 'accompaniments', 'accompaniment_members']
 
 /** Rafraîchit l'écran To Do dès qu'un collègue modifie quelque chose (Supabase Realtime, repli : toutes les 15 s). */
 export function TodoLive() {

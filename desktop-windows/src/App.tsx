@@ -21,6 +21,7 @@ import TasksPage from './pages/TasksPage'
 import { useTodoLive } from './lib/useTodoLive'
 import TodoPresence from './components/TodoPresence'
 import NotificationCenter from './components/NotificationCenter'
+import AccompanimentsPage from './pages/AccompanimentsPage'
 import { setFocus } from './lib/focus'
 import { loadAvatars } from './lib/avatars'
 import type { PresenceUser } from './lib/avatar'
@@ -44,6 +45,7 @@ type View =
   | { type: 'task-lists' }
   | { type: 'appointments' }
   | { type: 'quotes' }
+  | { type: 'accompaniments' }
   | { type: 'vault' }
   | { type: 'timer' }
   | { type: 'profile' }
@@ -83,7 +85,7 @@ function MainWindow() {
     try { m = localStorage.getItem(MODULE_KEY) } catch { /* */ }
     return m === 'tasks' ? { type: 'tasks' } : m === 'timer' ? { type: 'dashboard' } : { type: 'home' }
   })
-  const tasksMode = view.type === 'tasks' || view.type === 'task-lists' || view.type === 'appointments' || view.type === 'quotes'
+  const tasksMode = view.type === 'tasks' || view.type === 'task-lists' || view.type === 'appointments' || view.type === 'quotes' || view.type === 'accompaniments'
   const [taskNav, setTaskNav] = useState(0)
   const [timerClientsOpen, setTimerClientsOpen] = useState(() => { try { return localStorage.getItem('shebam_timer_clients_open') !== '0' } catch { return true } })
   const toggleTimerClients = () => setTimerClientsOpen(o => { try { localStorage.setItem('shebam_timer_clients_open', o ? '0' : '1') } catch { /* */ } return !o })
@@ -220,6 +222,7 @@ function MainWindow() {
                 <NavItem icon="◉" label="Mes tâches" active={view.type === 'tasks' && !!view.mine} onClick={() => { setTaskNav(n => n + 1); setView({ type: 'tasks', mine: true }) }} />
                 <NavItem icon="◷" label="Rendez-vous" active={view.type === 'appointments'} onClick={() => setView({ type: 'appointments' })} />
                 <NavItem icon="€" label="Devis" active={view.type === 'quotes'} onClick={() => setView({ type: 'quotes' })} />
+                <NavItem icon="↻" label="Accompagnements" active={view.type === 'accompaniments'} onClick={() => setView({ type: 'accompaniments' })} />
               </div>
               <div className="nav-section">
                 <button className="nav-section-title nav-section-toggle" aria-expanded={clientsOpen} onClick={toggleClients}>
@@ -296,7 +299,7 @@ function MainWindow() {
             <Avatar name={userName} size={28} colorIndex={0} hex={userColor} />
             <span className="sidebar-user">{userName}</span>
           </button>
-          <NotificationCenter updateVersion={updateVersion} updating={updating} onInstall={installUpdate} onOpenProject={(id, branchId, commentId) => { const p = projects.find(x => x.id === id); if (p) { setFocus({ branchId, commentId }); try { localStorage.setItem(MODULE_KEY, 'timer') } catch { /* */ } setView(v => v.type === 'project' && v.project.id === p.id ? v : { type: 'project', project: p }) } }} />
+          <NotificationCenter onOpenAccompaniments={() => { try { localStorage.setItem(MODULE_KEY, 'tasks') } catch { /* */ } setView({ type: 'accompaniments' }) }} updateVersion={updateVersion} updating={updating} onInstall={installUpdate} onOpenProject={(id, branchId, commentId) => { const p = projects.find(x => x.id === id); if (p) { setFocus({ branchId, commentId }); try { localStorage.setItem(MODULE_KEY, 'timer') } catch { /* */ } setView(v => v.type === 'project' && v.project.id === p.id ? v : { type: 'project', project: p }) } }} />
           <button className="icon-btn" title="Se déconnecter" onClick={() => { try { localStorage.removeItem(MODULE_KEY) } catch { /* */ } setView({ type: 'home' }); supabase.auth.signOut() }}>⇥</button>
         </div>
         {appVersion && (
@@ -313,13 +316,14 @@ function MainWindow() {
             <h1>Où veux-tu aller ?</h1>
             <div className="home-choice">
               <button className="home-card" onClick={() => goModule('timer')}><span className="big">⏱</span><strong>Timer</strong><span className="muted small">Suivre le temps passé sur les projets clients</span></button>
-              <button className="home-card" onClick={() => goModule('tasks')}><span className="big">✅</span><strong>To Do</strong><span className="muted small">Tâches, rendez-vous et devis de l'équipe</span></button>
+              <button className="home-card" onClick={() => goModule('tasks')}><span className="big">✅</span><strong>To Do</strong><span className="muted small">Tâches, rendez-vous, devis et accompagnements</span></button>
             </div>
           </div>
         )}
         {view.type === 'tasks' && <TasksPage key={`${view.mine ? 'm' : ''}${view.client ?? ''}${taskNav}`} memberId={view.mine ? '__me__' : null} clientId={view.client ?? null} onChanged={loadTaskClients} onOpenLists={() => setView({ type: 'task-lists' })} />}
         {view.type === 'appointments' && <AppointmentsPage />}
         {view.type === 'quotes' && <QuotesPage />}
+        {view.type === 'accompaniments' && <AccompanimentsPage />}
         {view.type === 'vault' && <VaultPage clients={projects.map(p => p.name)} />}
         {view.type === 'task-lists' && <TaskListsPage onBack={() => setView({ type: 'tasks' })} />}
         {view.type === 'dashboard' && (

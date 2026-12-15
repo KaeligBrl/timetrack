@@ -76,7 +76,7 @@ export default async function TacheDetailPage({ params }: Props) {
   // Échéance, notes de session, commentaires (colonnes hors types générés)
   const untyped = supabase as unknown as { from: (t: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
   const [{ data: dueRow }, { data: noteRows }, { data: commentRows }, { data: fileRows }] = await Promise.all([
-    untyped.from('branches').select('due_date, renewal_months').eq('id', tacheId).maybeSingle(),
+    untyped.from('branches').select('due_date').eq('id', tacheId).maybeSingle(),
     untyped.from('time_entries').select('id, note').eq('branch_id', tacheId),
     untyped.from('branch_comments').select('id, user_id, body, created_at, parent_id, edited_at, resolved_at, resolved_by').eq('branch_id', tacheId).order('created_at'),
     untyped.from('branch_files').select('id, branch_id, name, path, size, mime, uploaded_by, created_at').eq('branch_id', tacheId).order('created_at', { ascending: false }),
@@ -108,10 +108,10 @@ export default async function TacheDetailPage({ params }: Props) {
         <form action={setDueDateAction} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <input type="hidden" name="branch_id" value={tacheId} />
           <input type="hidden" name="project_slug" value={projectSlug} />
-          <span className="text-muted-foreground">{dueRow?.renewal_months ? 'Fin de l’accompagnement' : '⚑ Échéance'}</span>
+          <span className="text-muted-foreground">⚑ Échéance</span>
           <Input type="date" name="due_date" defaultValue={dueDate ?? ''} className="h-8 w-40" />
           <Button type="submit" size="sm" variant="outline">Enregistrer</Button>
-          {dueDate && dueDate < today && branch.status !== 'completed' && <span className="rounded bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">{dueRow?.renewal_months ? 'Terminé' : 'En retard'}</span>}
+          {dueDate && dueDate < today && branch.status !== 'completed' && <span className="rounded bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">En retard</span>}
         </form>
       </div>
 

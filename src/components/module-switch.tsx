@@ -41,6 +41,7 @@ export function TasksNav({ clients }: { clients: { name: string; open: number }[
       <Link href="/taches?moi=1" className={linkClass}>Mes tâches</Link>
       <Link href="/taches/rdv" className={linkClass}>Rendez-vous</Link>
       <Link href="/taches/devis" className={linkClass}>Devis</Link>
+      <Link href="/taches/accompagnements" className={linkClass}>Accompagnements</Link>
       <div className="pt-2">
         <button type="button" onClick={toggle} aria-expanded={open}
           className="flex w-full items-center gap-1 px-3 pb-1 text-xs font-semibold text-muted-foreground hover:text-foreground">

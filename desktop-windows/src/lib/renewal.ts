@@ -1,5 +1,21 @@
 // Accompagnements au mois, au trimestre, à l'année. Copie identique dans desktop-windows.
 
+export interface Accompaniment {
+  id: string; client: string | null; subject: string; months: number; end_date: string | null; notes: string | null; ended: boolean
+  member_ids: string[]
+  /** Dates des rendez-vous de bilan reliés */
+  reviews: string[]
+}
+/** Fin la plus proche d'abord ; sans date en dernier. */
+export function splitAccompaniments(list: Accompaniment[]): { current: Accompaniment[]; ended: Accompaniment[] } {
+  const sorted = [...list].sort((a, b) => (a.end_date ?? '9999').localeCompare(b.end_date ?? '9999') || a.subject.localeCompare(b.subject, 'fr'))
+  return { current: sorted.filter((a) => !a.ended), ended: sorted.filter((a) => a.ended).reverse() }
+}
+/** Changer la durée recale la fin, sauf si elle a été choisie à la main. */
+export function changePeriod(a: Accompaniment, months: number, today = new Date()): Partial<Accompaniment> {
+  return !a.end_date || a.end_date === extendDate(null, a.months, today) ? { months, end_date: extendDate(null, months, today) } : { months }
+}
+
 export const PERIODS = [
   { months: 1, label: 'Au mois', extend: 'd’un mois' },
   { months: 3, label: 'Au trimestre', extend: 'd’un trimestre' },

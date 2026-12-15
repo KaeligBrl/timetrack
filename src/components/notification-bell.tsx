@@ -68,7 +68,7 @@ export function NotificationBell() {
             {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Rien pour l’instant.</p>}
             {shown.map((n) => {
               const isNew = isUnread(n, st)
-              const href = n.project_slug ? `/clients/${n.project_slug}/projets/${n.branch_id}${n.kind === 'alert' ? '' : `#comment-${n.id}`}` : '#'
+              const href = n.accompaniment ? '/taches/accompagnements' : n.project_slug ? `/clients/${n.project_slug}/projets/${n.branch_id}${n.kind === 'alert' ? '' : `#comment-${n.id}`}` : '#'
               return (
                 <div key={n.id} className={`group flex gap-2 border-b px-3 py-2 last:border-0 hover:bg-muted ${isNew ? 'bg-primary/5' : ''}`}>
                   <Link href={href} onClick={() => { setOpen(false); if (isNew) setOne(n.id, { read: true }) }} className="flex min-w-0 flex-1 gap-2">

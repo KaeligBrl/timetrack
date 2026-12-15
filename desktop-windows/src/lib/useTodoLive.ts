@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { supabase } from './supabase'
 
-const TABLES = ['tasks', 'task_members', 'appointments', 'appointment_members', 'quotes', 'task_statuses', 'task_priorities', 'task_clients', 'appointment_places']
+const TABLES = ['tasks', 'task_members', 'appointments', 'appointment_members', 'quotes', 'task_statuses', 'task_priorities', 'task_clients', 'appointment_places', 'accompaniments', 'accompaniment_members']
 let seq = 0
 
 /** Recharge l'écran dès qu'un collègue modifie le To Do (Supabase Realtime, repli : toutes les 15 s). */

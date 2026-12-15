@@ -6,6 +6,7 @@ import type {
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
 import { displayName } from './types'
+import type { Accompaniment } from './renewal'
 import { DEFAULT_PLACES, type Appointment, type PlaceOpt, type Quote } from './todo'
 import { DEFAULT_PRIOS, DEFAULT_STATUSES, type ClientOpt, type PrioOpt, type StatusOpt, type Task, type TaskStatus } from './tasks'
 
@@ -216,7 +217,7 @@ export async function unassignUserFromBranch(branchId: string, userId: string) {
 export async function getBranchesWithStats(projectId: string): Promise<Branch[]> {
   const raw = check(await supabase
     .from('branches')
-    .select('id, name, project_id, allocated_hours, allocation_period, color, budget_ht, status, completed_at, due_date, renewal_months, appointments(date), branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
+    .select('id, name, project_id, allocated_hours, allocation_period, color, budget_ht, status, completed_at, due_date, branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
     .eq('project_id', projectId)
     .order('name')) as Row[]
   const ids = raw.map(b => b.id as string)
@@ -241,8 +242,6 @@ export async function getBranchesWithStats(projectId: string): Promise<Branch[]>
     status: (b.status as string) ?? 'active',
     completed_at: (b.completed_at as string | null) ?? null,
     due_date: (b.due_date as string | null) ?? null,
-    renewal_months: (b.renewal_months as number | null) ?? null,
-    review_dates: ((b.appointments as { date: string }[] | null) ?? []).map(a => a.date),
     logged_seconds: secs[b.id as string] ?? 0,
     month_logged_seconds: monthSecs[b.id as string] ?? 0,
     branch_assignments: (b.branch_assignments as BranchAssignment[]) ?? [],
@@ -764,18 +763,21 @@ export async function listQuotes(): Promise<Quote[]> {
 const blankToNull = (o: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? (v.trim() || null) : v]))
 
-export async function addTodo(table: 'appointments' | 'quotes', data: Record<string, unknown>, memberId?: string | null): Promise<string> {
+type TodoTable = 'appointments' | 'quotes' | 'accompaniments'
+
+export async function addTodo(table: TodoTable, data: Record<string, unknown>, memberId?: string | null): Promise<string> {
   const rows = check(await supabase.from(table).insert(blankToNull(data)).select('id')) as { id: string }[]
   const id = rows[0]?.id
+  if (id && memberId && table === 'accompaniments') check(await supabase.from('accompaniment_members').insert({ accompaniment_id: id, user_id: memberId }))
   if (id && memberId && table === 'appointments') check(await supabase.from('appointment_members').insert({ appointment_id: id, user_id: memberId }))
   return id
 }
 
-export async function updateTodo(table: 'appointments' | 'quotes', id: string, patch: Record<string, unknown>) {
+export async function updateTodo(table: TodoTable, id: string, patch: Record<string, unknown>) {
   check(await supabase.from(table).update(blankToNull(patch)).eq('id', id))
 }
 
-export async function deleteTodo(table: 'appointments' | 'quotes', id: string) {
+export async function deleteTodo(table: TodoTable, id: string) {
   check(await supabase.from(table).delete().eq('id', id))
 }
 
@@ -783,13 +785,20 @@ export async function setAppointmentMembers(id: string, ids: string[]) {
   check(await supabase.rpc('set_appointment_members', { p_appointment: id, p_users: ids }))
 }
 
-/** Accompagnement : période en mois (null = projet ponctuel) et date de fin. */
-export const setBranchRenewal = (branchId: string, months: number | null, due: string | null) =>
-  rpcFetch('set_branch_renewal', { p_branch_id: branchId, p_months: months, p_due_date: due })
+export async function listAccompaniments(): Promise<Accompaniment[]> {
+  const rows = check(await supabase.from('accompaniments').select('id, client, subject, months, end_date, notes, ended, accompaniment_members(user_id), appointments(date)')) as Row[]
+  return rows.map(({ accompaniment_members, appointments, ...r }) => ({
+    ...(r as unknown as Accompaniment),
+    member_ids: ((accompaniment_members as { user_id: string }[] | null) ?? []).map(m => m.user_id),
+    reviews: ((appointments as { date: string }[] | null) ?? []).map(a => a.date),
+  }))
+}
+export const setAccompanimentMembers = (id: string, ids: string[]) =>
+  rpcFetch('set_accompaniment_members', { p_accompaniment: id, p_users: ids })
 
-/** Crée le rendez-vous de bilan avec les personnes assignées. */
-export const scheduleReview = (branchId: string, date: string) =>
-  rpcFetch('schedule_branch_review', { p_branch_id: branchId, p_date: date })
+/** Crée le rendez-vous de bilan avec la même équipe. */
+export const scheduleReview = (id: string, date: string) =>
+  rpcFetch('schedule_accompaniment_review', { p_accompaniment: id, p_date: date })
 
 export interface BranchHistoryEntry { id: string; user_id: string; user_name: string; started_at: string; ended_at: string }
 

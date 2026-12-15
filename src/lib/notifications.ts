@@ -10,6 +10,8 @@ export type NotifItem = {
   /** `resolved` : quelqu'un a marqué mon commentaire comme traité (created_at = date du traitement). `alert` : rappel automatique, avec son titre et son icône. */
   kind: 'comment' | 'resolved' | 'alert'
   title?: string; icon?: string
+  /** Ouvre To Do › Accompagnements plutôt qu'un projet. */
+  accompaniment?: boolean
 }
 
 type Row = Record<string, unknown>
@@ -45,8 +47,8 @@ async function loadRenewalAlerts(db: Client): Promise<NotifItem[]> {
   const { data } = await db.rpc('get_renewal_alerts')
   return ((data ?? []) as Row[]).map((r) => {
     const due = r.due_date as string, left = remaining(due)
-    return alertOf(r, left.days < 0 ? 'Accompagnement terminé' : `Accompagnement : fin ${left.label}`, '🔁',
-      left.days < 0 ? `Fini le ${longDate(due)}. Prolonge-le ou termine le projet.` : `Jusqu’au ${longDate(due)}. Pense à le renouveler avec le client.`)
+    return { accompaniment: true, ...alertOf(r, left.days < 0 ? 'Accompagnement terminé' : `Accompagnement : fin ${left.label}`, '🔁',
+      left.days < 0 ? `Fini le ${longDate(due)}. Prolonge-le ou classe-le terminé.` : `Jusqu’au ${longDate(due)}. Pense à le renouveler avec le client.`) }
   })
 }
 
