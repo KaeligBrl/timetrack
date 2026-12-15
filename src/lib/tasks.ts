@@ -47,7 +47,7 @@ export function chipStyle(color: string | null | undefined): { background: strin
 }
 
 /** Pastille d'une personne : fond plein à sa couleur, texte noir ou blanc selon ce qui se lit le mieux. */
-export function personChipStyle(color: string | null | undefined): { background: string; color: string; fontWeight: number; textShadow: string } | undefined {
+export function personChipStyle(color: string | null | undefined): { background: string; color: string; fontWeight: number } | undefined {
   if (!/^#[0-9a-f]{6}$/i.test(color ?? '')) return undefined
   const n = parseInt(color!.slice(1), 16)
   const lin = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
@@ -57,7 +57,6 @@ export function personChipStyle(color: string | null | undefined): { background:
   // Contour léger de la couleur opposée : le prénom reste net même sur les couleurs moyennes (rouge, bleu, vert vif)
   return {
     background: color!, color: dark ? '#111827' : '#ffffff', fontWeight: 600,
-    textShadow: dark ? '0 0 2px rgba(255,255,255,.9), 0 0 1px rgba(255,255,255,.9)' : '0 0 2px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.75)',
   }
 }
 
