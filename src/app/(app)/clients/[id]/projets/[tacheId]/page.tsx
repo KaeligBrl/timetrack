@@ -14,7 +14,6 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getBranchById, getHistory } from '@/lib/queries'
 import { computeBranchStats } from '@/lib/budget'
 import { BranchCommentsInline } from '@/components/branch-comments-inline'
-import { BranchFiles } from '@/components/branch-files'
 import type { BranchFile } from '@/lib/files'
 import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -310,16 +309,6 @@ export default async function TacheDetailPage({ params }: Props) {
           </div>
         </section>
       )}
-
-      {/* Fichiers */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Fichiers ({files.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <BranchFiles branchId={tacheId} files={files} names={Object.fromEntries([...authors].map(([id, a]) => [id, a.name]))} />
-        </CardContent>
-      </Card>
 
       {/* Commentaires */}
       <Card>

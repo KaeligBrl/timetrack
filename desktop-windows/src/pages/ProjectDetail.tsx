@@ -12,6 +12,7 @@ import {
 import ActivityCalendar from '../components/ActivityCalendar'
 import BranchDetailModal from '../components/BranchDetailModal'
 import BranchHistory from '../components/BranchHistory'
+import BranchFiles from '../components/BranchFiles'
 import { getFocus } from '../lib/focus'
 import CommentThread from '../components/CommentThread'
 import { exportProjectPdf } from '../lib/pdf'
@@ -415,6 +416,8 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
           <BranchBudgetRow branch={branch} taux={taux} onChanged={onChanged} />
 
           <BranchHistory branchId={branch.id} onChanged={onChanged} />
+
+          <BranchFilesAccordion branchId={branch.id} />
 
           <div className="divider" />
 
@@ -892,5 +895,20 @@ function ProjectClientBar({ project }: { project: Project }) {
         {err && <p className="error">{err}</p>}
       </div>
     </Card>
+  )
+}
+
+// ── Fichiers (accordéon sur la carte) ────────────────────────────────────────
+
+function BranchFilesAccordion({ branchId }: { branchId: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="stack6">
+      <div className="divider" />
+      <button className="link-muted strong tiny-11" style={{ alignSelf: 'flex-start', textAlign: 'left' }} onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {open ? '▾' : '▸'} Fichiers
+      </button>
+      {open && <BranchFiles branchId={branchId} />}
+    </div>
   )
 }

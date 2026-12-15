@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input'
 import { computeBranchStats } from '@/lib/budget'
 import { formatSeconds } from '@/lib/utils'
 import { BranchHistory } from '@/components/branch-history'
+import { BranchFiles } from '@/components/branch-files'
+import type { BranchFile } from '@/lib/files'
 import { BranchCommentsInline, type InlineComment } from '@/components/branch-comments-inline'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
 import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/clients/[id]/actions'
@@ -28,9 +30,11 @@ interface BranchCardProps {
   canEdit?: boolean
   comments?: InlineComment[]
   currentUserId?: string | null
+  files?: BranchFile[]
+  names?: Record<string, string>
 }
 
-export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [], currentUserId = null }: BranchCardProps) {
+export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [], currentUserId = null, files = [], names = {} }: BranchCardProps) {
   const monthly = branch.allocation_period === 'monthly'
   const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
   const { consumed_pct, remaining_seconds } = computeBranchStats({
@@ -82,6 +86,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
   // ── Budget inline edit ──────────────────────────────────────────────────────
   const [editingBudget, setEditingBudget] = useState(false)
   const [budgetOpen, setBudgetOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
   const [budgetValue, setBudgetValue] = useState(branch.budget_ht?.toString() ?? '')
   const [isSavingBudget, startBudgetTransition] = useTransition()
 
@@ -360,6 +365,14 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
         </div>
 
         <BranchHistory branchId={branch.id} />
+
+        <div className="border-t pt-2 space-y-1.5">
+          <button type="button" onClick={() => setFilesOpen(o => !o)} aria-expanded={filesOpen}
+            className="block text-left text-xs font-medium text-muted-foreground hover:text-foreground">
+            {filesOpen ? '▾' : '▸'} Fichiers · {files.length}
+          </button>
+          {filesOpen && <BranchFiles branchId={branch.id} files={files} names={names} />}
+        </div>
 
         {/* Assignees */}
         {branch.branch_assignments.length > 0 ? (
