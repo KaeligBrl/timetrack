@@ -48,6 +48,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
 export function MfaSettings() {
   const [on, setOn] = useState<boolean | null>(null)
   const [setup, setSetup] = useState<{ id: string; qr: string; secret: string } | null>(null)
+  const [copied, setCopied] = useState(false)
   const [disabling, setDisabling] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { activeFactor(supabase).then(f => setOn(!!f), e => setError(message(e))) }, [])
@@ -58,11 +59,21 @@ export function MfaSettings() {
       {on === null && !error && <p className="muted small">Chargement…</p>}
       {on === true && !disabling && <div className="row gap12"><span className="text-green strong">✓ Activée</span><button type="button" className="btn btn-bordered btn-small" onClick={() => setDisabling(true)}>Désactiver</button></div>}
       {on === true && disabling && (<><p className="small">Saisis ton code actuel pour désactiver.</p><CodeForm label="Désactiver" onCancel={() => setDisabling(false)} run={async c => { await disableMfa(supabase, c); setDisabling(false); setOn(false) }} /></>)}
-      {on === false && !setup && (<><p className="muted small">À chaque connexion, un code à 6 chiffres sera demandé en plus du mot de passe.</p><div><button type="button" className="btn btn-accent" onClick={() => { setError(null); startEnroll(supabase).then(setSetup, e => setError(message(e))) }}>Activer</button></div></>)}
+      {on === false && !setup && (<><p className="muted small">À chaque connexion, un code à 6 chiffres sera demandé en plus du mot de passe.</p><div><button type="button" className="btn btn-accent" onClick={() => { setError(null); setCopied(false); startEnroll(supabase).then(setSetup, e => setError(message(e))) }}>Activer</button></div></>)}
       {on === false && setup && (<>
-        <p className="small">1. Scanne ce code avec ton application d’authentification (Mots de passe d’Apple, Google Authenticator…).<br />2. Saisis le code à 6 chiffres affiché.</p>
+        <p className="small">1. Scanne ce code avec ton application d’authentification (Google Authenticator, Mots de passe d’Apple…).<br />2. Saisis le code à 6 chiffres affiché.</p>
         <img src={setup.qr} alt="QR code à scanner" width={180} height={180} style={{ background: '#fff', padding: 8, borderRadius: 6 }} />
-        <p className="muted tiny-11">Sans appareil photo, saisis cette clé : <code style={{ userSelect: 'all', WebkitUserSelect: 'all', overflowWrap: 'anywhere' }}>{setup.secret}</code></p>
+        <details className="small">
+          <summary className="strong" style={{ cursor: 'pointer' }}>iPhone ou Mac : rien ne se passe après le scan ?</summary>
+          <ol style={{ margin: '8px 0 0', paddingLeft: 18, lineHeight: 1.6 }}>
+            <li>Dans l’app Mots de passe, touche « + » et enregistre ton compte : site <b>bantime.vercel.app</b>, ton e-mail et ton mot de passe. Passe cette étape s’il y est déjà.</li>
+            <li>Ouvre ce compte, touche « Modifier », puis « Configurer un code ».</li>
+            <li>Colle la clé ci-dessous et valide : un code à 6 chiffres s’affiche.</li>
+          </ol>
+        </details>
+        <div className="row gap8 align-center wrap muted small"><span>Clé : <code style={{ userSelect: 'all', WebkitUserSelect: 'all', overflowWrap: 'anywhere' }}>{setup.secret}</code></span>
+          <button type="button" className="btn btn-bordered btn-small" onClick={() => navigator.clipboard.writeText(setup.secret).then(() => setCopied(true), () => setError('Copie refusée : sélectionne la clé.'))}>{copied ? '✓ Copiée' : 'Copier la clé'}</button></div>
+        <p className="muted tiny-11">Garde cet écran ouvert jusqu’à la fin : la clé change si tu recommences.</p>
         <CodeForm label="Activer" onCancel={() => setSetup(null)} run={async c => { await verifyCode(supabase, c, setup.id); setSetup(null); setOn(true) }} />
       </>)}
     </fieldset>

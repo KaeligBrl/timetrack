@@ -37,6 +37,7 @@ export function MfaCodeForm({ to }: { to: string }) {
 export function MfaSettings() {
   const [on, setOn] = useState<boolean | null>(null)
   const [setup, setSetup] = useState<{ id: string; qr: string; secret: string } | null>(null)
+  const [copied, setCopied] = useState(false)
   const [disabling, setDisabling] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { activeFactor(createBrowserClient()).then((f) => setOn(!!f), (e) => setError(message(e))) }, [])
@@ -47,12 +48,22 @@ export function MfaSettings() {
       {on === null && !error && <p className="text-muted-foreground">Chargement…</p>}
       {on === true && !disabling && <div className="flex flex-wrap items-center gap-3"><span className="font-medium text-green-700 dark:text-green-400">✓ Activée</span><Button type="button" variant="outline" size="sm" onClick={() => setDisabling(true)}>Désactiver</Button></div>}
       {on === true && disabling && (<><p>Saisis ton code actuel pour désactiver.</p><CodeForm label="Désactiver" onCancel={() => setDisabling(false)} run={async (c) => { await disableMfa(createBrowserClient(), c); setDisabling(false); setOn(false) }} /></>)}
-      {on === false && !setup && (<><p className="text-muted-foreground">À chaque connexion, un code à 6 chiffres sera demandé en plus du mot de passe.</p><Button type="button" onClick={() => { setError(null); startEnroll(createBrowserClient()).then(setSetup, (e) => setError(message(e))) }}>Activer</Button></>)}
+      {on === false && !setup && (<><p className="text-muted-foreground">À chaque connexion, un code à 6 chiffres sera demandé en plus du mot de passe.</p><Button type="button" onClick={() => { setError(null); setCopied(false); startEnroll(createBrowserClient()).then(setSetup, (e) => setError(message(e))) }}>Activer</Button></>)}
       {on === false && setup && (<>
-        <ol className="list-decimal space-y-1 pl-5"><li>Scanne ce code avec ton application d’authentification (Mots de passe d’Apple, Google Authenticator…).</li><li>Saisis le code à 6 chiffres affiché.</li></ol>
+        <ol className="list-decimal space-y-1 pl-5"><li>Scanne ce code avec ton application d’authentification (Google Authenticator, Mots de passe d’Apple…).</li><li>Saisis le code à 6 chiffres affiché.</li></ol>
         {/* eslint-disable-next-line @next/next/no-img-element -- image générée, pas un fichier */}
         <img src={setup.qr} alt="QR code à scanner" width={180} height={180} className="rounded bg-white p-2" />
-        <p className="text-xs text-muted-foreground">Sans appareil photo, saisis cette clé : <code className="select-all break-all">{setup.secret}</code></p>
+        <details className="rounded-md border px-3 py-2">
+          <summary className="cursor-pointer font-medium">iPhone ou Mac : rien ne se passe après le scan ?</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>Dans l’app Mots de passe, touche « + » et enregistre ton compte : site <b>bantime.vercel.app</b>, ton e-mail et ton mot de passe. Passe cette étape s’il y est déjà.</li>
+            <li>Ouvre ce compte, touche « Modifier », puis « Configurer un code ».</li>
+            <li>Colle la clé ci-dessous et valide : un code à 6 chiffres s’affiche.</li>
+          </ol>
+        </details>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>Clé : <code className="select-all break-all">{setup.secret}</code></span>
+          <Button type="button" variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(setup.secret).then(() => setCopied(true), () => setError('Copie refusée : sélectionne la clé.'))}>{copied ? '✓ Copiée' : 'Copier la clé'}</Button></div>
+        <p className="text-xs text-muted-foreground">Garde cet écran ouvert jusqu’à la fin : la clé change si tu recommences.</p>
         <CodeForm label="Activer" onCancel={() => setSetup(null)} run={async (c) => { await verifyCode(createBrowserClient(), c, setup.id); setSetup(null); setOn(true) }} />
       </>)}
     </div>
