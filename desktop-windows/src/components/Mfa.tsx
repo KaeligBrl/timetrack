@@ -41,7 +41,7 @@ function CodeBoxes({ value, disabled, invalid, onChange }: { value: string; disa
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => { if (!disabled) ref.current?.focus() }, [disabled]) // revient dans le champ après une erreur
   return (
-    <div className={`code-boxes${invalid ? ' invalid' : ''}${disabled ? ' busy' : ''}`}>
+    <div className={`code-boxes${invalid ? ' invalid' : ''}${disabled ? ' busy' : ''}`} aria-busy={disabled}>
       <input ref={ref} aria-label="Code à 6 chiffres" aria-invalid={invalid} inputMode="numeric" autoComplete="one-time-code" disabled={disabled} value={value} onChange={e => onChange(cleanCode(e.target.value))} />
       {Array.from({ length: 6 }, (_, i) => <span key={i} aria-hidden="true" className={`${value[i] ? 'filled' : ''}${i === Math.min(value.length, 5) ? ' next' : ''}`}>{value[i] ?? ''}</span>)}
     </div>
@@ -71,7 +71,7 @@ function CodeScreen({ onOk }: { onOk: () => void }) {
         <p className="muted small">Ouvre ton application d’authentification et saisis le code à 6 chiffres de Sheb’app.</p>
         <CodeBoxes value={code} disabled={busy} invalid={!!error && !code} onChange={v => { setCode(v); if (v) setError(null); check(v) }} />
         {error && <p role="alert" className="error">{error}</p>}
-        <button type="submit" className="btn btn-accent btn-block" disabled={busy || code.length !== 6}>{busy ? 'Vérification…' : 'Valider'}</button>
+        <button type="submit" className="btn btn-accent btn-block" disabled={busy || code.length !== 6}>Valider</button>
         <p className="code-help muted tiny-11">Téléphone perdu ? Demande à un admin de réinitialiser ta double authentification.</p>
         <div className="code-foot muted small">
           {email && <div style={{ overflowWrap: 'anywhere' }}>{email}</div>}
