@@ -69,9 +69,5 @@
   }
 }
 
-/* Code de double authentification : un trait de couleur tourne autour de chaque case pendant la vérification */
-.code-spin { position: relative; isolation: isolate; overflow: hidden; border-color: transparent; }
-.code-spin::before { content: ''; position: absolute; z-index: -2; inset: -50%; background: conic-gradient(hsl(var(--primary) / 0.18) 0 55%, hsl(var(--primary)) 90%, hsl(var(--primary) / 0.18)); animation: code-spin 0.9s linear infinite; }
-.code-spin::after { content: ''; position: absolute; z-index: -1; inset: 2px; border-radius: 6px; background: hsl(var(--card)); }
-@keyframes code-spin { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .code-spin::before { animation: none; background: hsl(var(--primary)); } }
+/* Code de double authentification : couleurs des cases (voir components/code-boxes.css) */
+.otp { --otp-accent: hsl(var(--primary)); --otp-bg: hsl(var(--card)); --otp-line: hsl(var(--input)); --otp-error: hsl(var(--destructive)); }

@@ -1,0 +1,42 @@
+/* Code de double authentification. Fichier identique sur le site et dans l'app ;
+   --otp-accent, --otp-bg, --otp-line et --otp-error viennent de la feuille de style de chacun. */
+.otp { --step: 52px; --w: 44px; --ok: #10B981; position: relative; width: 100%; height: 56px; transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.otp:not([data-phase='input']) { height: 196px; }
+.otp input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; cursor: text; }
+.otp input:disabled { pointer-events: none; }
+.otp-ring { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.otp-box, .otp-done { position: absolute; width: var(--w); height: 56px; margin: -28px 0 0 calc(var(--w) / -2); border: 1px solid var(--otp-line); border-radius: 10px; background: var(--otp-bg); }
+.otp-box {
+  display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; line-height: 1;
+  transform: translate(calc((var(--i) - 2.5) * var(--step) + var(--gap)), 0px) scale(1);
+  transition: transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1), border-color 0.2s, background-color 0.25s, color 0.25s, box-shadow 0.25s, opacity 0.2s;
+}
+.otp-box.filled { border-color: color-mix(in srgb, var(--otp-accent) 50%, transparent); }
+.otp input:focus ~ .otp-ring .otp-box.next { border-color: var(--otp-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--otp-accent) 18%, transparent); }
+.otp[data-invalid] .otp-box { border-color: var(--otp-error); }
+.otp[data-invalid] .otp-ring { animation: otp-shake 0.4s 0.3s; }
+
+/* Vérification : les cases se soulèvent en anneau et tournent */
+.otp:not([data-phase='input']) .otp-box { transform: translate(var(--rx), var(--ry)) scale(0.8); border-color: var(--otp-accent); box-shadow: 0 6px 16px color-mix(in srgb, var(--otp-accent) 22%, transparent); }
+.otp[data-phase='ring'] .otp-ring { animation: otp-turn 1.1s cubic-bezier(0.6, 0, 0.35, 1) 0.35s infinite; }
+
+/* Code bon : tout passe au vert, puis se rejoint au centre */
+.otp[data-phase='ok'] .otp-box, .otp[data-phase='fold'] .otp-box { border-color: var(--ok); color: #fff; background: var(--ok); box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35); }
+.otp[data-phase='fold'] .otp-ring { transform: rotate(150deg); transition: transform 0.4s ease-in; }
+.otp[data-phase='fold'] .otp-box { transform: translate(0px, 0px) scale(0.5); opacity: 0; transition: transform 0.4s ease-in, opacity 0.12s 0.32s; }
+.otp-done { left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; padding: 13px; border-color: var(--ok); border-radius: 14px; background: var(--ok); color: #fff; opacity: 0; transform: scale(0.4); }
+.otp-done path { stroke-dasharray: 22; stroke-dashoffset: 22; }
+.otp[data-phase='fold'] .otp-done { opacity: 1; transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.14), 0 0 36px rgba(16, 185, 129, 0.55); transition: transform 0.35s 0.32s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.1s 0.32s, box-shadow 0.35s 0.4s; }
+.otp[data-phase='fold'] .otp-done path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.25s 0.5s ease-out; }
+.otp-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@keyframes otp-turn { to { transform: rotate(1turn); } }
+@keyframes otp-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@media (max-width: 420px) { .otp { --step: 45px; --w: 38px; } }
+@media (max-width: 345px) { .otp { --step: 38px; --w: 32px; } }
+/* Animations réduites : les cases restent en ligne, à la couleur du compte */
+@media (prefers-reduced-motion: reduce) {
+  .otp, .otp:not([data-phase='input']) { height: 56px; }
+  .otp .otp-ring, .otp .otp-box { animation: none !important; transition: none; }
+  .otp:not([data-phase='input']) .otp-box { transform: translate(calc((var(--i) - 2.5) * var(--step) + var(--gap)), 0px); }
+}

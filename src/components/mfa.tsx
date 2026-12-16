@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
+import { CodeBoxes, useCodeCheck } from '@/components/code-boxes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { activeFactor, cleanCode, disableMfa, startEnroll, verifyCode } from '@/lib/mfa'
@@ -28,41 +29,14 @@ function CodeForm({ label, run, onCancel }: { label: string; run: (code: string)
   )
 }
 
-/** Six cases ; un seul vrai champ par-dessus, pour garder le collage et le remplissage automatique du code. */
-function CodeBoxes({ value, disabled, invalid, onChange }: { value: string; disabled: boolean; invalid: boolean; onChange: (v: string) => void }) {
-  const [focus, setFocus] = useState(false)
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (!disabled) ref.current?.focus() }, [disabled]) // revient dans le champ après une erreur
-  return (
-    <div className="relative">
-      <div aria-hidden="true" className="flex justify-center gap-2">
-        {Array.from({ length: 6 }, (_, i) => {
-          const active = focus && i === Math.min(value.length, 5)
-          return <span key={i} className={`flex h-14 w-11 items-center justify-center rounded-lg border text-2xl font-semibold transition-colors ${i === 3 ? 'ml-3' : ''} ${invalid ? 'border-destructive' : active ? 'border-primary ring-2 ring-ring/30' : value[i] ? 'border-primary/50' : 'border-input'} ${disabled ? 'code-spin' : ''}`}>{value[i] ?? ''}</span>
-        })}
-      </div>
-      <input ref={ref} aria-label="Code à 6 chiffres" aria-invalid={invalid} inputMode="numeric" autoComplete="one-time-code" disabled={disabled} value={value}
-        onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => onChange(cleanCode(e.target.value))} className="absolute inset-0 h-full w-full cursor-text opacity-0" />
-    </div>
-  )
-}
-
 /** Après la connexion : validé tout seul au 6e chiffre. Rechargement complet pour que le serveur lise la nouvelle session. */
 export function MfaCodeForm({ to }: { to: string }) {
-  const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  async function check(c: string) {
-    if (busy || c.length !== 6) return
-    setBusy(true); setError(null)
-    try { await verifyCode(createBrowserClient(), c); window.location.assign(to) } catch (e) { setError(message(e)); setCode(''); setBusy(false) }
-  }
+  const { code, phase, error, busy, change, submit } = useCodeCheck((c) => verifyCode(createBrowserClient(), c), () => window.location.assign(to))
   return (
-    <form onSubmit={(e) => { e.preventDefault(); check(code) }} className="space-y-5">
-      <CodeBoxes value={code} disabled={busy} invalid={!!error && !code} onChange={(v) => { setCode(v); if (v) setError(null); check(v) }} />
+    <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-5">
+      <CodeBoxes value={code} phase={phase} invalid={!!error && !code} onChange={change} />
       {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
       <Button type="submit" className="w-full" disabled={busy || code.length !== 6}>Valider</Button>
-      <span role="status" className="sr-only">{busy ? 'Vérification en cours' : ''}</span>
     </form>
   )
 }

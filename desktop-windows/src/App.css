@@ -529,18 +529,6 @@ select.input { padding-right: 4px; }
 
 /* Code de double authentification, après la connexion */
 .code-card { width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
-.code-boxes { position: relative; display: flex; justify-content: center; gap: 8px; margin: 4px 0; }
-.code-boxes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; }
-.code-boxes span { width: 42px; height: 52px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #CBD2DA; border-radius: 8px; background: var(--surface); font-size: 22px; font-weight: 600; transition: border-color 0.15s; }
-.code-boxes span:nth-of-type(4) { margin-left: 10px; }
-.code-boxes span.filled { border-color: rgba(var(--accent-rgb), 0.5); }
-.code-boxes input:focus ~ span.next { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.15); }
-.code-boxes.invalid span { border-color: var(--red); }
-/* Vérification en cours : un trait de couleur tourne autour de chaque case */
-.code-boxes.busy span { position: relative; isolation: isolate; overflow: hidden; border-color: transparent; }
-.code-boxes.busy span::before { content: ''; position: absolute; z-index: -2; inset: -50%; background: conic-gradient(rgba(var(--accent-rgb), 0.18) 0 55%, var(--accent) 90%, rgba(var(--accent-rgb), 0.18)); animation: code-spin 0.9s linear infinite; }
-.code-boxes.busy span::after { content: ''; position: absolute; z-index: -1; inset: 2px; border-radius: 6px; background: var(--surface); }
-@keyframes code-spin { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .code-boxes.busy span::before { animation: none; background: var(--accent); } }
+.code-card .otp { --step: 49px; --w: 41px; --otp-accent: var(--accent); --otp-bg: var(--surface); --otp-line: #CBD2DA; --otp-error: var(--red); margin: 4px 0; }
 .code-help { background: var(--control); border-radius: 8px; padding: 8px 12px; }
 .code-foot { width: 100%; border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
