@@ -214,9 +214,9 @@ export default function VaultPage({ clients }: { clients: string[] }) {
       {data?.access && (
         <div className="tasks-table-wrap">
           <table className="tasks-table" style={{ minWidth: 900 }}>
-            <thead><tr>{['Client', 'Site', 'Adresse', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Client', 'URL', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={5} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c, i) => {
                 const first = i === 0 || !sameClient(rows[i - 1].client_name, c.client_name)
                 return (
@@ -225,7 +225,6 @@ export default function VaultPage({ clients }: { clients: string[] }) {
                     <div className="strong">{c.client_name}</div>
                     <button type="button" className="link-muted" onClick={() => setEdit({ ...EMPTY, client_name: c.client_name, site_type: nextSiteType(data.items, c.client_name) })}>+ Ajouter un site</button>
                   </>)}</td>
-                  <td>{c.site_type ? <span className={`site-type site-${c.site_type}`}>{siteTypeLabel(c.site_type)}</span> : <span className="muted">—</span>}</td>
                   <td className="vault-url">{c.login_url && <button type="button" className="link-accent" title={c.login_url} onClick={() => openUrl(c.login_url).catch((e) => setError(message(e)))}>{c.login_url.replace(/^https?:\/\//, '')}</button>}</td>
                   {KINDS.map((k) => (
                     <td key={k.key}>
