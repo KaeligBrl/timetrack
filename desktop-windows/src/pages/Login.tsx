@@ -32,7 +32,7 @@ export default function Login() {
 
   return (
     <div className="login-screen">
-      <form className="login-card" onSubmit={submit} style={color ? { '--accent': color, '--accent-fg': readableOn(color) } as CSSProperties : undefined}>
+      <form className="login-card" onSubmit={submit} style={color ? { '--accent': color, '--accent-rgb': [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)).join(', '), '--accent-fg': readableOn(color) } as CSSProperties : undefined}>
         <div className="login-logo">
           <img className="login-logo-icon" src="/icon.png" alt="" />
           <span className="login-logo-text">Sheb’app</span>
