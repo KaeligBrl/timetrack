@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { signIn } from './actions'
+import { accentVars } from '@/lib/accent'
+import { colorFor } from '@/lib/login-color'
 import { passkeyAvailable, passkeyName } from '@/lib/passkey'
 import { loginWithPasskey } from '@/lib/passkey-login'
 import { AuthLogo } from '@/components/auth-logo'
@@ -23,6 +25,17 @@ export function LoginForm({ passkey }: { passkey: boolean }) {
   // Proposé seulement si cet appareil a été activé dans Mon profil
   const [touch, setTouch] = useState<string | null>(null)
   useEffect(() => { if (passkey) passkeyAvailable().then((ok) => { if (ok) setTouch(passkeyName()) }) }, [passkey])
+
+  // Couleur du compte, si cette personne s'est déjà connectée ici
+  const [color, setColor] = useState<string | null>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
+  async function updateColor() {
+    const typed = emailRef.current?.value ?? ''
+    const found = await colorFor(typed)
+    if ((emailRef.current?.value ?? '') === typed) setColor(found) // ignore une réponse dépassée
+  }
+  useEffect(() => { updateColor() }, []) // e-mail déjà rempli par le navigateur
+  const theme = accentVars(color)
 
   async function handleTouch() {
     setError(null)
@@ -60,6 +73,7 @@ export function LoginForm({ passkey }: { passkey: boolean }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      {theme && <style>{`:root, .dark { ${theme} }`}</style>}
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <AuthLogo />
@@ -88,6 +102,8 @@ export function LoginForm({ passkey }: { passkey: boolean }) {
                 name="email"
                 type="email"
                 autoComplete="username"
+                ref={emailRef}
+                onChange={updateColor}
                 required
                 placeholder="vous@exemple.com"
               />
@@ -121,7 +137,7 @@ export function LoginForm({ passkey }: { passkey: boolean }) {
               </p>
             )}
 
-            <Button type="submit" variant={touch ? 'outline' : 'default'} className="w-full" disabled={pending}>
+            <Button type="submit" variant={touch && !color ? 'outline' : 'default'} className="w-full" disabled={pending}>
               {pending ? 'Connexion…' : 'Se connecter'}
             </Button>
           </form>

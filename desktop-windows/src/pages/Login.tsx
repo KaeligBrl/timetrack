@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { readableOn } from '../components/ui'
+import { colorFor } from '../lib/login-color'
 import { supabase } from '../lib/supabase'
 
 /** Connexion seule : les comptes sont créés par l'équipe dans Paramètres. */
@@ -7,6 +9,15 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Couleur du compte, si cette personne s'est déjà connectée sur cet ordinateur
+  const [color, setColor] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    colorFor(email).then(c => { if (live) setColor(c && `#${c.replace('#', '')}`) })
+    return () => { live = false }
+  }, [email])
+  // Oublie la couleur du compte qui vient de se déconnecter
+  useEffect(() => { for (const v of ['--accent', '--accent-rgb', '--accent-fg']) document.documentElement.style.removeProperty(v) }, [])
   const disabled = loading || !email || !password
 
   async function submit(e: React.FormEvent) {
@@ -21,7 +32,7 @@ export default function Login() {
 
   return (
     <div className="login-screen">
-      <form className="login-card" onSubmit={submit}>
+      <form className="login-card" onSubmit={submit} style={color ? { '--accent': color, '--accent-fg': readableOn(color) } as CSSProperties : undefined}>
         <div className="login-logo">
           <img className="login-logo-icon" src="/icon.png" alt="" />
           <span className="login-logo-text">Sheb’app</span>
