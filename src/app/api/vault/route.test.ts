@@ -119,6 +119,12 @@ describe('/api/vault', () => {
     expect(h.db.client_credentials[1].site_type).toBe('ecommerce')
     expect((await call({ action: 'history' })).body.history[1].target).toBe('X (E-commerce, x.fr)')
   })
+  it('e-mail : même mot de passe demandé, et noté à part dans l’historique', async () => {
+    await add(); const id = h.db.client_credentials[0].id
+    expect((await call({ action: 'reveal', id, mail: true, account_password: 'faux' })).status).toBe(403)
+    expect((await call({ action: 'reveal', id, mail: true, account_password: 'bon' })).body.password).toBe('S3cret!')
+    expect((await call({ action: 'history' })).body.history.map((e: Row) => e.action)).toEqual(['create', 'mail'])
+  })
   it('seul le responsable donne l’accès, avec son mot de passe', async () => {
     expect((await call({ action: 'add_member', user_id: 'u3', account_password: 'faux' })).status).toBe(403)
     expect(h.db.vault_members).toHaveLength(2)

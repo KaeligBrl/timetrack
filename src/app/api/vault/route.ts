@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
         const row = await find()
         sealed(row, asked)
         await confirmPassword(admin, user, body.account_password)
-        await history('reveal', `${siteName(row)}, identifiant ${asked}`) // avant l'envoi : pas de consultation sans trace
+        await history(body.mail === true ? 'mail' : 'reveal', `${siteName(row)}, identifiant ${asked}`) // avant l'envoi : pas de consultation sans trace
         return json({ password: openPassword(row, asked) })
       }
       // Touch ID et Windows Hello : 1) enregistrement de l'appareil avec le mot de passe, 2) défi, 3) signature débloquée par l'empreinte
@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
         if (!used || !valid) throw new Refused('Vérification refusée, utilise ton mot de passe.', 403)
         const kind: Kind = used.kind === 'admin' ? 'admin' : 'client' // fixé au moment du défi
         sealed(row, kind)
-        await history('reveal_touch', `${siteName(row)}, identifiant ${kind}`)
+        await history(body.mail === true ? 'mail' : 'reveal_touch', `${siteName(row)}, identifiant ${kind}`)
         return json({ password: openPassword(row, kind) })
       }
       case 'team': case 'add_member': case 'remove_member': {

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { decrypt, encrypt, vaultKey } from './vault-crypto'
 import { sortRowsBy } from './todo'
-import { cleanUrl, nextSiteType, searchCredentials, vaultSortValue, type Credential } from './vault'
+import { accessMail, cleanUrl, nextSiteType, searchCredentials, vaultSortValue, type Credential } from './vault'
 
 const key = randomBytes(32)
 describe('chiffrement du coffre', () => {
@@ -42,6 +42,15 @@ describe('règles du coffre', () => {
     const items = [['1', ''], ['2', 'ecommerce'], ['3', 'vitrine'], ['4', 'ecommerce']].map(([id, site_type]) => ({ id, client_name: id, site_type, login_url: '', username: '', admin_username: '' })) as Credential[]
     const ids = (dir: 'asc' | 'desc') => sortRowsBy(items, { key: 'type', dir }, vaultSortValue).map((x) => x.id)
     expect([ids('asc'), ids('desc')]).toEqual([['3', '2', '4', '1'], ['2', '4', '3', '1']])
+  })
+  it('e-mail au client : accès complets, caractères spéciaux intacts, jamais l’admin ni le mot de passe dans l’objet', () => {
+    const c = { client_name: 'Élan & Co', site_type: 'ecommerce', login_url: 'https://elan.fr/?a=1&b=2', username: 'cli', admin_username: 'root' } as Credential
+    const m = accessMail(c, 'p&s#? %+é')
+    expect(m.subject).toBe('Vos accès à votre site e-commerce - Élan & Co')
+    const u = new URL(m.url); const q = Object.fromEntries(u.search.slice(1).split('&').map((x) => x.split('=').map(decodeURIComponent)))
+    expect(q).toEqual({ subject: m.subject, body: m.body }); expect(u.pathname).toBe('')
+    expect(q.body).toContain('Identifiant : cli\r\nMot de passe : p&s#? %+é\r\n'); expect(q.body).toContain('https://elan.fr/?a=1&b=2')
+    expect(m.body).not.toContain('root'); expect(m.subject).not.toContain('p&s')
   })
   it('recherche sans accents', () => {
     const items = [{ client_name: 'Élan', login_url: 'ftp.elan.fr' }, { client_name: 'Breizh', login_url: '' }].map((x, i) => ({ id: String(i), username: '', updated_at: '', ...x })) as Credential[]

@@ -33,10 +33,10 @@ export async function enableTouchId(accountPassword: string) {
   localStorage.setItem(await storageKey(), JSON.stringify({ device_id: id, blob }))
 }
 
-export async function revealWithTouchId(saved: AnySaved, item: Credential, kind: Kind): Promise<string> {
-  if ('credential' in saved) return revealWithPasskey(vaultCall, saved, item.id, kind)
+export async function revealWithTouchId(saved: AnySaved, item: Credential, kind: Kind, mail = false): Promise<string> {
+  if ('credential' in saved) return revealWithPasskey(vaultCall, saved, item.id, kind, mail)
   const ref = { id: item.id, device_id: saved.device_id }
   const { challenge } = await vaultCall<{ challenge: string }>({ action: 'touch_challenge', kind, ...ref })
-  const signature = await invoke<string>('touch_id_sign', { blob: saved.blob, message: touchMessage(challenge, item.id), reason: `voir le mot de passe ${kind} de ${item.client_name}` })
-  return (await vaultCall<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, signature })).password
+  const signature = await invoke<string>('touch_id_sign', { blob: saved.blob, message: touchMessage(challenge, item.id), reason: `${mail ? 'envoyer' : 'voir'} le mot de passe ${kind} de ${item.client_name}` })
+  return (await vaultCall<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, signature, mail })).password
 }

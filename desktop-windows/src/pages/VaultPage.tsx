@@ -5,7 +5,7 @@ import { Field, Modal } from '../components/ui'
 import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable, touchName } from '../lib/touchid'
 import { sortRowsBy } from '../lib/todo'
 import { SortTh, useColSort } from '../components/TodoCells'
-import { EVENT_LABELS, KINDS, SITE_TYPES, VAULT_COLS, nextSiteType, sameClient, searchCredentials, siteTypeLabel, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
+import { EVENT_LABELS, KINDS, SITE_TYPES, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, siteTypeLabel, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
 
 
 const EMPTY: CredentialInput = { client_name: '', site_type: 'vitrine', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
@@ -38,17 +38,21 @@ function PasswordForm({ submitLabel, run, onClose }: { submitLabel: string; run:
   )
 }
 
-function RevealDialog({ item, kind, devices, onClose }: { item: Credential; kind: Kind; devices: string[]; onClose: () => void }) {
+/** Vérifie la personne, puis montre le mot de passe ou, avec `mail`, ouvre la messagerie. */
+function RevealDialog({ item, kind, mail = false, devices, onClose }: { item: Credential; kind: Kind; mail?: boolean; devices: string[]; onClose: () => void }) {
   const [touch, setTouch] = useState<'loading' | 'ready' | 'off'>('loading')
   const [touchError, setTouchError] = useState<string | null>(null)
+  const [mailError, setMailError] = useState<string | null>(null)
+  const openMail = useCallback((password: string) => { openUrl(accessMail(item, password).url).catch((e) => setMailError(message(e))) }, [item])
+  const got = useCallback((password: string) => { setSecret(password); if (mail) openMail(password) }, [mail, openMail])
   const asked = useRef(false)
   const askTouch = useCallback(async () => {
     const saved = (await touchIdAvailable()) ? await savedTouchId(devices) : null
     setTouch(saved ? 'ready' : 'off')
     if (!saved) return
     setTouchError(null)
-    try { setSecret(await revealWithTouchId(saved, item, kind)) } catch (e) { setTouchError(message(e)) }
-  }, [devices, item, kind])
+    try { got(await revealWithTouchId(saved, item, kind, mail)) } catch (e) { setTouchError(message(e)) }
+  }, [devices, item, kind, mail, got])
   useEffect(() => { if (!asked.current) { asked.current = true; askTouch() } }, [askTouch])
   const [secret, setSecret] = useState<string | null>(null)
   const [left, setLeft] = useState(SHOW_SECONDS)
@@ -60,10 +64,19 @@ function RevealDialog({ item, kind, devices, onClose }: { item: Credential; kind
     return () => clearTimeout(t)
   }, [secret, left, onClose])
   return (
-    <Dialog title={[item.client_name, siteTypeLabel(item.site_type), `identifiant ${kind}`].filter(Boolean).join(' · ')} onClose={onClose}>
+    <Dialog title={[mail ? `Envoyer ses accès à ${item.client_name}` : item.client_name, siteTypeLabel(item.site_type), mail ? '' : `identifiant ${kind}`].filter(Boolean).join(' · ')} onClose={onClose}>
       {secret === null ? (<>
         {touch === 'ready' && <div className="row gap8"><span className={touchError ? 'error' : 'muted small'} style={{ flex: 1 }}>{touchError ?? `Utilise ${touchName}, ou saisis ton mot de passe.`}</span>{touchError && <button type="button" className="btn btn-bordered" onClick={askTouch}>Réessayer {touchName}</button>}</div>}
-        <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, account_password: p })).password) }} />
+        <PasswordForm submitLabel={mail ? 'Préparer l’e-mail' : 'Voir le mot de passe'} onClose={onClose} run={async (p) => { got((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, mail, account_password: p })).password) }} />
+      </>) : mail ? (<>
+        <p className="small">Ta messagerie s’ouvre avec le message prêt. Ajoute l’adresse du client, relis, puis envoie.</p>
+        <p className="muted small">Le mot de passe y est écrit en clair : vérifie bien le destinataire.</p>
+        {mailError && <p role="alert" className="error">{mailError}</p>}
+        <div className="row gap8">
+          <span className="muted small" style={{ flex: 1 }}>{copied ?? 'Rien ne s’ouvre ?'}</span>
+          <button type="button" className="btn btn-bordered" onClick={() => navigator.clipboard.writeText(accessMail(item, secret).body).then(() => setCopied('✓ Message copié'), () => setCopied('Copie refusée'))}>Copier le message</button>
+          <button type="button" className="btn btn-accent" onClick={() => openMail(secret)}>Rouvrir l’e-mail</button>
+        </div>
       </>) : (<>
         <p className="vault-secret">{secret}</p>
         <div className="row gap8">
@@ -177,7 +190,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
   const [data, setData] = useState<VaultList | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const [reveal, setReveal] = useState<{ item: Credential; kind: Kind } | null>(null)
+  const [reveal, setReveal] = useState<{ item: Credential; kind: Kind; mail?: boolean } | null>(null)
   const [edit, setEdit] = useState<CredentialInput | null>(null)
   const [team, setTeam] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -245,6 +258,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
                       <button type="button" className="link-muted text-red" style={{ marginRight: 8 }} onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
                       <button type="button" className="link-muted" onClick={() => setConfirmDel(null)}>Non</button>
                     </>) : (<>
+                      {c.has_client && <button type="button" aria-label={`Envoyer ses accès par e-mail à ${c.client_name}`} title="Envoyer les accès au client par e-mail" className="link-muted" style={{ marginRight: 10, verticalAlign: 'middle' }} onClick={() => setReveal({ item: c, kind: 'client', mail: true })}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg></button>}
                       <button type="button" className="link-muted" style={{ marginRight: 10 }} onClick={() => setEdit({ id: c.id, client_name: c.client_name, site_type: c.site_type, login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}>Modifier</button>
                       <button type="button" aria-label="Supprimer" title="Supprimer" className="link-muted" onClick={() => setConfirmDel(c.id)}>✕</button>
                     </>)}
@@ -256,7 +270,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
           </table>
         </div>
       )}
-      {reveal && <RevealDialog item={reveal.item} kind={reveal.kind} devices={data?.devices ?? []} onClose={closeReveal} />}
+      {reveal && <RevealDialog item={reveal.item} kind={reveal.kind} mail={reveal.mail} devices={data?.devices ?? []} onClose={closeReveal} />}
       {touchSetup && <Dialog title={`Activer ${touchName} sur cet ordinateur`} onClose={() => setTouchSetup(false)}><p className="muted small">Ensuite, {touchName} remplacera ton mot de passe pour voir un identifiant.</p><PasswordForm submitLabel="Activer" onClose={() => setTouchSetup(false)} run={async (p) => { await enableTouchId(p); setTouchSetup(false); load() }} /></Dialog>}
       {edit && <EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
       {team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}

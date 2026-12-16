@@ -20,7 +20,7 @@ export type VaultTeam = { people: VaultPerson[] }
 
 export type VaultEvent = { id: number; user_name: string; action: string; target: string; created_at: string }
 export const EVENT_LABELS: Record<string, string> = {
-  reveal: 'a vu le mot de passe de', reveal_touch: 'a vu (Touch ID ou Windows Hello) le mot de passe de', create: 'a ajouté', update: 'a modifié', delete: 'a supprimé',
+  mail: 'a préparé un e-mail avec le mot de passe de', reveal: 'a vu le mot de passe de', reveal_touch: 'a vu (Touch ID ou Windows Hello) le mot de passe de', create: 'a ajouté', update: 'a modifié', delete: 'a supprimé',
   add_member: 'a donné l’accès à', remove_member: 'a retiré l’accès à',
 }
 
@@ -43,6 +43,18 @@ export const sameClient = (a: string, b: string) => compareClients(a, b) === 0
 /** Type proposé pour un site de plus : celui que le client n'a pas encore. */
 export const nextSiteType = (items: Credential[], client: string): SiteType =>
   SITE_TYPES.find((t) => !items.some((i) => i.site_type === t.key && sameClient(i.client_name, client)))?.key ?? ''
+
+/** E-mail au client avec ses accès : identifiant client seulement, jamais l'admin. Pas de mot de passe dans l'objet. */
+export function accessMail(c: Credential, password: string): { subject: string; body: string; url: string } {
+  const site = c.site_type === 'vitrine' ? 'site vitrine' : c.site_type === 'ecommerce' ? 'site e-commerce' : 'site'
+  const subject = `Vos accès à votre ${site} - ${c.client_name.trim()}`
+  const body = [
+    'Bonjour,', '', `Voici vos accès à votre ${site} :`, '',
+    ...(c.login_url ? [`Adresse de connexion : ${c.login_url}`] : []), ...(c.username ? [`Identifiant : ${c.username}`] : []), `Mot de passe : ${password}`, '',
+    'Par sécurité, nous vous conseillons de changer ce mot de passe dès votre première connexion, puis de supprimer cet e-mail.', '', 'Bien cordialement,',
+  ].join('\r\n')
+  return { subject, body, url: `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` }
+}
 
 /** Colonnes triables du tableau. */
 export type VaultCol = 'client' | 'type' | 'url' | 'username' | 'admin_username'

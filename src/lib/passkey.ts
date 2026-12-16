@@ -60,9 +60,9 @@ export async function enablePasskey(call: Call, user: { id: string; email: strin
   localStorage.setItem(storageKey(user.id), JSON.stringify({ device_id: id, credential }))
 }
 
-export async function revealWithPasskey(call: Call, saved: Saved, itemId: string, kind: Kind): Promise<string> {
+export async function revealWithPasskey(call: Call, saved: Saved, itemId: string, kind: Kind, mail = false): Promise<string> {
   const ref = { id: itemId, device_id: saved.device_id }
   const { challenge } = await call<{ challenge: string }>({ action: 'touch_challenge', kind, ...ref })
   const signed = await signWithPasskey(saved.credential, touchMessage(challenge, itemId))
-  return (await call<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, ...signed })).password
+  return (await call<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, mail, ...signed })).password
 }
