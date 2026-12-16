@@ -1,6 +1,13 @@
 // Types et petites règles du coffre. Copie identique dans desktop-windows.
-export type Credential = { id: string; client_name: string; login_url: string; username: string; admin_username: string; has_client: boolean; has_admin: boolean; updated_at: string }
-export type CredentialInput = { id?: string; client_name: string; login_url: string; username: string; password: string; admin_username: string; admin_password: string }
+/** Type de site ; '' = pas précisé. Un client peut avoir les deux, une ligne par site. */
+export type SiteType = '' | 'vitrine' | 'ecommerce'
+export const SITE_TYPES: { key: Exclude<SiteType, ''>; label: string }[] = [
+  { key: 'vitrine', label: 'Site vitrine' },
+  { key: 'ecommerce', label: 'E-commerce' },
+]
+export const siteTypeLabel = (t: string) => SITE_TYPES.find((x) => x.key === t)?.label ?? ''
+export type Credential = { id: string; client_name: string; site_type: SiteType; login_url: string; username: string; admin_username: string; has_client: boolean; has_admin: boolean; updated_at: string }
+export type CredentialInput = { id?: string; client_name: string; site_type: SiteType; login_url: string; username: string; password: string; admin_username: string; admin_password: string }
 /** Chaque site a deux identifiants : celui du client et celui de l'équipe (admin). */
 export type Kind = 'client' | 'admin'
 export const KINDS: { key: Kind; label: string; user: 'username' | 'admin_username'; pass: 'password' | 'admin_password'; has: 'has_client' | 'has_admin' }[] = [
@@ -30,11 +37,19 @@ export function cleanUrl(raw: string): string | null {
   } catch { return null }
 }
 
-/** Recherche sans accents ni majuscules, puis tri par client. */
+const compareClients = (a: string, b: string) => a.trim().localeCompare(b.trim(), 'fr', { sensitivity: 'base' })
+export const sameClient = (a: string, b: string) => compareClients(a, b) === 0
+
+/** Type proposé pour un site de plus : celui que le client n'a pas encore. */
+export const nextSiteType = (items: Credential[], client: string): SiteType =>
+  SITE_TYPES.find((t) => !items.some((i) => i.site_type === t.key && sameClient(i.client_name, client)))?.key ?? ''
+
+/** Recherche sans accents ni majuscules, puis tri par client (vitrine avant e-commerce). */
 export function searchCredentials(items: Credential[], q: string): Credential[] {
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const words = norm(q).split(/\s+/).filter(Boolean)
+  const rank = (i: Credential) => { const n = SITE_TYPES.findIndex((t) => t.key === i.site_type); return n < 0 ? SITE_TYPES.length : n }
   return items
-    .filter((i) => { const t = norm(`${i.client_name} ${i.login_url} ${i.username} ${i.admin_username}`); return words.every((w) => t.includes(w)) })
-    .sort((a, b) => a.client_name.localeCompare(b.client_name, 'fr') || a.login_url.localeCompare(b.login_url))
+    .filter((i) => { const t = norm(`${i.client_name} ${siteTypeLabel(i.site_type)} ${i.login_url} ${i.username} ${i.admin_username}`); return words.every((w) => t.includes(w)) })
+    .sort((a, b) => compareClients(a.client_name, b.client_name) || rank(a) - rank(b) || a.login_url.localeCompare(b.login_url))
 }

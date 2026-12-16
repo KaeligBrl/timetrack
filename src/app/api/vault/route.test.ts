@@ -110,6 +110,15 @@ describe('/api/vault', () => {
     expect((await see(id, 'admin')).password).toBe('Cli3nt!'); expect((await call({ action: 'list' })).body.items[0].username).toBe('root')
     expect(JSON.stringify(h.db.client_credentials)).not.toMatch(/Adm1n|Cli3nt/)
   })
+  it('type de site : enregistré, contrôlé, et une ancienne app ne l’efface pas', async () => {
+    const site = { action: 'save', client_name: 'X', login_url: 'x.fr', username: 'u', password: 'p' }
+    expect((await call({ ...site, site_type: 'autre' })).status).toBe(400)
+    await call({ ...site, site_type: 'vitrine' }); await call({ ...site, site_type: 'ecommerce' })
+    expect((await call({ action: 'list' })).body.items.map((i: Row) => i.site_type)).toEqual(['vitrine', 'ecommerce'])
+    await call({ ...site, id: h.db.client_credentials[1].id, password: '' })
+    expect(h.db.client_credentials[1].site_type).toBe('ecommerce')
+    expect((await call({ action: 'history' })).body.history[1].target).toBe('X (E-commerce, x.fr)')
+  })
   it('seul le responsable donne l’accès, avec son mot de passe', async () => {
     expect((await call({ action: 'add_member', user_id: 'u3', account_password: 'faux' })).status).toBe(403)
     expect(h.db.vault_members).toHaveLength(2)

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { decrypt, encrypt, vaultKey } from './vault-crypto'
-import { cleanUrl, searchCredentials, type Credential } from './vault'
+import { cleanUrl, nextSiteType, searchCredentials, type Credential } from './vault'
 
 const key = randomBytes(32)
 describe('chiffrement du coffre', () => {
@@ -30,6 +30,12 @@ describe('règles du coffre', () => {
     expect(cleanUrl('site.fr:8443/x')).toBe('https://site.fr:8443/x')
     expect(cleanUrl(' ')).toBe('')
     for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x']) expect(cleanUrl(bad)).toBeNull()
+  })
+  it('un client avec vitrine et e-commerce : regroupés, recherchables, et le type manquant est proposé', () => {
+    const items = [['Élan', 'ecommerce'], ['Breizh', 'ecommerce'], ['elan ', 'vitrine'], ['Élan', '']].map(([client_name, site_type], i) => ({ id: String(i), client_name, site_type, login_url: '', username: '', updated_at: '' })) as Credential[]
+    expect(searchCredentials(items, '').map((x) => x.id)).toEqual(['1', '2', '0', '3'])
+    expect(searchCredentials(items, 'elan commerce').map((x) => x.id)).toEqual(['0'])
+    expect([nextSiteType(items, 'breizh'), nextSiteType(items, 'Élan'), nextSiteType(items, 'Neuf')]).toEqual(['vitrine', '', 'vitrine'])
   })
   it('recherche sans accents', () => {
     const items = [{ client_name: 'Élan', login_url: 'ftp.elan.fr' }, { client_name: 'Breizh', login_url: '' }].map((x, i) => ({ id: String(i), username: '', updated_at: '', ...x })) as Credential[]

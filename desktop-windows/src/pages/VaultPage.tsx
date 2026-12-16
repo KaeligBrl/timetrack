@@ -3,10 +3,10 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { vaultCall as call } from '../lib/api'
 import { Field, Modal } from '../components/ui'
 import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable, touchName } from '../lib/touchid'
-import { EVENT_LABELS, KINDS, searchCredentials, type Credential, type CredentialInput, type Kind, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
+import { EVENT_LABELS, KINDS, SITE_TYPES, nextSiteType, sameClient, searchCredentials, siteTypeLabel, type Credential, type CredentialInput, type Kind, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
 
 
-const EMPTY: CredentialInput = { client_name: '', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
+const EMPTY: CredentialInput = { client_name: '', site_type: 'vitrine', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
 const SHOW_SECONDS = 30
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -58,7 +58,7 @@ function RevealDialog({ item, kind, devices, onClose }: { item: Credential; kind
     return () => clearTimeout(t)
   }, [secret, left, onClose])
   return (
-    <Dialog title={`${item.client_name} · identifiant ${kind}`} onClose={onClose}>
+    <Dialog title={[item.client_name, siteTypeLabel(item.site_type), `identifiant ${kind}`].filter(Boolean).join(' · ')} onClose={onClose}>
       {secret === null ? (<>
         {touch === 'ready' && <div className="row gap8"><span className={touchError ? 'error' : 'muted small'} style={{ flex: 1 }}>{touchError ?? `Utilise ${touchName}, ou saisis ton mot de passe.`}</span>{touchError && <button type="button" className="btn btn-bordered" onClick={askTouch}>Réessayer {touchName}</button>}</div>}
         <PasswordForm submitLabel="Voir le mot de passe" onClose={onClose} run={async (p) => { setSecret((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, account_password: p })).password) }} />
@@ -91,6 +91,11 @@ function EditDialog({ initial, saved, clients, onClose, onSaved }: { initial: Cr
       <form onSubmit={submit} autoComplete="off" className="stack12">
         <Field label={'Client *'}><input className="input" autoFocus required list="vault-clients" value={v.client_name} onChange={(e) => set({ client_name: e.target.value })} /></Field>
         <datalist id="vault-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
+        <Field label="Type de site">
+          <div role="group" aria-label="Type de site" className="segmented segmented-wide">
+            {SITE_TYPES.map((t) => <button key={t.key} type="button" aria-pressed={v.site_type === t.key} className={v.site_type === t.key ? 'on' : ''} onClick={() => set({ site_type: v.site_type === t.key ? '' : t.key })}>{t.label}</button>)}
+          </div>
+        </Field>
         <Field label={'Adresse de connexion'}><input className="input" placeholder="https://site.fr/wp-admin" value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></Field>
         <div role="tablist" className="segmented segmented-wide">
           {KINDS.map((x) => <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} className={tab === x.key ? 'on' : ''} onClick={() => setTab(x.key)}>{x.label}{(v[x.pass] || saved?.[x.has]) && ' ✓'}</button>)}
@@ -208,13 +213,19 @@ export default function VaultPage({ clients }: { clients: string[] }) {
       {data && !data.access && <p className="muted">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
       {data?.access && (
         <div className="tasks-table-wrap">
-          <table className="tasks-table" style={{ minWidth: 820 }}>
-            <thead><tr>{['Client', 'Adresse', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <table className="tasks-table" style={{ minWidth: 900 }}>
+            <thead><tr>{['Client', 'Site', 'Adresse', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={5} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
-              {rows.map((c) => (
+              {rows.length === 0 && <tr><td colSpan={6} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
+              {rows.map((c, i) => {
+                const first = i === 0 || !sameClient(rows[i - 1].client_name, c.client_name)
+                return (
                 <tr key={c.id}>
-                  <td>{c.client_name}</td>
+                  <td>{first && (<>
+                    <div className="strong">{c.client_name}</div>
+                    <button type="button" className="link-muted" onClick={() => setEdit({ ...EMPTY, client_name: c.client_name, site_type: nextSiteType(data.items, c.client_name) })}>+ Ajouter un site</button>
+                  </>)}</td>
+                  <td>{c.site_type ? <span className={`site-type site-${c.site_type}`}>{siteTypeLabel(c.site_type)}</span> : <span className="muted">—</span>}</td>
                   <td className="vault-url">{c.login_url && <button type="button" className="link-accent" title={c.login_url} onClick={() => openUrl(c.login_url).catch((e) => setError(message(e)))}>{c.login_url.replace(/^https?:\/\//, '')}</button>}</td>
                   {KINDS.map((k) => (
                     <td key={k.key}>
@@ -231,12 +242,13 @@ export default function VaultPage({ clients }: { clients: string[] }) {
                       <button type="button" className="link-muted text-red" style={{ marginRight: 8 }} onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
                       <button type="button" className="link-muted" onClick={() => setConfirmDel(null)}>Non</button>
                     </>) : (<>
-                      <button type="button" className="link-muted" style={{ marginRight: 10 }} onClick={() => setEdit({ id: c.id, client_name: c.client_name, login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}>Modifier</button>
+                      <button type="button" className="link-muted" style={{ marginRight: 10 }} onClick={() => setEdit({ id: c.id, client_name: c.client_name, site_type: c.site_type, login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}>Modifier</button>
                       <button type="button" aria-label="Supprimer" title="Supprimer" className="link-muted" onClick={() => setConfirmDel(c.id)}>✕</button>
                     </>)}
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
