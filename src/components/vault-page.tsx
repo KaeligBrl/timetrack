@@ -244,9 +244,9 @@ export function VaultPage({ clients }: { clients: string[] }) {
       {data?.access && (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full min-w-[860px] text-sm">
-            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'URL', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'Type de site', 'URL', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c, i) => {
                 const first = i === 0 || !sameClient(rows[i - 1].client_name, c.client_name)
                 return (
@@ -255,6 +255,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
                     <div>{c.client_name}</div>
                     <button type="button" className="text-xs font-normal text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ ...EMPTY, client_name: c.client_name, site_type: nextSiteType(data.items, c.client_name) })}>+ Ajouter un site</button>
                   </>)}</td>
+                  <td className="whitespace-nowrap px-4 py-2 align-top">{c.site_type ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${c.site_type === 'ecommerce' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'}`}>{siteTypeLabel(c.site_type)}</span> : <span className="text-muted-foreground">—</span>}</td>
                   <td className="max-w-56 truncate px-4 py-2 align-top">{c.login_url && <a href={c.login_url} target="_blank" rel="noopener noreferrer" title={c.login_url} className="text-primary hover:underline">{c.login_url.replace(/^https?:\/\//, '')}</a>}</td>
                   {KINDS.map((k) => (
                     <td key={k.key} className="px-4 py-2 align-top">
