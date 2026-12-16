@@ -44,6 +44,17 @@ export const sameClient = (a: string, b: string) => compareClients(a, b) === 0
 export const nextSiteType = (items: Credential[], client: string): SiteType =>
   SITE_TYPES.find((t) => !items.some((i) => i.site_type === t.key && sameClient(i.client_name, client)))?.key ?? ''
 
+/** Colonnes triables du tableau. */
+export type VaultCol = 'client' | 'type' | 'url' | 'username' | 'admin_username'
+export const VAULT_COLS: [VaultCol, string][] = [['client', 'Client'], ['type', 'Type de site'], ['url', 'URL'], ...KINDS.map((k): [VaultCol, string] => [k.user, k.label])]
+/** Valeur de tri ; type : vitrine puis e-commerce, non précisé en dernier. */
+export function vaultSortValue(c: Credential, col: VaultCol): string | number | null {
+  if (col === 'client') return c.client_name.trim()
+  if (col === 'type') return SITE_TYPES.findIndex((t) => t.key === c.site_type) + 1 || null
+  if (col === 'url') return c.login_url.replace(/^https?:\/\/(www\.)?/i, '')
+  return c[col]
+}
+
 /** Recherche sans accents ni majuscules, puis tri par client (vitrine avant e-commerce). */
 export function searchCredentials(items: Credential[], q: string): Credential[] {
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()

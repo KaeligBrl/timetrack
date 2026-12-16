@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { decrypt, encrypt, vaultKey } from './vault-crypto'
-import { cleanUrl, nextSiteType, searchCredentials, type Credential } from './vault'
+import { sortRowsBy } from './todo'
+import { cleanUrl, nextSiteType, searchCredentials, vaultSortValue, type Credential } from './vault'
 
 const key = randomBytes(32)
 describe('chiffrement du coffre', () => {
@@ -36,6 +37,11 @@ describe('règles du coffre', () => {
     expect(searchCredentials(items, '').map((x) => x.id)).toEqual(['1', '2', '0', '3'])
     expect(searchCredentials(items, 'elan commerce').map((x) => x.id)).toEqual(['0'])
     expect([nextSiteType(items, 'breizh'), nextSiteType(items, 'Élan'), nextSiteType(items, 'Neuf')]).toEqual(['vitrine', '', 'vitrine'])
+  })
+  it('tri par type : vitrine, e-commerce, puis non précisé, dans les deux sens', () => {
+    const items = [['1', ''], ['2', 'ecommerce'], ['3', 'vitrine'], ['4', 'ecommerce']].map(([id, site_type]) => ({ id, client_name: id, site_type, login_url: '', username: '', admin_username: '' })) as Credential[]
+    const ids = (dir: 'asc' | 'desc') => sortRowsBy(items, { key: 'type', dir }, vaultSortValue).map((x) => x.id)
+    expect([ids('asc'), ids('desc')]).toEqual([['3', '2', '4', '1'], ['2', '4', '3', '1']])
   })
   it('recherche sans accents', () => {
     const items = [{ client_name: 'Élan', login_url: 'ftp.elan.fr' }, { client_name: 'Breizh', login_url: '' }].map((x, i) => ({ id: String(i), username: '', updated_at: '', ...x })) as Credential[]

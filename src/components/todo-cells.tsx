@@ -74,10 +74,10 @@ export function fd(table: string, op: string, id: string | null, data: Record<st
 }
 
 /** En-tête de colonne triable (▲ / ▼ / ↕). */
-export function SortTh<K extends string>({ label, k, sort, onSort }: { label: string; k: K; sort: { key: K; dir: 'asc' | 'desc' } | null; onSort: (k: K) => void }) {
+export function SortTh<K extends string>({ label, k, sort, onSort, className = 'px-3' }: { className?: string; label: string; k: K; sort: { key: K; dir: 'asc' | 'desc' } | null; onSort: (k: K) => void }) {
   const on = sort?.key === k
   return (
-    <th className="px-3 py-2 font-medium">
+    <th className={`py-2 font-medium ${className}`} aria-sort={on ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
       <button type="button" onClick={() => onSort(k)} title="Trier (re-cliquer pour inverser, puis revenir à l’ordre par défaut)"
         className={`inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground ${on ? 'text-foreground' : ''}`}>
         {label}<span className={on ? '' : 'opacity-30'}>{on ? (sort!.dir === 'asc' ? '▲' : '▼') : '↕'}</span>

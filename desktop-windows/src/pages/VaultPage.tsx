@@ -3,7 +3,9 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { vaultCall as call } from '../lib/api'
 import { Field, Modal } from '../components/ui'
 import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable, touchName } from '../lib/touchid'
-import { EVENT_LABELS, KINDS, SITE_TYPES, nextSiteType, sameClient, searchCredentials, siteTypeLabel, type Credential, type CredentialInput, type Kind, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
+import { sortRowsBy } from '../lib/todo'
+import { SortTh, useColSort } from '../components/TodoCells'
+import { EVENT_LABELS, KINDS, SITE_TYPES, VAULT_COLS, nextSiteType, sameClient, searchCredentials, siteTypeLabel, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
 
 
 const EMPTY: CredentialInput = { client_name: '', site_type: 'vitrine', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
@@ -193,7 +195,8 @@ export default function VaultPage({ clients }: { clients: string[] }) {
   const closeReveal = useCallback(() => setReveal(null), [])
   const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
   useEffect(() => { load() }, [load])
-  const rows = searchCredentials(data?.items ?? [], q)
+  const [sort, changeSort] = useColSort<VaultCol>('shebapp_vault_sort')
+  const rows = sortRowsBy(searchCredentials(data?.items ?? [], q), sort, vaultSortValue)
 
   return (
     <div className="page stack16">
@@ -214,7 +217,7 @@ export default function VaultPage({ clients }: { clients: string[] }) {
       {data?.access && (
         <div className="tasks-table-wrap">
           <table className="tasks-table" style={{ minWidth: 900 }}>
-            <thead><tr>{['Client', 'Type de site', 'URL', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr>{VAULT_COLS.map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} />)}<th /></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={6} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c, i) => {

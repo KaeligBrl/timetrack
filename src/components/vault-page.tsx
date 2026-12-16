@@ -4,7 +4,9 @@ import { createBrowserClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedPasskey } from '@/lib/passkey'
-import { EVENT_LABELS, KINDS, SITE_TYPES, nextSiteType, sameClient, searchCredentials, siteTypeLabel, type Credential, type CredentialInput, type Kind, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
+import { sortRowsBy } from '@/lib/todo'
+import { SortTh, useColSort } from '@/components/todo-cells'
+import { EVENT_LABELS, KINDS, SITE_TYPES, VAULT_COLS, nextSiteType, sameClient, searchCredentials, siteTypeLabel, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await createBrowserClient().auth.getSession()
@@ -223,7 +225,8 @@ export function VaultPage({ clients }: { clients: string[] }) {
   const closeReveal = useCallback(() => setReveal(null), [])
   const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
   useEffect(() => { load() }, [load])
-  const rows = searchCredentials(data?.items ?? [], q)
+  const [sort, changeSort] = useColSort<VaultCol>('shebapp_vault_sort')
+  const rows = sortRowsBy(searchCredentials(data?.items ?? [], q), sort, vaultSortValue)
 
   return (
     <div className="space-y-4">
@@ -244,7 +247,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
       {data?.access && (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full min-w-[860px] text-sm">
-            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{['Client', 'Type de site', 'URL', ...KINDS.map((k) => k.label), ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{VAULT_COLS.map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} className="px-4" />)}<th /></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c, i) => {
