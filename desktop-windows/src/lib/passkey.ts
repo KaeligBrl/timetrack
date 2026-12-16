@@ -27,10 +27,11 @@ function explain(e: unknown): never {
   throw e
 }
 
-export async function enablePasskey(call: Call, user: { id: string; email: string }, accountPassword: string): Promise<void> {
+/** Crée une clé sur cet appareil. `handle` distingue coffre et connexion : le même remplacerait l'autre clé. */
+export async function createPasskey(handle: string, name: string): Promise<{ credential: string; publicKey: string }> {
   const cred = (await navigator.credentials.create({ publicKey: {
     rp: { name: 'Sheb’app', id: location.hostname },
-    user: { id: new TextEncoder().encode(user.id), name: user.email, displayName: user.email },
+    user: { id: new TextEncoder().encode(handle), name, displayName: name },
     challenge: crypto.getRandomValues(new Uint8Array(32)),
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
@@ -38,19 +39,30 @@ export async function enablePasskey(call: Call, user: { id: string; email: strin
   } }).catch(explain)) as PublicKeyCredential | null
   const key = (cred?.response as AuthenticatorAttestationResponse | undefined)?.getPublicKey?.()
   if (!cred || !key) throw new Error(`Ce navigateur ne permet pas d’utiliser ${passkeyName()}.`)
-  const { id } = await call<{ id: string }>({ action: 'add_device', passkey: b64url(key), origin: location.origin, account_password: accountPassword })
-  localStorage.setItem(storageKey(user.id), JSON.stringify({ device_id: id, credential: cred.id }))
+  return { credential: cred.id, publicKey: b64url(key) }
+}
+
+/** Signe un texte après empreinte, visage ou code de l'appareil. */
+export async function signWithPasskey(credential: string, text: string) {
+  const cred = (await navigator.credentials.get({ publicKey: {
+    rpId: location.hostname, userVerification: 'required', timeout: 60_000,
+    challenge: new TextEncoder().encode(text),
+    allowCredentials: [{ type: 'public-key', id: bytes(credential), transports: ['internal'] }],
+  } }).catch(explain)) as PublicKeyCredential | null
+  if (!cred) throw new Error(`${passkeyName()} annulé.`)
+  const r = cred.response as AuthenticatorAssertionResponse
+  return { signature: b64url(r.signature), authenticator_data: b64url(r.authenticatorData), client_data: b64url(r.clientDataJSON) }
+}
+
+export async function enablePasskey(call: Call, user: { id: string; email: string }, accountPassword: string): Promise<void> {
+  const { credential, publicKey } = await createPasskey(user.id, user.email)
+  const { id } = await call<{ id: string }>({ action: 'add_device', passkey: publicKey, origin: location.origin, account_password: accountPassword })
+  localStorage.setItem(storageKey(user.id), JSON.stringify({ device_id: id, credential }))
 }
 
 export async function revealWithPasskey(call: Call, saved: Saved, itemId: string, kind: Kind): Promise<string> {
   const ref = { id: itemId, device_id: saved.device_id }
   const { challenge } = await call<{ challenge: string }>({ action: 'touch_challenge', kind, ...ref })
-  const cred = (await navigator.credentials.get({ publicKey: {
-    rpId: location.hostname, userVerification: 'required', timeout: 60_000,
-    challenge: new TextEncoder().encode(touchMessage(challenge, itemId)),
-    allowCredentials: [{ type: 'public-key', id: bytes(saved.credential), transports: ['internal'] }],
-  } }).catch(explain)) as PublicKeyCredential | null
-  if (!cred) throw new Error(`${passkeyName()} annulé.`)
-  const r = cred.response as AuthenticatorAssertionResponse
-  return (await call<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, signature: b64url(r.signature), authenticator_data: b64url(r.authenticatorData), client_data: b64url(r.clientDataJSON) })).password
+  const signed = await signWithPasskey(saved.credential, touchMessage(challenge, itemId))
+  return (await call<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, ...signed })).password
 }

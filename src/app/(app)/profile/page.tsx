@@ -1,4 +1,5 @@
 import { MfaSettings } from '@/components/mfa'
+import { LoginPasskeys } from '@/components/login-passkeys'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
@@ -58,6 +59,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             )}
           </form>
         </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Connexion avec Touch ID ou Windows Hello</CardTitle><CardDescription>Connecte-toi au site sans taper ton mot de passe. À activer une fois par ordinateur et par navigateur.</CardDescription></CardHeader>
+        <CardContent><LoginPasskeys user={{ id: user.id, email: user.email ?? 'Sheb’app' }} /></CardContent>
       </Card>
       <Card>
         <CardHeader><CardTitle>Double authentification</CardTitle><CardDescription>Protège ton compte même si ton mot de passe est volé.</CardDescription></CardHeader>
