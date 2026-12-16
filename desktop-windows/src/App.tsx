@@ -10,7 +10,7 @@ import { displayName } from './lib/types'
 import { Avatar, ColorPalette, Field, Modal, readableOn } from './components/ui'
 import { parseNum, slugify } from './lib/types'
 import Login from './pages/Login'
-import { rememberColor } from './lib/login-color'
+import { rememberColors } from './lib/login-color'
 import { MfaGate } from './components/Mfa'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
@@ -158,12 +158,11 @@ function MainWindow() {
   const [meLive, setMeLive] = useState<PresenceUser | null>(null)
   const loadProfile = useCallback(async () => {
     loadAvatars().catch(() => undefined)
+    api.getAllUsers().then(us => rememberColors(us.map(u => ({ email: u.email ?? null, color: u.color ?? null })))).catch(() => undefined)
     const p = await api.getProfile().catch(() => null)
     if (p) {
       setUserName(displayName(p, 'Mon profil'))
       setUserColor(p.color ?? null)
-      const { data } = await supabase.auth.getSession()
-      if (data.session?.user.email) rememberColor(data.session.user.email, p.color ?? null)
       setMeLive({ id: p.id, name: displayName(p, 'Moi'), color: p.color ?? null, avatar_url: p.avatar_url ?? null })
     }
   }, [])

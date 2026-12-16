@@ -9,7 +9,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Couleur du compte, si cette personne s'est déjà connectée sur cet ordinateur
+  // Couleur du compte, si un membre de l'équipe s'est déjà connecté sur cet ordinateur
   const [color, setColor] = useState<string | null>(null)
   useEffect(() => {
     let live = true

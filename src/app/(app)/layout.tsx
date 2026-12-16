@@ -4,7 +4,7 @@ import { AvatarsProvider } from '@/components/avatars-context'
 import { PreferencesSyncer } from '@/components/preferences-syncer'
 import { createServerClient } from '@/lib/supabase/server'
 import { accentVars } from '@/lib/accent'
-import { RememberColor } from '@/components/remember-color'
+import { RememberColors } from '@/components/remember-color'
 import { getActiveTimer } from '@/lib/timer'
 
 /**
@@ -20,15 +20,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ? await supabase.from('profiles').select('color').eq('id', user.id).maybeSingle()
     : { data: null }
   const theme = accentVars(prof?.color ?? null)
-  const { data: pics } = user ? await supabase.from('profiles').select('id, avatar_url').not('avatar_url', 'is', null) : { data: null }
-  const avatarUrls = Object.fromEntries(((pics ?? []) as { id: string; avatar_url: string }[]).map((p) => [p.id, p.avatar_url]))
+  const { data: people } = user ? await supabase.from('profiles').select('id, avatar_url, email, color') : { data: null }
+  const team = (people ?? []) as { id: string; avatar_url: string | null; email: string | null; color: string | null }[]
+  const avatarUrls = Object.fromEntries(team.flatMap((p) => (p.avatar_url ? [[p.id, p.avatar_url]] : [])))
 
   return (
     <AvatarsProvider urls={avatarUrls}>
     <div className="flex min-h-screen">
       {theme && <style>{`:root, .dark { ${theme} }`}</style>}
       <PreferencesSyncer />
-      {user?.email && <RememberColor email={user.email} color={prof?.color ?? null} />}
+      {team.length > 0 && <RememberColors team={team.map(({ email, color }) => ({ email, color }))} />}
       <Sidebar initialActiveTimer={initialActiveTimer} />
 
       {/* Main content */}

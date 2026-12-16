@@ -26,7 +26,7 @@ export function LoginForm({ passkey }: { passkey: boolean }) {
   const [touch, setTouch] = useState<string | null>(null)
   useEffect(() => { if (passkey) passkeyAvailable().then((ok) => { if (ok) setTouch(passkeyName()) }) }, [passkey])
 
-  // Couleur du compte, si cette personne s'est déjà connectée ici
+  // Couleur du compte, si un membre de l'équipe s'est déjà connecté ici
   const [color, setColor] = useState<string | null>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   async function updateColor() {

@@ -1,5 +1,5 @@
 // Couleur du compte sur l'écran de connexion. Copie identique dans desktop-windows.
-// Retenue sur cet appareil après une connexion : le serveur ne dit jamais à un inconnu si un e-mail a un compte.
+// Retenues sur cet appareil dès qu'un membre de l'équipe s'y connecte : le serveur ne dit jamais à un inconnu si un e-mail a un compte.
 const KEY = 'shebapp_login_colors'
 const isColor = (c: unknown): c is string => typeof c === 'string' && /^#?[0-9a-f]{6}$/i.test(c)
 
@@ -15,12 +15,12 @@ async function keyOf(email: string): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-/** Après la connexion ; sans couleur choisie, oublie l'ancienne. */
-export async function rememberColor(email: string, color: string | null): Promise<void> {
+export type Person = { email: string | null; color: string | null }
+/** Dès qu'un membre est connecté : couleurs de toute l'équipe. Remplace la liste, donc oublie les comptes supprimés. */
+export async function rememberColors(team: Person[]): Promise<void> {
   try {
-    const k = await keyOf(email), all = read()
-    if (isColor(color)) all[k] = color
-    else delete all[k]
+    const all: Record<string, string> = {}
+    for (const p of team) if (p.email && isColor(p.color)) all[await keyOf(p.email)] = p.color
     localStorage.setItem(KEY, JSON.stringify(all))
   } catch { /* stockage refusé : couleur par défaut */ }
 }
