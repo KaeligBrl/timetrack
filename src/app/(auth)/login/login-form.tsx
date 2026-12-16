@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { signIn } from './actions'
 import { passkeyAvailable, passkeyName } from '@/lib/passkey'
 import { loginWithPasskey } from '@/lib/passkey-login'
+import { AuthLogo } from '@/components/auth-logo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -60,7 +61,8 @@ export function LoginForm({ passkey }: { passkey: boolean }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm">
-        <CardHeader>
+        <CardHeader className="text-center">
+          <AuthLogo />
           <CardTitle className="text-2xl">Sheb’app</CardTitle>
           <CardDescription>
             Connectez-vous à votre compte

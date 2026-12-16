@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { requestPasswordReset } from './actions'
+import { AuthLogo } from '@/components/auth-logo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -32,7 +33,8 @@ export default function ForgotPasswordPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm">
-        <CardHeader>
+        <CardHeader className="text-center">
+          <AuthLogo />
           <CardTitle className="text-2xl">Mot de passe oublié</CardTitle>
           <CardDescription>Indiquez votre adresse e-mail pour recevoir un lien de réinitialisation.</CardDescription>
         </CardHeader>

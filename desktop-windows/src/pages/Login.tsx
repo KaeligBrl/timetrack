@@ -23,7 +23,7 @@ export default function Login() {
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
         <div className="login-logo">
-          <span className="login-logo-circle">◷</span>
+          <img className="login-logo-icon" src="/icon.png" alt="" />
           <span className="login-logo-text">Sheb’app</span>
         </div>
         <div className="login-fields">

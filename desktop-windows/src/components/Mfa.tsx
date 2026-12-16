@@ -34,7 +34,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
   return (
     <div className="login-screen">
       <div className="login-card stack12">
-        <h3>Vérification</h3>
+        <div className="login-logo"><img className="login-logo-icon" src="/icon.png" alt="" /><h3>Vérification</h3></div>
         <p className="muted small">Saisis le code à 6 chiffres de ton application d’authentification.</p>
         <CodeForm label="Valider" run={async c => { await verifyCode(supabase, c); setState('ok') }} />
         <p className="muted tiny-11">Téléphone perdu ? Demande à un admin de réinitialiser ta double authentification.</p>
