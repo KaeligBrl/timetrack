@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { loginColor } from '../lib/api'
+import { accentStyle } from './ui'
 import { supabase } from '../lib/supabase'
 import { activeFactor, cleanCode, disableMfa, needsCode, startEnroll, verifyCode } from '../lib/mfa'
 
@@ -31,15 +33,51 @@ export function MfaGate({ children }: { children: ReactNode }) {
   useEffect(() => { needsCode(supabase).then(n => setState(n ? 'code' : 'ok')) }, [])
   if (state === 'loading') return <div className="splash">Chargement…</div>
   if (state === 'ok') return <>{children}</>
+  return <CodeScreen onOk={() => setState('ok')} />
+}
+
+/** Six cases ; un seul vrai champ par-dessus, pour garder le collage et le remplissage automatique du code. */
+function CodeBoxes({ value, disabled, invalid, onChange }: { value: string; disabled: boolean; invalid: boolean; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (!disabled) ref.current?.focus() }, [disabled]) // revient dans le champ après une erreur
+  return (
+    <div className={`code-boxes${invalid ? ' invalid' : ''}${disabled ? ' busy' : ''}`}>
+      <input ref={ref} aria-label="Code à 6 chiffres" aria-invalid={invalid} inputMode="numeric" autoComplete="one-time-code" disabled={disabled} value={value} onChange={e => onChange(cleanCode(e.target.value))} />
+      {Array.from({ length: 6 }, (_, i) => <span key={i} aria-hidden="true" className={`${value[i] ? 'filled' : ''}${i === Math.min(value.length, 5) ? ' next' : ''}`}>{value[i] ?? ''}</span>)}
+    </div>
+  )
+}
+
+/** Écran du code après la connexion : validé tout seul au 6e chiffre. */
+function CodeScreen({ onOk }: { onOk: () => void }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [email, setEmail] = useState('')
+  const [color, setColor] = useState<string | null>(null)
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { const e = data.session?.user.email ?? ''; setEmail(e); return loginColor(e) }).then(setColor, () => undefined)
+  }, [])
+  async function check(c: string) {
+    if (busy || c.length !== 6) return
+    setBusy(true); setError(null)
+    try { await verifyCode(supabase, c); onOk() } catch (e) { setError(message(e)); setCode(''); setBusy(false) }
+  }
   return (
     <div className="login-screen">
-      <div className="login-card stack12">
-        <div className="login-logo"><img className="login-logo-icon" src="/icon.png" alt="" /><h3>Vérification</h3></div>
-        <p className="muted small">Saisis le code à 6 chiffres de ton application d’authentification.</p>
-        <CodeForm label="Valider" run={async c => { await verifyCode(supabase, c); setState('ok') }} />
-        <p className="muted tiny-11">Téléphone perdu ? Demande à un admin de réinitialiser ta double authentification.</p>
-        <button type="button" className="link-muted" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>
-      </div>
+      <form className="login-card code-card" style={accentStyle(color)} onSubmit={e => { e.preventDefault(); check(code) }}>
+        <img className="login-logo-icon" src="/icon.png" alt="" />
+        <h2>Vérification</h2>
+        <p className="muted small">Ouvre ton application d’authentification et saisis le code à 6 chiffres de Sheb’app.</p>
+        <CodeBoxes value={code} disabled={busy} invalid={!!error && !code} onChange={v => { setCode(v); if (v) setError(null); check(v) }} />
+        {error && <p role="alert" className="error">{error}</p>}
+        <button type="submit" className="btn btn-accent btn-block" disabled={busy || code.length !== 6}>{busy ? 'Vérification…' : 'Valider'}</button>
+        <p className="code-help muted tiny-11">Téléphone perdu ? Demande à un admin de réinitialiser ta double authentification.</p>
+        <div className="code-foot muted small">
+          {email && <div style={{ overflowWrap: 'anywhere' }}>{email}</div>}
+          <button type="button" className="link-accent" onClick={() => supabase.auth.signOut()}>Utiliser un autre compte</button>
+        </div>
+      </form>
     </div>
   )
 }

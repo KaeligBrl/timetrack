@@ -526,3 +526,16 @@ select.input { padding-right: 4px; }
 /* Coffre : type de site */
 .site-type { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: #E0F2FE; color: #075985; }
 .site-ecommerce { background: #FEF3C7; color: #92400E; }
+
+/* Code de double authentification, après la connexion */
+.code-card { width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.code-boxes { position: relative; display: flex; justify-content: center; gap: 8px; margin: 4px 0; }
+.code-boxes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; }
+.code-boxes span { width: 42px; height: 52px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #CBD2DA; border-radius: 8px; background: var(--surface); font-size: 22px; font-weight: 600; transition: border-color 0.15s; }
+.code-boxes span:nth-of-type(4) { margin-left: 10px; }
+.code-boxes span.filled { border-color: rgba(var(--accent-rgb), 0.5); }
+.code-boxes input:focus ~ span.next { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.15); }
+.code-boxes.invalid span { border-color: var(--red); }
+.code-boxes.busy { opacity: 0.5; }
+.code-help { background: var(--control); border-radius: 8px; padding: 8px 12px; }
+.code-foot { width: 100%; border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; }

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { AVATAR_COLORS, COLOR_PALETTE } from '../lib/colors'
 import { useAvatarSrc } from '../lib/avatars'
 
@@ -10,6 +10,11 @@ export function readableOn(hex: string): string {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#0F172A' : '#fff'
 }
+
+/** Écrans de connexion : couleur du compte (#RRGGBB) appliquée à ce bloc seulement. */
+export const accentStyle = (hex: string | null): CSSProperties | undefined => hex
+  ? { '--accent': hex, '--accent-rgb': [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', '), '--accent-fg': readableOn(hex) } as CSSProperties
+  : undefined
 
 export function Avatar({ name, size = 34, colorIndex = 0, hex, src: given, id }: { name: string; size?: number; colorIndex?: number; hex?: string | null; src?: string | null; id?: string | null }) {
   const found = useAvatarSrc(id, name)
