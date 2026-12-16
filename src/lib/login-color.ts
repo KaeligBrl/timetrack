@@ -1,30 +1,11 @@
-// Couleur du compte sur l'écran de connexion. Copie identique dans desktop-windows.
-// Retenues sur cet appareil dès qu'un membre de l'équipe s'y connecte : le serveur ne dit jamais à un inconnu si un e-mail a un compte.
-const KEY = 'shebapp_login_colors'
-const isColor = (c: unknown): c is string => typeof c === 'string' && /^#?[0-9a-f]{6}$/i.test(c)
+import { createHmac } from 'node:crypto'
 
-function read(): Record<string, string> {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as unknown
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {}
-  } catch { return {} }
-}
-/** L'e-mail n'est pas gardé en clair sur l'appareil. */
-async function keyOf(email: string): Promise<string> {
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email.trim().toLowerCase()))
-  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-export type Person = { email: string | null; color: string | null }
-/** Dès qu'un membre est connecté : couleurs de toute l'équipe. Remplace la liste, donc oublie les comptes supprimés. */
-export async function rememberColors(team: Person[]): Promise<void> {
-  try {
-    const all: Record<string, string> = {}
-    for (const p of team) if (p.email && isColor(p.color)) all[await keyOf(p.email)] = p.color
-    localStorage.setItem(KEY, JSON.stringify(all))
-  } catch { /* stockage refusé : couleur par défaut */ }
-}
-export async function colorFor(email: string): Promise<string | null> {
-  if (!email.includes('@')) return null
-  try { const c = read()[await keyOf(email)]; return isColor(c) ? c : null } catch { return null }
+// Serveur uniquement. Couleur de repli pour un e-mail : toujours la même, vive, et imprévisible sans le secret.
+// Un e-mail inconnu reçoit donc aussi une couleur : la réponse ne dit jamais si un compte existe.
+export function fallbackColor(email: string, secret: string): string {
+  const h = createHmac('sha256', secret).update(`login-color:${email}`).digest()
+  const hue = h.readUInt16BE(0) % 360, s = 0.55 + (h[2] / 255) * 0.4, l = 0.34 + (h[3] / 255) * 0.16
+  const a = s * Math.min(l, 1 - l)
+  const part = (n: number) => { const k = (n + hue / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0') }
+  return `#${part(0)}${part(8)}${part(4)}`.toUpperCase()
 }

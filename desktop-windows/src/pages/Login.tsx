@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { readableOn } from '../components/ui'
-import { colorFor } from '../lib/login-color'
+import { loginColor } from '../lib/api'
 import { supabase } from '../lib/supabase'
 
 /** Connexion seule : les comptes sont créés par l'équipe dans Paramètres. */
@@ -9,12 +9,12 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Couleur du compte, si un membre de l'équipe s'est déjà connecté sur cet ordinateur
+  // Couleur du compte, demandée au site dès que l'e-mail est complet
   const [color, setColor] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    colorFor(email).then(c => { if (live) setColor(c && `#${c.replace('#', '')}`) })
-    return () => { live = false }
+    const t = setTimeout(() => { loginColor(email).then(c => { if (live) setColor(c) }) }, 250)
+    return () => { live = false; clearTimeout(t) }
   }, [email])
   // Oublie la couleur du compte qui vient de se déconnecter
   useEffect(() => { for (const v of ['--accent', '--accent-rgb', '--accent-fg']) document.documentElement.style.removeProperty(v) }, [])

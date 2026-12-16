@@ -10,7 +10,6 @@ import { displayName } from './lib/types'
 import { Avatar, ColorPalette, Field, Modal, readableOn } from './components/ui'
 import { parseNum, slugify } from './lib/types'
 import Login from './pages/Login'
-import { rememberColors } from './lib/login-color'
 import { MfaGate } from './components/Mfa'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
@@ -158,7 +157,6 @@ function MainWindow() {
   const [meLive, setMeLive] = useState<PresenceUser | null>(null)
   const loadProfile = useCallback(async () => {
     loadAvatars().catch(() => undefined)
-    api.getAllUsers().then(us => rememberColors(us.map(u => ({ email: u.email ?? null, color: u.color ?? null })))).catch(() => undefined)
     const p = await api.getProfile().catch(() => null)
     if (p) {
       setUserName(displayName(p, 'Mon profil'))

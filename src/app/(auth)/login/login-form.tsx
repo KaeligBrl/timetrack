@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { signIn } from './actions'
 import { accentVars } from '@/lib/accent'
-import { colorFor } from '@/lib/login-color'
 import { passkeyAvailable, passkeyName } from '@/lib/passkey'
 import { loginWithPasskey } from '@/lib/passkey-login'
 import { AuthLogo } from '@/components/auth-logo'
@@ -26,15 +25,22 @@ export function LoginForm({ passkey }: { passkey: boolean }) {
   const [touch, setTouch] = useState<string | null>(null)
   useEffect(() => { if (passkey) passkeyAvailable().then((ok) => { if (ok) setTouch(passkeyName()) }) }, [passkey])
 
-  // Couleur du compte, si un membre de l'équipe s'est déjà connecté ici
+  // Couleur du compte, demandée au site dès que l'e-mail est complet
   const [color, setColor] = useState<string | null>(null)
   const emailRef = useRef<HTMLInputElement>(null)
-  async function updateColor() {
-    const typed = emailRef.current?.value ?? ''
-    const found = await colorFor(typed)
-    if ((emailRef.current?.value ?? '') === typed) setColor(found) // ignore une réponse dépassée
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  function updateColor() {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(async () => {
+      const email = emailRef.current?.value ?? ''
+      let found: string | null = null
+      try {
+        if (email.includes('@')) found = (await (await fetch('/api/login-color', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })).json()).color
+      } catch { /* hors ligne : couleur par défaut */ }
+      if ((emailRef.current?.value ?? '') === email) setColor(found) // ignore une réponse dépassée
+    }, 250)
   }
-  useEffect(() => { updateColor() }, []) // e-mail déjà rempli par le navigateur
+  useEffect(() => { updateColor(); return () => clearTimeout(timer.current) }, []) // e-mail déjà rempli par le navigateur
   const theme = accentVars(color)
 
   async function handleTouch() {

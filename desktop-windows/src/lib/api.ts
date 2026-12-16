@@ -835,3 +835,14 @@ async function sitePost<T>(path: string, body: Record<string, unknown>): Promise
   if (!res.ok || data.error) throw new Error(data.error ?? `Erreur ${res.status}`)
   return data as T
 }
+
+/** Écran de connexion : couleur du bouton pour cet e-mail ; null si incomplet ou hors ligne. */
+export async function loginColor(email: string): Promise<string | null> {
+  if (!email.includes('@')) return null
+  try {
+    const { fetch: nativeFetch } = await import('@tauri-apps/plugin-http')
+    const res = await nativeFetch(`${WEB_URL}/api/login-color`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+    const { color } = await res.json() as { color: string | null }
+    return color && /^#[0-9a-f]{6}$/i.test(color) ? color : null
+  } catch { return null }
+}
