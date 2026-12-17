@@ -71,3 +71,9 @@
 
 /* Code de double authentification : couleurs des cases (voir components/code-boxes.css) */
 .otp { --otp-accent: hsl(var(--primary)); --otp-bg: hsl(var(--card)); --otp-line: hsl(var(--input)); --otp-error: hsl(var(--destructive)); }
+
+/* Fenêtres : apparition douce (voir components/page-transition.tsx pour les pages) */
+@media (prefers-reduced-motion: no-preference) {
+  [role="dialog"] { animation: dialog-in .18s cubic-bezier(.22, .8, .3, 1); }
+}
+@keyframes dialog-in { from { opacity: 0; scale: .97; } }
