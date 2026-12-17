@@ -37,6 +37,7 @@ import ReportsPage from './pages/ReportsPage'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
 import ProfilePage from './pages/ProfilePage'
+import { Festive } from './components/festive'
 import './App.css'
 
 type View =
@@ -355,6 +356,7 @@ function MainWindow() {
       </main>
 
       <TrayTimer />
+      <Festive client={supabase} />
       <Assistant />
 
       <ChangelogModal

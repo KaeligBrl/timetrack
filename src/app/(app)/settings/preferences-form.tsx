@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
+import { FestiveSettings } from '@/components/festive-web'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -248,6 +249,14 @@ export function PreferencesForm() {
         {saved && <span className="text-sm text-green-600">Préférences enregistrées ✓</span>}
         {saveError && <span className="text-sm text-red-600">{saveError}</span>}
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Déco de fête</CardTitle>
+          <CardDescription>Pour toute l&apos;équipe, sur le site et dans l&apos;application. Le changement est immédiat.</CardDescription>
+        </CardHeader>
+        <CardContent><FestiveSettings /></CardContent>
+      </Card>
     </div>
   )
 }

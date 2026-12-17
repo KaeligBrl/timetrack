@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Sidebar } from '@/components/sidebar'
 import { AvatarsProvider } from '@/components/avatars-context'
 import { PageTransition } from '@/components/page-transition'
+import { FestiveDecor } from '@/components/festive-web'
 import { PreferencesSyncer } from '@/components/preferences-syncer'
 import { createServerClient } from '@/lib/supabase/server'
 import { accentVars } from '@/lib/accent'
@@ -28,6 +29,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       {theme && <style>{`:root, .dark { ${theme} }`}</style>}
       <PreferencesSyncer />
+      <FestiveDecor />
       <Sidebar initialActiveTimer={initialActiveTimer} />
 
       {/* Main content */}

@@ -3,6 +3,8 @@ import * as api from '../lib/api'
 import type { Member, Preferences, Project } from '../lib/types'
 import { displayName, parseNum, slugify } from '../lib/types'
 import { Avatar, ConfirmDialog, Modal, Spinner } from '../components/ui'
+import { FestiveChoices } from '../components/festive'
+import { supabase } from '../lib/supabase'
 import AccountEditor from '../components/AccountEditor'
 
 const WEEKDAYS = [
@@ -115,6 +117,12 @@ function PreferencesTab() {
       {status && <p className="accent small">{status}</p>}
       {error && <p className="error">{error}</p>}
       <div><button className="btn btn-accent" disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button></div>
+
+      <fieldset className="group">
+        <h3>Déco de fête</h3>
+        <span className="muted small">Pour toute l'équipe, sur le site et dans l'application. Le changement est immédiat.</span>
+        <FestiveChoices client={supabase} />
+      </fieldset>
     </div>
   )
 }
