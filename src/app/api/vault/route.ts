@@ -1,13 +1,16 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { decrypt, encrypt, isPasskey, isTouchKey, packPasskey, vaultKey, verifyPasskey, verifyTouch } from '@/lib/vault-crypto'
 import { getCaller } from '@/lib/api-user'
 import { confirmPassword, ok, Refused } from '@/lib/confirm-password'
-import { cleanUrl, KINDS, SITE_TYPES, siteTypeLabel, touchMessage, type Kind } from '@/lib/vault'
+import { cleanUrl, KINDS, SITE_TYPES, siteTypeLabel, touchMessage, unlockMessage, type Kind } from '@/lib/vault'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+const UNLOCK_SECONDS = 5 * 60
+const tokenHash = (t: string) => createHash('sha256').update(t).digest('hex')
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v : '').slice(0, max)
@@ -29,7 +32,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
     const me = ok(await admin.from('vault_members').select('is_manager').eq('user_id', user.id).maybeSingle()) as { is_manager: boolean } | null
     if (!me) {
-      if (body.action === 'list') return json({ access: false, is_manager: false, items: [], devices: [] })
+      if (body.action === 'list' || body.action === 'status') return json({ access: false, is_manager: false, items: [], devices: [] })
       throw new Refused('Tu n’as pas accès au coffre.', 403)
     }
     try { vaultKey() } catch { throw new Refused('Coffre non configuré : la clé VAULT_KEY manque dans Vercel.', 500) }
@@ -56,6 +59,47 @@ export async function POST(req: NextRequest) {
     }
     const openPassword = (row: Secrets, kind: Kind) => decrypt(sealed(row, kind), `${row.id}:${kind === 'admin' ? 'admin_password' : 'password'}`)
 
+    const deviceIds = async () => (ok(await admin.from('vault_devices').select('id').eq('user_id', user.id)) ?? []).map((d) => d.id)
+    const findDevice = async () => {
+      const device = ok(await admin.from('vault_devices').select('id, public_key').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
+      if (!device) throw new Refused('Cet appareil n’est plus activé, utilise ton mot de passe.', 403)
+      return device
+    }
+    const newChallenge = async (kind: Kind | 'unlock', credential_id: string | null) => {
+      const device = await findDevice()
+      ok(await admin.from('vault_challenges').delete().eq('device_id', device.id)) // un seul défi en attente par appareil
+      const c = ok(await admin.from('vault_challenges').insert({ device_id: device.id, credential_id, kind, expires_at: new Date(Date.now() + 120_000).toISOString() }).select('id').single()) as { id: string }
+      return json({ challenge: c.id })
+    }
+    const signedBy = (publicKey: string, signed: string) => isPasskey(publicKey)
+      ? verifyPasskey(publicKey, signed, { signature: text(body.signature, 2000), authenticatorData: text(body.authenticator_data, 4000), clientData: text(body.client_data, 4000) })
+      : verifyTouch(publicKey, signed, text(body.signature, 300))
+
+    // Verrou de la page : seules ces actions passent sans déverrouillage, et aucune ne renvoie d'identifiant
+    switch (body.action) {
+      case 'status': return json({ access: true, is_manager: me.is_manager, items: [], devices: await deviceIds() })
+      case 'unlock_challenge': return await newChallenge('unlock', null)
+      case 'unlock': {
+        if (body.challenge) {
+          const device = await findDevice()
+          const challenge = text(body.challenge, 50)
+          const used = ok(await admin.from('vault_challenges').delete().eq('id', challenge).eq('device_id', device.id).eq('kind', 'unlock')
+            .gt('expires_at', new Date().toISOString()).select('id').maybeSingle())
+          if (!used || !signedBy(device.public_key, unlockMessage(challenge))) throw new Refused('Vérification refusée, utilise ton mot de passe.', 403)
+        } else await confirmPassword(admin, user, body.account_password)
+        ok(await admin.from('vault_unlocks').delete().lt('expires_at', new Date().toISOString()))
+        const unlock = randomBytes(32).toString('base64url')
+        ok(await admin.from('vault_unlocks').insert({ token_hash: tokenHash(unlock), user_id: user.id, expires_at: new Date(Date.now() + UNLOCK_SECONDS * 1000).toISOString() }))
+        return json({ unlock, seconds: UNLOCK_SECONDS })
+      }
+      case 'lock':
+        ok(await admin.from('vault_unlocks').delete().eq('token_hash', tokenHash(text(body.unlock, 100))).eq('user_id', user.id))
+        return json({ success: true })
+    }
+    const open = ok(await admin.from('vault_unlocks').select('user_id').eq('token_hash', tokenHash(text(body.unlock, 100))).eq('user_id', user.id).gt('expires_at', new Date().toISOString()).maybeSingle())
+    // Sans le champ « unlock » : app pas encore à jour, qui n'a pas d'écran de déverrouillage
+    if (!open) return json({ locked: true, error: typeof body.unlock === 'string' ? 'Identifiants verrouillés : déverrouille la page.' : 'Identifiants verrouillés : mets Sheb’app à jour pour les ouvrir.' }, 423)
+
     switch (body.action) {
       case 'list': {
         const rows = ok(await admin.from('client_credentials').select('id, client_name, site_type, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc, updated_at').order('client_name')) ?? []
@@ -67,8 +111,7 @@ export async function POST(req: NextRequest) {
           return { id: r.id, client_name: r.client_name, site_type: r.site_type ?? '', label: '' /* attendu par les apps pas encore à jour */, login_url: r.login_url,
             username: name(r.username_enc, 'username'), admin_username: name(r.admin_username_enc, 'admin_username'), has_client: !!r.password_enc, has_admin: !!r.admin_password_enc, updated_at: r.updated_at }
         })
-        const devices = ok(await admin.from('vault_devices').select('id').eq('user_id', user.id)) ?? []
-        return json({ access: true, is_manager: me.is_manager, items, devices: devices.map((d) => d.id) })
+        return json({ access: true, is_manager: me.is_manager, items, devices: await deviceIds() })
       }
       case 'history':
         return json({ history: ok(await admin.from('vault_history').select('id, user_name, action, target, created_at').order('id', { ascending: false }).limit(100)) ?? [] })
@@ -143,26 +186,16 @@ export async function POST(req: NextRequest) {
         return json({ success: true })
       }
       case 'touch_challenge': {
-        const row = await find()
-        const device = ok(await admin.from('vault_devices').select('id').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
-        if (!device) throw new Refused('Cet appareil n’est plus activé, utilise ton mot de passe.', 403)
-        ok(await admin.from('vault_challenges').delete().eq('device_id', device.id)) // un seul défi en attente par appareil
-        const c = ok(await admin.from('vault_challenges').insert({ device_id: device.id, credential_id: row.id, kind: asked, expires_at: new Date(Date.now() + 120_000).toISOString() }).select('id').single()) as { id: string }
-        return json({ challenge: c.id })
+        return await newChallenge(asked, (await find()).id)
       }
       case 'touch_reveal': {
         const row = await find()
-        const device = ok(await admin.from('vault_devices').select('id, public_key').eq('id', text(body.device_id, 50)).eq('user_id', user.id).maybeSingle())
-        if (!device) throw new Refused('Cet appareil n’est plus activé, utilise ton mot de passe.', 403)
+        const device = await findDevice()
         const challenge = text(body.challenge, 50)
         // Supprimé en le lisant : un défi ne sert qu'une fois, même en cas d'échec
         const used = ok(await admin.from('vault_challenges').delete().eq('id', challenge).eq('device_id', device.id).eq('credential_id', row.id)
           .gt('expires_at', new Date().toISOString()).select('id, kind').maybeSingle())
-        const signed = touchMessage(challenge, row.id)
-        const valid = isPasskey(device.public_key)
-          ? verifyPasskey(device.public_key, signed, { signature: text(body.signature, 2000), authenticatorData: text(body.authenticator_data, 4000), clientData: text(body.client_data, 4000) })
-          : verifyTouch(device.public_key, signed, text(body.signature, 300))
-        if (!used || !valid) throw new Refused('Vérification refusée, utilise ton mot de passe.', 403)
+        if (!used || !signedBy(device.public_key, touchMessage(challenge, row.id))) throw new Refused('Vérification refusée, utilise ton mot de passe.', 403)
         const kind: Kind = used.kind === 'admin' ? 'admin' : 'client' // fixé au moment du défi
         sealed(row, kind)
         await history(body.mail === true ? 'mail' : 'reveal_touch', `${siteName(row)}, identifiant ${kind}`)

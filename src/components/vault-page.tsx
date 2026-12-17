@@ -1,22 +1,23 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Mail } from 'lucide-react'
+import { Lock, Mail } from 'lucide-react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedPasskey } from '@/lib/passkey'
+import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedPasskey, unlockWithPasskey } from '@/lib/passkey'
+import { clock, lockNow, opened, secondsLeft, useVaultLock, withUnlock, type Unlocked } from '@/lib/vault-lock'
 import { sortRowsBy } from '@/lib/todo'
 import { SortTh, useColSort } from '@/components/todo-cells'
 import { EVENT_LABELS, KINDS, SITE_TYPES, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, siteTypeLabel, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
 
-async function call<T>(body: Record<string, unknown>): Promise<T> {
+const call = withUnlock(async <T,>(body: Record<string, unknown>): Promise<T> => {
   const { data: { session } } = await createBrowserClient().auth.getSession()
   if (!session) throw new Error('Non connecté')
   const res = await fetch('/api/vault', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok || data.error) throw new Error(data.error ?? `Erreur ${res.status}`)
+  if (!res.ok || data.error) throw Object.assign(new Error(data.error ?? `Erreur ${res.status}`), { locked: !!data.locked })
   return data as T
-}
+})
 
 async function currentUser() {
   const { data: { session } } = await createBrowserClient().auth.getSession()
@@ -45,7 +46,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 }
 
 /** Redemande le mot de passe du compte, puis exécute `run`. */
-function PasswordForm({ submitLabel, run, onClose }: { submitLabel: string; run: (accountPassword: string) => Promise<void>; onClose: () => void }) {
+function PasswordForm({ submitLabel, run, onClose }: { submitLabel: string; run: (accountPassword: string) => Promise<void>; onClose?: () => void }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -60,7 +61,7 @@ function PasswordForm({ submitLabel, run, onClose }: { submitLabel: string; run:
         <Input type="password" autoFocus required autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} /></label>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
+        {onClose && <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>}
         <Button type="submit" disabled={busy || !value}>{busy ? 'Vérification…' : submitLabel}</Button>
       </div>
     </form>
@@ -213,8 +214,45 @@ function History({ refresh, initialOpen }: { refresh: unknown; initialOpen: bool
   )
 }
 
+/** Page verrouillée : mot de passe du compte, ou Touch ID / Windows Hello si cet appareil est activé. */
+function LockScreen({ devices }: { devices: string[] }) {
+  const [available, setAvailable] = useState(false)
+  const [saved, setSaved] = useState<ReturnType<typeof savedPasskey>>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let gone = false
+    Promise.all([passkeyAvailable(), currentUser()]).then(([a, u]) => { if (!gone) { setAvailable(a); setSaved(a ? savedPasskey(u.id, devices) : null) } }, () => undefined)
+    return () => { gone = true }
+  }, [devices])
+  async function touch() {
+    if (!saved) return
+    setBusy(true); setError(null)
+    try { opened(await unlockWithPasskey(call, saved)) } catch (e) { setError(message(e)); setBusy(false) }
+  }
+  return (
+    <div className="mx-auto mt-10 w-full max-w-sm space-y-4 rounded-lg border bg-background p-6">
+      <div className="space-y-2 text-center">
+        <span className="inline-flex size-12 items-center justify-center rounded-full bg-muted"><Lock className="size-5" aria-hidden="true" /></span>
+        <h2 className="text-lg font-semibold">Page verrouillée</h2>
+        <p className="text-sm text-muted-foreground">Confirme que c’est bien toi. La page se reverrouille toute seule après 5 minutes.</p>
+      </div>
+      {saved && (<>
+        <Button type="button" className="w-full" disabled={busy} onClick={touch}>{busy ? 'Vérification…' : `Déverrouiller avec ${passkeyName()}`}</Button>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <p className="text-center text-xs text-muted-foreground">ou avec ton mot de passe</p>
+      </>)}
+      <PasswordForm submitLabel="Déverrouiller" run={async (p) => opened(await call<Unlocked>({ action: 'unlock', account_password: p }))} />
+      {available && !saved && <p className="text-xs text-muted-foreground">Pour utiliser {passkeyName()} la prochaine fois, déverrouille puis clique sur « Activer {passkeyName()} ».</p>}
+    </div>
+  )
+}
+
 /** Coffre des identifiants clients : le mot de passe n'est jamais chargé avec la liste. */
 export function VaultPage({ clients }: { clients: string[] }) {
+  const left = useVaultLock()
+  const locked = left === 0
+  const [status, setStatus] = useState<VaultList | null>(null) // accès et appareils, sans aucun identifiant
   const [data, setData] = useState<VaultList | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
@@ -235,8 +273,14 @@ export function VaultPage({ clients }: { clients: string[] }) {
   useEffect(() => { passkeyAvailable().then(setTouchOk) }, [])
   useEffect(() => { currentUser().then((u) => setTouchOn(!!savedPasskey(u.id, data?.devices ?? [])), () => undefined) }, [data])
   const closeReveal = useCallback(() => setReveal(null), [])
-  const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { setData(d); setError(null) }, (e) => setError(message(e))), [])
-  useEffect(() => { load() }, [load])
+  const load = useCallback(() => call<VaultList>({ action: 'list' }).then((d) => { if (secondsLeft()) { setData(d); setStatus({ ...d, items: [] }); setError(null) } }, (e) => { if (secondsLeft()) setError(message(e)) }), [])
+  useEffect(() => { call<VaultList>({ action: 'status' }).then(setStatus, (e) => setError(message(e))) }, [])
+  useEffect(() => {
+    setError(null)
+    if (!locked) { load(); return }
+    // Verrouillée : plus rien en mémoire ni à l'écran, sauf une saisie en cours, masquée jusqu'au déverrouillage
+    setData(null); setReveal(null); setTeam(false); setTouchSetup(false); setConfirmDel(null); setQ('')
+  }, [locked, load])
   const [sort, changeSort] = useColSort<VaultCol>('shebapp_vault_sort')
   const rows = sortRowsBy(searchCredentials(data?.items ?? [], q), sort, vaultSortValue)
 
@@ -244,19 +288,22 @@ export function VaultPage({ clients }: { clients: string[] }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">Identifiants</h1>
-        {data?.access && (<>
+        {!locked && data?.access && (<>
           <Input aria-label="Rechercher" placeholder="Rechercher un client, un site…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
           <span className="flex-1" />
           {touchOk && !touchOn && <Button type="button" variant="outline" onClick={() => setTouchSetup(true)}>Activer {passkeyName()}</Button>}
           {data.devices.length > 0 && <button type="button" className="text-xs text-muted-foreground hover:underline" title="Retire Touch ID et Windows Hello de tous tes appareils ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID / Windows Hello partout</button>}
+          <span className="text-xs tabular-nums text-muted-foreground">Verrouillage dans {clock(left)}</span>
+          <Button type="button" variant="outline" onClick={() => lockNow(call)}><Lock className="size-4" aria-hidden="true" /> Verrouiller</Button>
           <Button type="button" variant="outline" onClick={() => setTeam(true)}>{data.is_manager ? 'Accès' : 'Historique'}</Button>
           <Button type="button" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</Button>
         </>)}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {!data && !error && <p className="text-sm text-muted-foreground">Chargement…</p>}
-      {data && !data.access && <p className="rounded-md border p-6 text-sm text-muted-foreground">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
-      {data?.access && (
+      {!error && (locked ? !status : !data) && <p className="text-sm text-muted-foreground">Chargement…</p>}
+      {status && !status.access && <p className="rounded-md border p-6 text-sm text-muted-foreground">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
+      {locked && status?.access && <LockScreen devices={status.devices} />}
+      {!locked && data?.access && (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full min-w-[860px] text-sm">
             <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{VAULT_COLS.map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} className="px-4" />)}<th /></tr></thead>
@@ -299,10 +346,10 @@ export function VaultPage({ clients }: { clients: string[] }) {
           </table>
         </div>
       )}
-      {touchSetup && <Dialog title={`Activer ${passkeyName()} sur cet appareil`} onClose={closeSetup}><p className="text-sm text-muted-foreground">Ensuite, {passkeyName()} remplacera ton mot de passe pour voir un identifiant, dans ce navigateur.</p><PasswordForm submitLabel="Activer" onClose={closeSetup} run={async (p) => { await enablePasskey(call, await currentUser(), p); closeSetup(); load() }} /></Dialog>}
-      {reveal && <RevealDialog item={reveal.item} kind={reveal.kind} mail={reveal.mail} devices={data?.devices ?? []} onClose={closeReveal} />}
-      {edit && <EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
-      {team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
+      {!locked && touchSetup && <Dialog title={`Activer ${passkeyName()} sur cet appareil`} onClose={closeSetup}><p className="text-sm text-muted-foreground">Ensuite, {passkeyName()} remplacera ton mot de passe pour déverrouiller la page et voir un identifiant, dans ce navigateur.</p><PasswordForm submitLabel="Activer" onClose={closeSetup} run={async (p) => { await enablePasskey(call, await currentUser(), p); closeSetup(); load() }} /></Dialog>}
+      {!locked && reveal && <RevealDialog item={reveal.item} kind={reveal.kind} mail={reveal.mail} devices={data?.devices ?? []} onClose={closeReveal} />}
+      {edit && <div hidden={locked}><EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} onClose={() => { if (!locked) setEdit(null) }} onSaved={() => { setEdit(null); load() }} /></div>}
+      {!locked && team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
     </div>
   )
 }

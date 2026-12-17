@@ -1,8 +1,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import { supabase } from './supabase'
 import { vaultCall } from './api'
-import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedPasskey } from './passkey'
-import { touchMessage, type Credential, type Kind } from './vault'
+import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedPasskey, unlockWithPasskey } from './passkey'
+import { touchMessage, unlockMessage, type Credential, type Kind } from './vault'
+import type { Unlocked } from './vault-lock'
 
 // La « clé » gardée ici est illisible hors de la puce de ce Mac et inutilisable sans l'empreinte.
 type Saved = { device_id: string; blob: string }
@@ -39,4 +40,11 @@ export async function revealWithTouchId(saved: AnySaved, item: Credential, kind:
   const { challenge } = await vaultCall<{ challenge: string }>({ action: 'touch_challenge', kind, ...ref })
   const signature = await invoke<string>('touch_id_sign', { blob: saved.blob, message: touchMessage(challenge, item.id), reason: `${mail ? 'envoyer' : 'voir'} le mot de passe ${kind} de ${item.client_name}` })
   return (await vaultCall<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, signature, mail })).password
+}
+
+export async function unlockWithTouchId(saved: AnySaved): Promise<Unlocked> {
+  if ('credential' in saved) return unlockWithPasskey(vaultCall, saved)
+  const { challenge } = await vaultCall<{ challenge: string }>({ action: 'unlock_challenge', device_id: saved.device_id })
+  const signature = await invoke<string>('touch_id_sign', { blob: saved.blob, message: unlockMessage(challenge), reason: 'déverrouiller les identifiants' })
+  return vaultCall<Unlocked>({ action: 'unlock', device_id: saved.device_id, challenge, signature })
 }

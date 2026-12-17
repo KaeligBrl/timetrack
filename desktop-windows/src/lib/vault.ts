@@ -26,6 +26,8 @@ export const EVENT_LABELS: Record<string, string> = {
 
 /** Texte signé par l'appareil : lié à un seul défi et à un seul identifiant. */
 export const touchMessage = (challenge: string, credentialId: string) => `shebapp-vault:reveal:${challenge}:${credentialId}`
+/** Texte signé pour ouvrir la page : différent, il ne peut donc pas servir à voir un mot de passe. */
+export const unlockMessage = (challenge: string) => `shebapp-vault:unlock:${challenge}`
 
 /** Adresse http(s) normalisée ; '' si vide ; null si refusée (javascript:, etc.). */
 export function cleanUrl(raw: string): string | null {

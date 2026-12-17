@@ -1,5 +1,6 @@
 // Touch ID sur le site, Windows Hello sur le site et dans l'app Windows (norme WebAuthn). Copie identique dans desktop-windows.
-import { touchMessage, type Kind } from './vault'
+import { touchMessage, unlockMessage, type Kind } from './vault'
+import type { Unlocked } from './vault-lock'
 
 type Call = <T>(body: Record<string, unknown>) => Promise<T>
 // Le navigateur garde la clé privée ; ici, seulement de quoi la retrouver.
@@ -65,4 +66,9 @@ export async function revealWithPasskey(call: Call, saved: Saved, itemId: string
   const { challenge } = await call<{ challenge: string }>({ action: 'touch_challenge', kind, ...ref })
   const signed = await signWithPasskey(saved.credential, touchMessage(challenge, itemId))
   return (await call<{ password: string }>({ action: 'touch_reveal', ...ref, challenge, mail, ...signed })).password
+}
+
+export async function unlockWithPasskey(call: Call, saved: Saved): Promise<Unlocked> {
+  const { challenge } = await call<{ challenge: string }>({ action: 'unlock_challenge', device_id: saved.device_id })
+  return call<Unlocked>({ action: 'unlock', device_id: saved.device_id, challenge, ...await signWithPasskey(saved.credential, unlockMessage(challenge)) })
 }

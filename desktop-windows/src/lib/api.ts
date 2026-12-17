@@ -1,3 +1,4 @@
+import { withUnlock } from './vault-lock'
 import { WEB_URL } from './config'
 import { AVATAR_BUCKET, avatarPath } from './avatar'
 import { supabase, rpcFetch } from './supabase'
@@ -845,7 +846,7 @@ export async function getBranchHistory(branchId: string): Promise<BranchHistoryE
 }
 
 /** Coffre des identifiants : tout passe par le site, la base refuse l'accès direct. */
-export const vaultCall = <T>(body: Record<string, unknown>) => sitePost<T>('/api/vault', body)
+export const vaultCall = withUnlock((body) => sitePost('/api/vault', body))
 
 async function sitePost<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession()
@@ -854,8 +855,8 @@ async function sitePost<T>(path: string, body: Record<string, unknown>): Promise
   const res = await nativeFetch(`${WEB_URL}${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body),
   })
-  const data = await res.json().catch(() => ({})) as { error?: string }
-  if (!res.ok || data.error) throw new Error(data.error ?? `Erreur ${res.status}`)
+  const data = await res.json().catch(() => ({})) as { error?: string; locked?: boolean }
+  if (!res.ok || data.error) throw Object.assign(new Error(data.error ?? `Erreur ${res.status}`), { locked: !!data.locked })
   return data as T
 }
 

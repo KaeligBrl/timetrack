@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { createHash, createSign, generateKeyPairSync } from 'node:crypto'
-import { touchMessage } from '@/lib/vault'
+import { touchMessage, unlockMessage } from '@/lib/vault'
 
 type Row = Record<string, unknown>
 const h = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, signIn: vi.fn(), uid: 'u1' }))
@@ -36,7 +36,11 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ from, auth:
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { signInWithPassword: h.signIn, signOut: async () => ({}) } }) }))
 import { POST } from './route'
 
-const call = async (body: Row, token = 'ok') => {
+const sha256 = (t: string) => createHash('sha256').update(t).digest('hex')
+const later = (ms = 60_000) => new Date(Date.now() + ms).toISOString()
+/** Page déjà déverrouillée par défaut ; `unlock: undefined` = ancienne app. */
+const call = async (data: Row, token = 'ok') => {
+  const body = { unlock: `jeton-${h.uid}`, ...data }
   const res = await POST(new NextRequest('http://x/api/vault', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }))
   return { status: res.status, body: await res.json(), cache: res.headers.get('Cache-Control') }
 }
@@ -45,7 +49,8 @@ const add = () => call({ action: 'save', client_name: 'Élan', login_url: 'elan.
 beforeEach(() => {
   process.env.VAULT_KEY = Buffer.alloc(32, 7).toString('base64')
   h.uid = 'u1'
-  h.db = { vault_members: [{ user_id: 'u1', is_manager: true }, { user_id: 'u2', is_manager: false }], profiles: [{ id: 'u1', first_name: 'A' }, { id: 'u2', first_name: 'B' }, { id: 'u3', first_name: 'C' }] }
+  h.db = { vault_members: [{ user_id: 'u1', is_manager: true }, { user_id: 'u2', is_manager: false }], profiles: [{ id: 'u1', first_name: 'A' }, { id: 'u2', first_name: 'B' }, { id: 'u3', first_name: 'C' }],
+    vault_unlocks: ['u1', 'u2'].map((u) => ({ token_hash: sha256(`jeton-${u}`), user_id: u, expires_at: later() })) }
   h.signIn.mockReset().mockImplementation(async ({ password }: { password: string }) => password === 'bon'
     ? { data: { user: { id: h.uid } }, error: null } : { data: { user: null }, error: { code: 'invalid_credentials' } })
 })
@@ -132,6 +137,41 @@ describe('/api/vault', () => {
     h.uid = 'u2'
     expect((await call({ action: 'remove_member', user_id: 'u3' })).status).toBe(403)
   })
+  describe('verrou de la page', () => {
+    const ALL = ['list', 'history', 'save', 'swap', 'delete', 'reveal', 'add_device', 'remove_devices', 'touch_challenge', 'touch_reveal', 'team', 'add_member', 'remove_member', 'inconnue']
+    it('verrouillée : aucune action ne passe, même avec le mot de passe, et rien ne fuit', async () => {
+      await add(); const id = h.db.client_credentials[0].id; const before = JSON.stringify(h.db)
+      for (const unlock of ['', 'faux', 'jeton-u2', undefined, 12, sha256('jeton-u1')]) for (const action of ALL) {
+        const r = await call({ action, id, unlock, account_password: 'bon', client_name: 'Pirate', password: 'x', user_id: 'u3' })
+        expect(r.status).toBe(423); expect(r.body.locked).toBe(true); expect(JSON.stringify(r.body)).not.toMatch(/Élan|admin|S3cret/)
+      }
+      expect(JSON.stringify(h.db)).toBe(before)
+      const st = await call({ action: 'status', unlock: '' })
+      expect(st.body).toEqual({ access: true, is_manager: true, items: [], devices: [] })
+    })
+    it('mot de passe : ouvre pour 5 minutes, puis se referme', async () => {
+      expect((await call({ action: 'unlock', account_password: 'faux' })).status).toBe(403)
+      expect((await call({ action: 'unlock' })).status).toBe(400)
+      const r = await call({ action: 'unlock', unlock: '', account_password: 'bon' })
+      expect(r.body.seconds).toBe(300); expect(JSON.stringify(h.db.vault_unlocks)).not.toContain(r.body.unlock)
+      expect((await call({ action: 'list', unlock: r.body.unlock })).status).toBe(200)
+      vi.useFakeTimers({ now: Date.now() + 299_000, toFake: ['Date'] })
+      try {
+        expect((await call({ action: 'list', unlock: r.body.unlock })).status).toBe(200)
+        vi.setSystemTime(Date.now() + 2_000)
+        expect((await call({ action: 'list', unlock: r.body.unlock })).status).toBe(423)
+      } finally { vi.useRealTimers() }
+    })
+    it('le bouton Verrouiller referme tout de suite, sans toucher aux autres', async () => {
+      await call({ action: 'lock', unlock: 'jeton-u2' }); expect(h.db.vault_unlocks).toHaveLength(2)
+      await call({ action: 'lock' }); expect((await call({ action: 'list' })).status).toBe(423)
+      h.uid = 'u2'; expect((await call({ action: 'list' })).status).toBe(200)
+    })
+    it('les essais ratés sont bloqués comme pour les mots de passe', async () => {
+      for (let i = 0; i < 5; i++) await call({ action: 'unlock', account_password: 'faux' })
+      expect((await call({ action: 'unlock', account_password: 'bon' })).status).toBe(429)
+    })
+  })
   describe('Touch ID', () => {
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
     const jwk = publicKey.export({ format: 'jwk' })
@@ -147,6 +187,24 @@ describe('/api/vault', () => {
     it('activer Touch ID exige le mot de passe du compte', async () => {
       expect((await call({ action: 'add_device', public_key: x963, account_password: 'faux' })).status).toBe(403)
       expect(h.db.vault_devices ?? []).toHaveLength(0)
+    })
+    it('ouvre la page une seule fois par empreinte', async () => {
+      const { device_id } = await setup()
+      const ask = async () => (await call({ action: 'unlock_challenge', unlock: '', device_id })).body.challenge as string
+      const go = (c: string, signature: string) => call({ action: 'unlock', unlock: '', device_id, challenge: c, signature })
+      let c = await ask(); expect((await go(c, sign('autre'))).status).toBe(403)
+      c = await ask(); const good = sign(unlockMessage(c)); const r = await go(c, good)
+      expect((await call({ action: 'list', unlock: r.body.unlock })).status).toBe(200)
+      expect((await go(c, good)).status).toBe(403)
+      c = await ask(); h.db.vault_challenges[0].expires_at = '2020-01-01T00:00:00Z'; expect((await go(c, sign(unlockMessage(c)))).status).toBe(403)
+      c = await ask(); h.uid = 'u2'; expect((await go(c, sign(unlockMessage(c)))).status).toBe(403)
+    })
+    it('une empreinte pour ouvrir la page ne montre pas un mot de passe, et inversement', async () => {
+      const { a, device_id, challenge } = await setup()
+      let c = (await call({ action: 'unlock_challenge', device_id })).body.challenge as string
+      expect((await call({ action: 'touch_reveal', id: a, device_id, challenge: c, signature: sign(touchMessage(c, a)) })).status).toBe(403)
+      c = await challenge()
+      expect((await call({ action: 'unlock', device_id, challenge: c, signature: sign(unlockMessage(c)) })).status).toBe(403)
     })
     it('bonne signature acceptée une seule fois', async () => {
       const { a, device_id, challenge } = await setup(); const c = await challenge()
