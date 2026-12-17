@@ -45,9 +45,9 @@ export async function getTaskLists(supabase: unknown): Promise<TaskLists> {
 
 export async function getAppointments(supabase: unknown): Promise<import('@/lib/todo').Appointment[]> {
   const { data } = await db(supabase).from('appointments')
-    .select('id, date, time, client, place, subject, notes, keep_upcoming, appointment_members(user_id)')
+    .select('id, date, time, client, place, subject, notes, keep_upcoming, repeat_weeks, paused, appointment_members(user_id)')
   return ((data ?? []) as any[]).map((r) => ({
-    id: r.id, date: r.date, time: r.time, client: r.client, place: r.place, subject: r.subject, notes: r.notes, keep_upcoming: !!r.keep_upcoming,
+    id: r.id, date: r.date, time: r.time, client: r.client, place: r.place, subject: r.subject, notes: r.notes, keep_upcoming: !!r.keep_upcoming, repeat_weeks: r.repeat_weeks ?? null, paused: !!r.paused,
     member_ids: ((r.appointment_members ?? []) as { user_id: string }[]).map((m) => m.user_id),
   }))
 }

@@ -11,6 +11,10 @@ export interface Appointment {
   member_ids: string[]
   /** Gardé dans « À venir » même si la date est passée. */
   keep_upcoming?: boolean
+  /** Se répète le même jour toutes les N semaines ; null = une seule fois. */
+  repeat_weeks?: number | null
+  /** Répétition en pause (vacances…). */
+  paused?: boolean
 }
 
 export type QuoteStatus = 'pending' | 'accepted' | 'refused'
@@ -47,12 +51,27 @@ export const PLACE_EMOJIS = ['📍', '🏢', '🏠', '☎️', '💻', '📞', '
 /** Heure « HH:MM » (Postgres renvoie « HH:MM:SS »). */
 export const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
 
-/** Rendez-vous à venir (aujourd'hui inclus) triés du plus proche, puis passés du plus récent. */
+/** Date affichée : pour un rendez-vous répété, la prochaine (aujourd'hui inclus). */
+export function nextDate(a: Pick<Appointment, 'date' | 'repeat_weeks'>, today: string): string {
+  if (!a.repeat_weeks || a.date >= today) return a.date
+  const step = a.repeat_weeks * 7, from = Date.parse(a.date), days = (Date.parse(today) - from) / 86_400_000
+  return new Date(from + Math.ceil(days / step) * step * 86_400_000).toISOString().slice(0, 10)
+}
+/** Saute une fois : la date d'après dans la série. */
+export const skipDate = (a: Pick<Appointment, 'date' | 'repeat_weeks'>): string =>
+  new Date(Date.parse(a.date) + (a.repeat_weeks ?? 0) * 7 * 86_400_000).toISOString().slice(0, 10)
+/** Choix de répétition, avec le jour de la date : « Chaque jeudi ». */
+export function repeatOptions(date: string): { value: number; label: string }[] {
+  const day = new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', timeZone: 'UTC' })
+  return [{ value: 1, label: `Chaque ${day}` }, { value: 2, label: `Un ${day} sur deux` }]
+}
+
+/** Rendez-vous à venir (aujourd'hui inclus) triés du plus proche, ceux en pause à la fin, puis passés du plus récent. */
 export function splitAppointments(list: Appointment[], today: string): { upcoming: Appointment[]; past: Appointment[] } {
   const key = (a: Appointment) => `${a.date} ${hhmm(a.time) || '99:99'}`
-  const sorted = [...list].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
+  const sorted = list.map((a) => ({ ...a, date: nextDate(a, today) })).sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
   const up = (a: Appointment) => a.date >= today || !!a.keep_upcoming
-  return { upcoming: sorted.filter(up), past: sorted.filter((a) => !up(a)).reverse() }
+  return { upcoming: [...sorted.filter((a) => up(a) && !a.paused), ...sorted.filter((a) => up(a) && a.paused)], past: sorted.filter((a) => !up(a)).reverse() }
 }
 
 /** Devis en attente d'abord, puis les plus récents. */

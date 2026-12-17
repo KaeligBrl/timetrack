@@ -772,10 +772,11 @@ export async function taskListOp(table: TaskListTable, op: 'add' | 'update' | 'd
 // ── To Do : rendez-vous et devis ──────────────────────────────────────────────
 
 export async function listAppointments(): Promise<Appointment[]> {
-  const rows = check(await supabase.from('appointments').select('id, date, time, client, place, subject, notes, keep_upcoming, appointment_members(user_id)')) as Row[]
+  const rows = check(await supabase.from('appointments').select('id, date, time, client, place, subject, notes, keep_upcoming, repeat_weeks, paused, appointment_members(user_id)')) as Row[]
   return rows.map(r => ({
     id: r.id as string, date: r.date as string, time: (r.time as string | null) ?? null, client: (r.client as string | null) ?? null,
     place: (r.place as string | null) ?? null, subject: r.subject as string, notes: (r.notes as string | null) ?? null, keep_upcoming: !!r.keep_upcoming,
+    repeat_weeks: (r.repeat_weeks as number | null) ?? null, paused: !!r.paused,
     member_ids: ((r.appointment_members as { user_id: string }[] | null) ?? []).map(m => m.user_id),
   }))
 }

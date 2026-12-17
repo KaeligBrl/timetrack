@@ -95,7 +95,7 @@ export async function listAction(fd: FormData): Promise<{ error?: string }> {
 
 // ── Rendez-vous et devis ────────────────────────────────────────────────────
 const TODO = {
-  appointments: ['date', 'time', 'client', 'place', 'subject', 'notes', 'keep_upcoming'],
+  appointments: ['date', 'time', 'client', 'place', 'subject', 'notes', 'keep_upcoming', 'repeat_weeks', 'paused'],
   quotes: ['name', 'client', 'status', 'sent_on', 'decided_on', 'notes'],
   accompaniments: ['client', 'subject', 'months', 'end_date', 'notes', 'ended'],
 } as const
