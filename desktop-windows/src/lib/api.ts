@@ -2,7 +2,7 @@ import { WEB_URL } from './config'
 import { AVATAR_BUCKET, avatarPath } from './avatar'
 import { supabase, rpcFetch } from './supabase'
 import type {
-  ActiveTimer, Branch, BranchAssignment, BranchComment, BranchEntry, CalendarEntry, HistoryRow,
+  ActiveTimer, Branch, BranchAssignment, BranchComment, BranchEntry, BranchNote, CalendarEntry, HistoryRow,
   Member, Preferences, Project, ProjectTimeSummary,
 } from './types'
 import { displayName } from './types'
@@ -507,6 +507,29 @@ export async function getComments(branchId: string): Promise<BranchComment[]> {
       user_name: displayName(p, 'Membre'), user_color: (p?.color as string | null) ?? null,
     }
   })
+}
+
+/** Notes d'un projet : informatives, sans rien à traiter ni notification. */
+export async function getNotes(branchId: string): Promise<BranchNote[]> {
+  const rows = check(await supabase.from('branch_notes').select('id, user_id, body, created_at, edited_at').eq('branch_id', branchId).order('created_at')) as Omit<BranchNote, 'user_name' | 'user_color'>[]
+  const uids = [...new Set(rows.map(r => r.user_id))]
+  const profs = uids.length ? check(await supabase.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', uids)) as Row[] : []
+  return rows.map(r => {
+    const p = profs.find(x => x.id === r.user_id) ?? null
+    return { ...r, user_name: displayName(p, 'Membre'), user_color: (p?.color as string | null) ?? null }
+  })
+}
+
+export async function addNote(branchId: string, body: string): Promise<void> {
+  check(await supabase.from('branch_notes').insert({ branch_id: branchId, body }))
+}
+
+export async function updateNote(id: string, body: string): Promise<void> {
+  check(await supabase.from('branch_notes').update({ body, edited_at: new Date().toISOString() }).eq('id', id))
+}
+
+export async function deleteNote(id: string): Promise<void> {
+  check(await supabase.from('branch_notes').delete().eq('id', id))
 }
 
 /** Commentaires des autres postés depuis `since` sur les projets où je suis assigné(e). */

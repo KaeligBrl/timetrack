@@ -27,6 +27,16 @@ export interface BranchComment {
   resolved_by_name: string | null
 }
 
+export interface BranchNote {
+  id: string
+  user_id: string
+  user_name: string
+  user_color: string | null
+  body: string
+  created_at: string
+  edited_at: string | null
+}
+
 export interface BranchAssignment {
   user_id: string
   profiles: {

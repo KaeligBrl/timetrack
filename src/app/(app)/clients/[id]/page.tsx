@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input'
 import { BudgetOverviewCard } from '@/components/budget-overview'
 import { BranchCard } from '@/components/branch-card'
 import type { InlineComment } from '@/components/branch-comments-inline'
+import type { BranchNote } from '@/components/branch-notes'
 import { ProjectMembersManager } from '@/components/project-members-manager'
 import { DeleteProjectButton } from '@/components/delete-project-button'
 import { EditProjectButton } from '@/components/edit-project-button'
@@ -81,7 +82,11 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
     ? await untypedDb.from('branch_files').select('id, branch_id, name, path, size, mime, uploaded_by, created_at').in('branch_id', branches.map((b) => b.id)).order('created_at', { ascending: false })
     : { data: [] }
   const fileRows = (fRows ?? []) as BranchFile[]
-  const cAuthorIds = [...new Set([...commentRows.flatMap((c) => [c.user_id, c.resolved_by]), ...fileRows.map((f) => f.uploaded_by)].filter((x): x is string => !!x))]
+  const { data: nRows } = branches.length
+    ? await untypedDb.from('branch_notes').select('id, branch_id, user_id, body, created_at, edited_at').in('branch_id', branches.map((b) => b.id)).order('created_at')
+    : { data: [] }
+  const noteRows = (nRows ?? []) as { id: string; branch_id: string; user_id: string; body: string; created_at: string; edited_at: string | null }[]
+  const cAuthorIds = [...new Set([...noteRows.map((n) => n.user_id), ...commentRows.flatMap((c) => [c.user_id, c.resolved_by]), ...fileRows.map((f) => f.uploaded_by)].filter((x): x is string => !!x))]
   const { data: cAuthors } = cAuthorIds.length
     ? await untypedDb.from('profiles').select('id, first_name, last_name, full_name, email, color').in('id', cAuthorIds)
     : { data: [] }
@@ -93,6 +98,11 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
     const list = commentsByBranch.get(c.branch_id) ?? []
     list.push({ id: c.id, user_id: c.user_id, body: c.body, created_at: c.created_at, parent_id: c.parent_id, edited_at: c.edited_at, resolved_at: c.resolved_at, resolved_by_name: c.resolved_by ? authorMap.get(c.resolved_by)?.name ?? 'Membre' : null, author: a?.name ?? 'Membre', color: a?.color ?? null })
     commentsByBranch.set(c.branch_id, list)
+  }
+  const notesByBranch = new Map<string, BranchNote[]>()
+  for (const { branch_id, ...n } of noteRows) {
+    const a = authorMap.get(n.user_id)
+    notesByBranch.set(branch_id, [...(notesByBranch.get(branch_id) ?? []), { ...n, author: a?.name ?? 'Membre', color: a?.color ?? null }])
   }
   const filesByBranch = new Map<string, BranchFile[]>()
   for (const f of fileRows) filesByBranch.set(f.branch_id, [...(filesByBranch.get(f.branch_id) ?? []), f])
@@ -283,7 +293,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
             {branches
               .filter((b) => (b.status === 'completed') === (projetsFilter === 'termines'))
               .map((branch) => (
-              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} currentUserId={user?.id ?? null} files={filesByBranch.get(branch.id) ?? []} names={authorNames} />
+              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} notes={notesByBranch.get(branch.id) ?? []} currentUserId={user?.id ?? null} files={filesByBranch.get(branch.id) ?? []} names={authorNames} />
             ))}
           </div>
         </section>

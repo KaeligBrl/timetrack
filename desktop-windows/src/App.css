@@ -532,3 +532,7 @@ select.input { padding-right: 4px; }
 .code-card .otp { --step: 49px; --w: 41px; --otp-accent: var(--accent); --otp-bg: var(--surface); --otp-line: #CBD2DA; --otp-error: var(--red); margin: 4px 0; }
 .code-help { background: var(--control); border-radius: 8px; padding: 8px 12px; }
 .code-foot { width: 100%; border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+/* Notes d'un projet */
+.note-area { width: 100%; height: auto; resize: vertical; font-family: inherit; line-height: 1.45; padding-top: 6px; padding-bottom: 6px; }
+.note-item { background: var(--control); border-radius: 8px; padding: 8px 10px; }

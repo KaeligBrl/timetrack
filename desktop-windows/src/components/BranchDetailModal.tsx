@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
 import type { Branch, BranchEntry, Member } from '../lib/types'
+import BranchNotes from './BranchNotes'
 import CommentThread from './CommentThread'
 import { combineDateTime, displayName, formatDuration, manualEntryError, parseNum, toDateInput } from '../lib/types'
 import { BudgetBar, ColorPalette, ConfirmDialog, Modal } from './ui'
@@ -304,6 +305,11 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
         <fieldset className="group">
           <legend>Commentaires</legend>
           <CommentThread branchId={branch.id} />
+        </fieldset>
+
+        <fieldset className="group">
+          <legend>Notes</legend>
+          <BranchNotes branchId={branch.id} title={false} />
         </fieldset>
 
         {status !== 'completed' && (

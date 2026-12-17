@@ -12,6 +12,7 @@ import { formatSeconds } from '@/lib/utils'
 import { BranchHistory } from '@/components/branch-history'
 import { BranchFiles } from '@/components/branch-files'
 import type { BranchFile } from '@/lib/files'
+import { BranchNotes, type BranchNote } from '@/components/branch-notes'
 import { BranchCommentsInline, type InlineComment } from '@/components/branch-comments-inline'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
 import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/clients/[id]/actions'
@@ -29,12 +30,13 @@ interface BranchCardProps {
   tauxHorairePerso?: number | null
   canEdit?: boolean
   comments?: InlineComment[]
+  notes?: BranchNote[]
   currentUserId?: string | null
   files?: BranchFile[]
   names?: Record<string, string>
 }
 
-export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [], currentUserId = null, files = [], names = {} }: BranchCardProps) {
+export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [], notes = [], currentUserId = null, files = [], names = {} }: BranchCardProps) {
   const monthly = branch.allocation_period === 'monthly'
   const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
   const { consumed_pct, remaining_seconds } = computeBranchStats({
@@ -304,6 +306,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
 
         <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} currentUserId={currentUserId}
           people={branch.branch_assignments.map((a) => ({ id: a.user_id, name: [a.profiles?.first_name].filter(Boolean).join(' ') || a.profiles?.full_name || 'Membre' }))} />
+        <BranchNotes branchId={branch.id} projectSlug={projectSlug} notes={notes} currentUserId={currentUserId} />
 
         {/* Budget devis */}
         <div className="border-t pt-2 space-y-1.5">

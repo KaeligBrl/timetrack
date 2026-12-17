@@ -237,3 +237,27 @@ export async function branchFileUrlAction(path: string, name: string): Promise<{
   const { data, error } = await supabase.storage.from('project-files').createSignedUrl(path, 600, { download: name })
   return error || !data ? { error: error?.message ?? 'Lien indisponible' } : { url: data.signedUrl }
 }
+
+// ── Notes du projet (informatives, à part des commentaires) ──
+type NoteWhere = { branchId: string; projectSlug: string }
+
+async function noteQuery({ branchId, projectSlug }: NoteWhere, run: (table: any) => PromiseLike<{ error: unknown; data?: unknown[] | null }>): Promise<{ error?: string }> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const supabase = await createServerClient()
+  const { error, data } = await run((supabase as unknown as { from: (t: string) => unknown }).from('branch_notes'))
+  if (error || data?.length === 0) return { error: 'Enregistrement impossible. Réessaie.' }
+  revalidatePath(`/clients/${projectSlug}/projets/${branchId}`)
+  revalidatePath(`/clients/${projectSlug}`)
+  return {}
+}
+
+export async function addNoteAction(where: NoteWhere, body: string) {
+  return noteQuery(where, (t) => t.insert({ branch_id: where.branchId, body: body.trim() }))
+}
+
+export async function updateNoteAction(where: NoteWhere, id: string, body: string) {
+  return noteQuery(where, (t) => t.update({ body: body.trim(), edited_at: new Date().toISOString() }).eq('id', id).select('id'))
+}
+
+export async function deleteNoteAction(where: NoteWhere, id: string) {
+  return noteQuery(where, (t) => t.delete().eq('id', id).select('id'))
+}

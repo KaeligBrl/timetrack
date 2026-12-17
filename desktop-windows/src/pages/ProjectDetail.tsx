@@ -14,6 +14,7 @@ import BranchDetailModal from '../components/BranchDetailModal'
 import BranchHistory from '../components/BranchHistory'
 import BranchFiles from '../components/BranchFiles'
 import { getFocus, setFocus } from '../lib/focus'
+import BranchNotes from '../components/BranchNotes'
 import CommentThread from '../components/CommentThread'
 import { exportProjectPdf } from '../lib/pdf'
 import { Avatar, BudgetBar, Card, ColorPalette, ConfirmDialog, Field, Modal, SectionLabel, StatusBadge } from '../components/ui'
@@ -422,6 +423,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
           <BudgetBar pct={pct} height={6} />
 
           <BranchCommentsInline branchId={branch.id} />
+          <BranchNotes branchId={branch.id} />
 
           <BranchBudgetRow branch={branch} taux={taux} onChanged={onChanged} />
 
