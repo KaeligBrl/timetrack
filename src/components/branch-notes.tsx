@@ -39,7 +39,8 @@ export function BranchNotes({ branchId, projectSlug, notes, currentUserId, title
         </button>
       )}
       {open && <>
-        <textarea aria-label="Nouvelle note" rows={2} placeholder="Écrire une note…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys(add)} className={areaCls} />
+        <p className="text-[11px] text-muted-foreground">Pour garder une info utile : consignes, préférences du client… Rien à traiter, et personne n’est notifié.</p>
+        <textarea aria-label="Nouvelle note" rows={2} placeholder="Une info à retenir…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys(add)} className={areaCls} />
         {text.trim() && <div className="flex justify-end"><button type="button" className={btnCls} disabled={pending} onClick={add}>Ajouter la note</button></div>}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         {[...notes].reverse().map((n) => {

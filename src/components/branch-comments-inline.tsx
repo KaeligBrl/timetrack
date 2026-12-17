@@ -109,6 +109,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
         </button>
       )}
       {open && <>
+      <p className="text-[11px] text-muted-foreground">Pour demander une action ou poser une question. L’équipe du projet est notifiée, et on marque le commentaire traité une fois que c’est fait.</p>
       {roots.map((c) => (
         <div key={c.id} className="space-y-1">
           {item(c)}
@@ -131,7 +132,7 @@ export function BranchCommentsInline({ branchId, projectSlug, comments, currentU
         </button>
       )}
       <div className="flex gap-1.5">
-        <MentionInput placeholder="Ajouter un commentaire… (@ pour mentionner)" value={text} onChange={setText} people={people} className={inputCls + ' w-full'} onSubmit={send} />
+        <MentionInput placeholder="Ce qu’il y a à faire… (@ pour prévenir quelqu’un)" value={text} onChange={setText} people={people} className={inputCls + ' w-full'} onSubmit={send} />
         <button type="button" className={btnCls} disabled={pending || !text.trim()} onClick={send}>Envoyer</button>
       </div>
       </>}

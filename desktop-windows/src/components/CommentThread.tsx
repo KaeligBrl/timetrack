@@ -96,6 +96,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
 
   return (
     <div className="stack6">
+      <span className="muted tiny-11">Pour demander une action ou poser une question. L’équipe du projet est notifiée, et on marque le commentaire traité une fois que c’est fait.</span>
       {!compact && comments.length === 0 && <span className="muted small">Aucun commentaire pour l'instant.</span>}
       {roots.map(c => (
         <div key={c.id} className="stack4">
@@ -119,7 +120,7 @@ export default function CommentThread({ branchId, compact = false }: { branchId:
         </button>
       )}
       <div className="row gap6">
-        <MentionInput placeholder="Ajouter un commentaire… (@ pour mentionner)" value={text} onChange={setText} people={people} onSubmit={send} />
+        <MentionInput placeholder="Ce qu’il y a à faire… (@ pour prévenir quelqu’un)" value={text} onChange={setText} people={people} onSubmit={send} />
         <button className="link-accent" disabled={busy || !text.trim()} onClick={send}>Envoyer</button>
       </div>
       {error && <p className="error small">{error}</p>}

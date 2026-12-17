@@ -38,7 +38,8 @@ export default function BranchNotes({ branchId, title = true }: { branchId: stri
         </button>
       </>}
       {open && <>
-        <textarea className="input note-area" aria-label="Nouvelle note" rows={2} placeholder="Écrire une note…" value={text} onChange={e => setText(e.target.value)} onKeyDown={keys(add)} />
+        <span className="muted tiny-11">Pour garder une info utile : consignes, préférences du client… Rien à traiter, et personne n’est notifié.</span>
+        <textarea className="input note-area" aria-label="Nouvelle note" rows={2} placeholder="Une info à retenir…" value={text} onChange={e => setText(e.target.value)} onKeyDown={keys(add)} />
         {text.trim() && <button className="btn btn-bordered btn-small" style={{ alignSelf: 'flex-end' }} disabled={busy} onClick={add}>Ajouter la note</button>}
         {error && <p role="alert" className="error small">{error}</p>}
         {[...notes].reverse().map(n => (
