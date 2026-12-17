@@ -2,9 +2,9 @@
 // Copie identique dans desktop-windows. Rien ne reste après l'animation : un « transform » décalerait les éléments « fixed ».
 
 const EASE = 'cubic-bezier(.22, 1, .36, 1)'
-const BLOCK = { duration: 1000, step: 120, rise: 36 }
-const ROW = { duration: 850, step: 65, rise: 18, max: 14 }
-const MAX_DELAY = 960 // une longue page ne fait pas attendre
+const BLOCK = { duration: 800, step: 60, rise: 30 }
+const ROW = { duration: 650, step: 30, rise: 16, max: 12 }
+const MAX_DELAY = 300 // une longue page ne fait pas attendre
 const LATE = 4000 // données chargées après l'affichage : animées aussi pendant ce délai
 
 const hasFrame = (s: CSSStyleDeclaration) => s.borderTopWidth !== '0px' || s.boxShadow !== 'none' || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.backgroundColor)
@@ -26,7 +26,7 @@ export function enterPage(root: HTMLElement | null): () => void {
   function block(el: HTMLElement) {
     const delay = Math.min(n++ * BLOCK.step, MAX_DELAY)
     play(el, { opacity: 0, transform: `translateY(${BLOCK.rise}px) scale(.985)` }, BLOCK.duration, delay)
-    inside(el, delay + 90)
+    inside(el, delay + 40)
   }
   function inside(el: Element, delay: number) {
     el.querySelectorAll('tbody').forEach((b) => [...b.children].forEach((r, i) => row(r, delay + i * ROW.step, i)))
@@ -36,7 +36,7 @@ export function enterPage(root: HTMLElement | null): () => void {
       if (!wide && !tall) return
       seen.add(bar)
       bar.style.transformOrigin = wide ? 'left' : 'bottom'
-      play(bar, { transform: wide ? 'scaleX(0)' : 'scaleY(0)' }, 1400, delay + 250)
+      play(bar, { transform: wide ? 'scaleX(0)' : 'scaleY(0)' }, 950, delay + 100)
     })
   }
   function row(r: Element, delay: number, i: number) {
