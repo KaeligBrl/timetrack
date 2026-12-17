@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { enterPage } from './lib/page-motion'
 import { invoke } from '@tauri-apps/api/core'
 import { getVersion } from '@tauri-apps/api/app'
 import type { Session } from '@supabase/supabase-js'
@@ -87,6 +88,10 @@ function MainWindow() {
   })
   const tasksMode = view.type === 'tasks' || view.type === 'task-lists' || view.type === 'appointments' || view.type === 'quotes' || view.type === 'accompaniments'
   const [taskNav, setTaskNav] = useState(0)
+  // Animation d'arrivée à chaque changement de page
+  const mainRef = useRef<HTMLElement>(null)
+  const pageKey = view.type === 'tasks' ? `tasks|${view.mine ? 'm' : ''}|${view.client ?? ''}|${taskNav}` : view.type === 'project' ? `project|${view.project.id}` : view.type
+  useLayoutEffect(() => enterPage(mainRef.current), [pageKey])
   const [timerClientsOpen, setTimerClientsOpen] = useState(() => { try { return localStorage.getItem('shebam_timer_clients_open') !== '0' } catch { return true } })
   const toggleTimerClients = () => setTimerClientsOpen(o => { try { localStorage.setItem('shebam_timer_clients_open', o ? '0' : '1') } catch { /* */ } return !o })
   const [clientsOpen, setClientsOpen] = useState(() => { try { return localStorage.getItem('shebam_todo_clients_open') === '1' } catch { return false } })
@@ -309,7 +314,7 @@ function MainWindow() {
         )}
       </aside>
 
-      <main className="main-content">
+      <main className="main-content" ref={mainRef}>
         {tasksMode && <div className="presence-bar"><TodoPresence me={meLive} /></div>}
         {view.type === 'home' && (
           <div className="page stack16" style={{ alignItems: 'center', paddingTop: 48 }}>
