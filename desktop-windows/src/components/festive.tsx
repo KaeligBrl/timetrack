@@ -64,7 +64,8 @@ export function FestiveChoices({ client }: { client: any }) {
 // Hasard fixe : le même à chaque affichage
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return Math.round((x - Math.floor(x)) * 100) / 100 }
 const vars = (o: Record<string, string>) => o as CSSProperties
-const GOLD = ['#e3b341', '#f5d27a', '#c9952b', '#f8e7b0', '#d1d5db']
+const SHEBAM = '#FCCD00' // jaune de la marque
+const GOLD = [SHEBAM, '#fde27a', '#d9a90a', '#f8e7b0', '#d1d5db']
 const PASTEL = ['#f9a8d4', '#a5b4fc', '#86efac', '#fde047', '#fdba74']
 
 function Falling({ count, kind }: { count: number; kind: 'flake' | 'petal' | 'confetti' }) {
@@ -135,9 +136,9 @@ function Shape({ kind, fill, line }: { kind: Kind; fill: string; line: string })
     case 'glass': return <><path d="M-9-28H9C12-8 8 4 0 5-8 4-12-8-9-28Z" fill={WHITE} opacity=".3" /><path d="M-10-16h20C10-4 7 4 0 5-7 4-10-4-10-16Z" fill={fill} /><path d="M0 5v18M-8 24H8" stroke={fill} strokeWidth="2.600" strokeLinecap="round" /><path d="M-9-28H9C12-8 8 4 0 5-8 4-12-8-9-28Z" {...pen} />{[[-3, -9], [3, -5], [1, -12]].map(([x, y], i) => <circle key={i} className="festive-bubble" cx={x} cy={y} r="1.300" fill="#fff" style={vars({ '--late': `${-i * 0.6}s` })} />)}</>
     case 'clock': return <><rect x="-3" y="-23" width="6" height="5" rx="1" fill={fill} /><circle r="19" fill={fill} /><circle r="14.500" {...pen} /><path d="M0 0V-11M0 0-4.500-8" {...pen} strokeWidth="2" strokeLinecap="round" /><path d="M0-14v2.500M0 14v-2.500M14 0h-2.500M-14 0h2.500" {...pen} /></>
     case 'egg': return <><path d="M0-25C11-25 18-6 18 5A18 18 0 0 1-18 5C-18-6-11-25 0-25Z" fill={fill} /><path d="M-15-8H15M-18 8H18M-18 0l4.500-5 4.500 7 4.500-7L0 2l4.500-7L9 2l4.500-7L18 0" {...pen} />{[-9, 0, 9].map((x) => <circle key={x} cx={x} cy="14" r="1.800" fill={line} />)}</>
-    case 'flower': return <>{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cy="-9" rx="6" ry="8" fill={fill} transform={`rotate(${a})`} />)}<circle r="5" fill="#ffd45e" /></>
+    case 'flower': return <>{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cy="-9" rx="6" ry="8" fill={fill} transform={`rotate(${a})`} />)}<circle r="5" fill={fill === SHEBAM ? WHITE : SHEBAM} /></>
     case 'carrot': return <><path d="M0-9C-2-20-9-18-8-20M0-9C0-22 0-20 0-22M0-9C2-20 9-18 8-20" stroke="#5fc79d" strokeWidth="3.600" fill="none" strokeLinecap="round" /><path d="M-8-8Q0-13 8-8 8 8 0 21-8 8-8-8Z" fill="#ff9d5c" /><path d="M-7-2h6M1 4h5M-4 10h4" stroke="#d96f2c" strokeWidth="1.400" strokeLinecap="round" /></>
-    case 'chick': return <><circle cy="3" r="13" fill="#ffd45e" /><path d="M-1-9c-4-5 1-7 1-3 1-4 5-2 1 3" fill="#ffd45e" /><circle cx="-4.500" r="1.500" fill="#3a2a63" /><circle cx="4.500" r="1.500" fill="#3a2a63" /><path d="m-3 3 3 4 3-4Z" fill="#f2803a" /><path d="M-13 3q-4 4 0 8M13 3q4 4 0 8" stroke="#ffd45e" strokeWidth="3" fill="none" strokeLinecap="round" /></>
+    case 'chick': return <><circle cy="3" r="13" fill={SHEBAM} /><path d="M-1-9c-4-5 1-7 1-3 1-4 5-2 1 3" fill={SHEBAM} /><circle cx="-4.500" r="1.500" fill="#3a2a63" /><circle cx="4.500" r="1.500" fill="#3a2a63" /><path d="m-3 3 3 4 3-4Z" fill="#f2803a" /><path d="M-13 3q-4 4 0 8M13 3q4 4 0 8" stroke={SHEBAM} strokeWidth="3" fill="none" strokeLinecap="round" /></>
     case 'bunny': return <><ellipse cx="-6" cy="-19" rx="4.500" ry="12" fill={fill} transform="rotate(-8 -6 -19)" /><ellipse cx="6" cy="-19" rx="4.500" ry="12" fill={fill} transform="rotate(8 6 -19)" /><path d="M-6-25v10M6-25v10" stroke={line} strokeWidth="2.400" strokeLinecap="round" opacity=".7" /><circle r="13" fill={fill} /><circle cx="-5" cy="-1" r="1.600" fill="#3a2a63" /><circle cx="5" cy="-1" r="1.600" fill="#3a2a63" /><path d="M-2 4h4L0 6.500ZM0 6.500V9" fill={line} stroke={line} strokeWidth="1" /></>
   }
 }
@@ -158,36 +159,36 @@ function Person({ pose, coat, hat }: { pose: 'sit' | 'climb' | 'hang'; coat: str
   </g>
 }
 
-type Hung = [x: number, y: number, kind: Kind, color: 'a' | 'b' | 'white', scale: number, person?: 'sit' | 'climb' | 'hang']
+type Hung = [x: number, y: number, kind: Kind, color: 'a' | 'b' | 'white' | 'shebam', scale: number, person?: 'sit' | 'climb' | 'hang']
 // Mesuré depuis le titre vers le bord de l'écran
 const LEFT: Hung[] = [
-  [26, 70, 'onion', 'a', 0.8], [76, 78, 'bell', 'b', 1, 'climb'], [128, 46, 'heart', 'a', 0.9], [166, 88, 'drop', 'white', 0.9], [214, 50, 'ball', 'a', 0.6], [252, 96, 'tree', 'white', 1],
-  [300, 74, 'ball', 'b', 1, 'sit'], [346, 40, 'star', 'a', 1], [388, 72, 'drop', 'a', 0.85], [434, 52, 'flake', 'b', 1], [476, 92, 'ball', 'white', 0.75], [524, 56, 'bell', 'a', 0.75], [572, 84, 'onion', 'b', 0.9],
-  [618, 44, 'heart', 'white', 0.8], [662, 80, 'ball', 'a', 0.9, 'hang'], [712, 50, 'star', 'b', 1], [756, 84, 'drop', 'white', 0.8],
+  [26, 70, 'onion', 'shebam', 0.8], [76, 78, 'bell', 'b', 1, 'climb'], [128, 46, 'heart', 'a', 0.9], [166, 88, 'drop', 'white', 0.9], [214, 50, 'ball', 'shebam', 0.6], [252, 96, 'tree', 'white', 1],
+  [300, 74, 'ball', 'b', 1, 'sit'], [346, 40, 'star', 'shebam', 1], [388, 72, 'drop', 'a', 0.85], [434, 52, 'flake', 'b', 1], [476, 92, 'ball', 'white', 0.75], [524, 56, 'bell', 'shebam', 0.75], [572, 84, 'onion', 'b', 0.9],
+  [618, 44, 'heart', 'white', 0.8], [662, 80, 'ball', 'a', 0.9, 'hang'], [712, 50, 'star', 'shebam', 1], [756, 84, 'drop', 'white', 0.8],
 ]
 const RIGHT: Hung[] = [
-  [28, 56, 'flake', 'b', 1], [78, 84, 'ball', 'white', 1, 'sit'], [128, 48, 'onion', 'b', 0.8], [172, 92, 'tree', 'a', 1], [214, 44, 'heart', 'white', 0.8], [258, 76, 'bell', 'a', 0.9], [308, 54, 'star', 'b', 1],
-  [350, 72, 'ball', 'b', 0.9, 'hang'], [400, 42, 'ball', 'white', 0.5], [442, 86, 'drop', 'a', 0.9], [490, 52, 'heart', 'a', 0.9], [534, 84, 'bell', 'white', 0.8, 'climb'], [584, 48, 'flake', 'b', 0.9], [628, 88, 'onion', 'a', 0.9],
-  [676, 56, 'ball', 'b', 0.7], [722, 92, 'tree', 'white', 1], [764, 50, 'star', 'a', 0.9],
+  [28, 56, 'flake', 'b', 1], [78, 84, 'ball', 'white', 1, 'sit'], [128, 48, 'onion', 'shebam', 0.8], [172, 92, 'tree', 'a', 1], [214, 44, 'heart', 'white', 0.8], [258, 76, 'bell', 'shebam', 0.9], [308, 54, 'star', 'shebam', 1],
+  [350, 72, 'ball', 'b', 0.9, 'hang'], [400, 42, 'ball', 'white', 0.5], [442, 86, 'drop', 'a', 0.9], [490, 52, 'heart', 'a', 0.9], [534, 84, 'bell', 'white', 0.8, 'climb'], [584, 48, 'flake', 'b', 0.9], [628, 88, 'onion', 'shebam', 0.9],
+  [676, 56, 'ball', 'b', 0.7], [722, 92, 'tree', 'white', 1], [764, 50, 'star', 'shebam', 0.9],
 ]
 
 type Look = { title: [string, () => string]; a: [string, string]; b: [string, string]; line: string; coats: [string, string]; swap: Partial<Record<Kind, Kind>> }
 /** Même composition pour les trois fêtes : couleurs, titre et décorations changent. */
 const LOOKS: Record<string, Look> = {
   noel: { title: ['JOYEUX', () => 'Noël'], a: ['#f2955a', '#8f3a1c'], b: ['#4bab88', '#2a705b'], line: '#3a9375', coats: ['#3a9375', '#d2693a'], swap: {} },
-  nouvel_an: { title: ['BONNE ANNÉE', () => String(festiveYear())], a: ['#f8dc8c', '#b57f1f'], b: ['#b9c4ec', '#5f6cab'], line: '#b57f1f', coats: ['#5f6cab', '#d9a534'], swap: { bell: 'glass', heart: 'star', tree: 'clock' } },
+  nouvel_an: { title: ['BONNE ANNÉE', () => String(festiveYear())], a: ['#fde27a', '#e0a800'], b: ['#b9c4ec', '#5f6cab'], line: '#c99700', coats: ['#5f6cab', SHEBAM], swap: { bell: 'glass', heart: 'star', tree: 'clock' } },
   paques: { title: ['JOYEUSES', () => 'Pâques'], a: ['#ffb3d1', '#e86fa5'], b: ['#a8efcf', '#4fbf96'], line: '#e86fa5', coats: ['#4fbf96', '#e86fa5'], swap: { ball: 'egg', drop: 'egg', onion: 'flower', heart: 'flower', tree: 'carrot', star: 'chick', flake: 'bunny' } },
 }
 const HEIGHT: Record<Kind, number> = { ball: 25, drop: 34, onion: 19, bell: 32, heart: 7, star: 10, flake: 13, tree: 19, glass: 28, clock: 23, egg: 25, flower: 15, carrot: 21, chick: 14, bunny: 30 }
 
 function Ornaments({ side, theme }: { side: 'left' | 'right'; theme: string }) {
   const look = LOOKS[theme]
-  const paint = (c: string) => c === 'white' ? WHITE : `url(#festive-${c}-${side})`
+  const paint = (c: string) => c === 'white' ? WHITE : c === 'shebam' ? SHEBAM : `url(#festive-${c}-${side})`
   const drawing = <svg width="790" height="150" viewBox="0 0 790 150">
     <defs>
       {(['a', 'b'] as const).map((k) => <linearGradient key={k} id={`festive-${k}-${side}`}><stop stopColor={look[k][0]} /><stop offset="1" stopColor={look[k][1]} /></linearGradient>)}
     </defs>
-    {Array.from({ length: 34 }, (_, i) => <path key={i} className="festive-bulb" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" fill={['#fff', look.a[0], look.b[0]][i % 3]} transform={`translate(${Math.round(rnd(i, 7) * 780)} ${Math.round(12 + rnd(i, 8) * 126)}) scale(${0.5 + rnd(i, 9) * 0.6})`} style={vars({ '--late': `${-rnd(i, 4) * 2.5}s` })} />)}
+    {Array.from({ length: 34 }, (_, i) => <path key={i} className="festive-bulb" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" fill={['#fff', SHEBAM, look.a[0], look.b[0]][i % 4]} transform={`translate(${Math.round(rnd(i, 7) * 780)} ${Math.round(12 + rnd(i, 8) * 126)}) scale(${0.5 + rnd(i, 9) * 0.6})`} style={vars({ '--late': `${-rnd(i, 4) * 2.5}s` })} />)}
     {(side === 'left' ? LEFT : RIGHT).map(([away, y, shape, color, scale, person], i) => {
       const kind = look.swap[shape] ?? shape
       const x = side === 'left' ? 790 - away : away
@@ -195,7 +196,7 @@ function Ornaments({ side, theme }: { side: 'left' | 'right'; theme: string }) {
       const coat = look.coats[color === 'b' ? 1 : 0]
       return <g key={i} className="festive-swing" style={vars({ transformOrigin: `${x}px 0px`, '--late': `${-rnd(i, 2) * 6}s`, '--swing': `${person ? 2 : 3.500}deg` })}>
         <path d={`M${x} 0V${top}`} stroke="#fff" strokeWidth="1.500" strokeDasharray="0 5" strokeLinecap="round" opacity=".75" />
-        <g transform={`translate(${x} ${y}) scale(${scale})`}><Shape kind={kind} fill={paint(color)} line={color === 'white' ? look.line : WHITE} /></g>
+        <g transform={`translate(${x} ${y}) scale(${scale})`}><Shape kind={kind} fill={paint(color)} line={color === 'white' ? look.line : color === 'shebam' ? '#3b2f00' : WHITE} /></g>
         {person && <g transform={`translate(${person === 'sit' ? x + 8 : x} ${person === 'sit' ? y - scale * 19 : person === 'climb' ? top - 20 : y + scale * 20})`}><Person pose={person} coat={coat} hat={theme} /></g>}
       </g>
     })}

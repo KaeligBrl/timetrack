@@ -33,10 +33,10 @@
 .festive-choices .festive-error { color: #dc2626; opacity: 1; }
 
 /* Bannières : les deux côtés partent du titre et sont coupés par les bords de l'écran */
-.festive-banner { position: relative; display: flex; height: 150px; overflow: hidden; background: #0c1433; color: #fdf3ef; --title: #f59a5e, #b04a22 55%, #f2955a; user-select: none; pointer-events: none; }
-/* Nouvelle année : nuit et or ; Pâques : violet et pastels */
-.festive-nouvel_an { background: #11132e; --title: #fbe6a6, #d19a2c 55%, #f8dc8c; }
-.festive-paques { background: #3a2a63; --title: #ffc2da, #f08ab8 50%, #a8efcf; }
+.festive-banner { position: relative; display: flex; height: 150px; overflow: hidden; background: #0c1433; color: #fdf3ef; user-select: none; pointer-events: none; }
+/* Nouvelle année : nuit et or ; Pâques : violet et pastels. Titre en jaune Shebam partout. */
+.festive-nouvel_an { background: #11132e; }
+.festive-paques { background: #3a2a63; }
 .festive-side { position: relative; flex: 1 1 0; min-width: 0; }
 .festive-side svg { position: absolute; top: 0; max-width: none; }
 .festive-left svg { right: 0; }
@@ -46,7 +46,7 @@
 .festive-title { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; padding: 0 18px; font-family: 'Avenir Next', Montserrat, 'Segoe UI', system-ui, sans-serif; }
 .festive-title small { font-size: 11px; font-weight: 700; letter-spacing: .22em; margin-right: -.22em; }
 .festive-title small:last-child { font-size: 8.5px; }
-.festive-title b { font-size: 54px; line-height: 1.12; font-weight: 800; letter-spacing: -.01em; background: linear-gradient(90deg, var(--title)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.festive-title b { font-size: 54px; line-height: 1.12; font-weight: 800; letter-spacing: -.01em; color: #FCCD00; }
 @media (prefers-reduced-motion: no-preference) {
   .festive-banner { animation: festive-open .7s cubic-bezier(.22, 1, .36, 1); }
   .festive-arm { transform-box: fill-box; transform-origin: 0 100%; animation: festive-hello 1.1s ease-in-out infinite alternate; }
