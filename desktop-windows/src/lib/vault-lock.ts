@@ -32,7 +32,7 @@ export function lockNow(call: Call) {
 
 /** Secondes avant verrouillage ; 0 = verrouillé. Juste aussi après une mise en veille. */
 export function useVaultLock(): number {
-  const [left, setLeft] = useState(0)
+  const [left, setLeft] = useState(secondsLeft) // juste dès le premier affichage
   useEffect(() => {
     const tick = () => setLeft(secondsLeft())
     tick(); listeners.add(tick)

@@ -215,7 +215,7 @@ function History({ refresh, initialOpen }: { refresh: unknown; initialOpen: bool
 }
 
 /** Page verrouillée : mot de passe du compte, ou Touch ID / Windows Hello si cet appareil est activé. */
-function LockScreen({ devices }: { devices: string[] }) {
+function LockScreen({ devices }: { devices: string[] | null }) {
   const [available, setAvailable] = useState(false)
   const [saved, setSaved] = useState<ReturnType<typeof savedPasskey>>(null)
   const [busy, setBusy] = useState(false)
@@ -243,7 +243,7 @@ function LockScreen({ devices }: { devices: string[] }) {
         <p className="text-center text-xs text-muted-foreground">ou avec ton mot de passe</p>
       </>)}
       <PasswordForm submitLabel="Déverrouiller" run={async (p) => opened(await call<Unlocked>({ action: 'unlock', account_password: p }))} />
-      {available && !saved && <p className="text-xs text-muted-foreground">Pour utiliser {passkeyName()} la prochaine fois, déverrouille puis clique sur « Activer {passkeyName()} ».</p>}
+      {available && devices && !saved && <p className="text-xs text-muted-foreground">Pour utiliser {passkeyName()} la prochaine fois, déverrouille puis clique sur « Activer {passkeyName()} ».</p>}
     </div>
   )
 }
@@ -300,9 +300,9 @@ export function VaultPage({ clients }: { clients: string[] }) {
         </>)}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {!error && (locked ? !status : !data) && <p className="text-sm text-muted-foreground">Chargement…</p>}
+      {!error && !locked && !data && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {status && !status.access && <p className="rounded-md border p-6 text-sm text-muted-foreground">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
-      {locked && status?.access && <LockScreen devices={status.devices} />}
+      {locked && status?.access !== false && <LockScreen devices={status?.devices ?? null} />}
       {!locked && data?.access && (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full min-w-[860px] text-sm">

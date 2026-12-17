@@ -189,7 +189,7 @@ function History({ refresh, initialOpen }: { refresh: unknown; initialOpen: bool
 const LockIcon = ({ size }: { size: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
 
 /** Page verrouillée : mot de passe du compte, ou Touch ID / Windows Hello si cet ordinateur est activé. */
-function LockScreen({ devices }: { devices: string[] }) {
+function LockScreen({ devices }: { devices: string[] | null }) {
   const [available, setAvailable] = useState(false)
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedTouchId>>>(null)
   const [busy, setBusy] = useState(false)
@@ -217,7 +217,7 @@ function LockScreen({ devices }: { devices: string[] }) {
         <p className="muted small center">ou avec ton mot de passe</p>
       </>)}
       <PasswordForm submitLabel="Déverrouiller" run={async (p) => opened(await call<Unlocked>({ action: 'unlock', account_password: p }))} />
-      {available && !saved && <p className="muted small">Pour utiliser {touchName} la prochaine fois, déverrouille puis clique sur « Activer {touchName} ».</p>}
+      {available && devices && !saved && <p className="muted small">Pour utiliser {touchName} la prochaine fois, déverrouille puis clique sur « Activer {touchName} ».</p>}
     </div>
   )
 }
@@ -273,9 +273,9 @@ export default function VaultPage({ clients }: { clients: string[] }) {
         </>)}
       </div>
       {error && <p role="alert" className="error">{error}</p>}
-      {!error && (locked ? !status : !data) && <p className="muted small">Chargement…</p>}
+      {!error && !locked && !data && <p className="muted small">Chargement…</p>}
       {status && !status.access && <p className="muted">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
-      {locked && status?.access && <LockScreen devices={status.devices} />}
+      {locked && status?.access !== false && <LockScreen devices={status?.devices ?? null} />}
       {!locked && data?.access && (
         <div className="tasks-table-wrap">
           <table className="tasks-table" style={{ minWidth: 900 }}>

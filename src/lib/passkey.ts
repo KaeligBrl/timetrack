@@ -16,10 +16,11 @@ export async function passkeyAvailable(): Promise<boolean> {
   try { return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() } catch { return false }
 }
 
-export function savedPasskey(uid: string, devices: string[]): Saved | null {
+/** `devices` null : liste pas encore reçue, on se fie à cet appareil (le serveur vérifie de toute façon). */
+export function savedPasskey(uid: string, devices: string[] | null): Saved | null {
   try {
     const s = JSON.parse(localStorage.getItem(storageKey(uid)) ?? 'null') as Saved | null
-    return s && devices.includes(s.device_id) ? s : null
+    return s && (!devices || devices.includes(s.device_id)) ? s : null
   } catch { return null }
 }
 

@@ -15,11 +15,11 @@ const storageKey = async () => `shebapp_touchid_${(await supabase.auth.getSessio
 
 export const touchIdAvailable = () => isWindows ? passkeyAvailable() : invoke<boolean>('touch_id_available').catch(() => false)
 
-export async function savedTouchId(devices: string[]): Promise<AnySaved | null> {
+export async function savedTouchId(devices: string[] | null): Promise<AnySaved | null> {
   if (isWindows) return savedPasskey((await supabase.auth.getSession()).data.session?.user.id ?? '', devices)
   try {
     const s = JSON.parse(localStorage.getItem(await storageKey()) ?? 'null') as Saved | null
-    return s && devices.includes(s.device_id) ? s : null
+    return s && (!devices || devices.includes(s.device_id)) ? s : null
   } catch { return null }
 }
 
