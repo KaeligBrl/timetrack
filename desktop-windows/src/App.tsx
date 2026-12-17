@@ -37,7 +37,7 @@ import ReportsPage from './pages/ReportsPage'
 import TimerPage from './pages/TimerPage'
 import SettingsPage from './pages/SettingsPage'
 import ProfilePage from './pages/ProfilePage'
-import { Festive } from './components/festive'
+import { Festive, FestiveBanner } from './components/festive'
 import './App.css'
 
 type View =
@@ -316,6 +316,7 @@ function MainWindow() {
       </aside>
 
       <main className="main-content" ref={mainRef}>
+        <FestiveBanner client={supabase} />
         {tasksMode && <div className="presence-bar"><TodoPresence me={meLive} /></div>}
         {view.type === 'home' && (
           <div className="page stack16" style={{ alignItems: 'center', paddingTop: 48 }}>

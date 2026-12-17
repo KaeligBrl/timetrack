@@ -46,7 +46,7 @@ export function enterPage(root: HTMLElement | null): () => void {
   }
   /** Descend dans les conteneurs invisibles ; un cadre, une carte ou une ligne d'outils forme un bloc. */
   function visit(el: Element, depth: number) {
-    if (!(el instanceof HTMLElement) || seen.has(el)) return
+    if (!(el instanceof HTMLElement) || seen.has(el) || 'still' in el.dataset) return // « data-still » : décor qui reste en place
     const s = getComputedStyle(el)
     if (s.display === 'none' || s.position === 'fixed') return
     seen.add(el)

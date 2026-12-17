@@ -5,7 +5,7 @@ import './festive.css'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const FESTIVE = [
-  { key: 'noel', label: 'Noël', emoji: '🎄', detail: 'Neige, branches de sapin lumineuses, clochettes et passage du traîneau' },
+  { key: 'noel', label: 'Noël', emoji: '🎄', detail: 'Bannière de boules suspendues avec ses petits personnages, et neige' },
   { key: 'nouvel_an', label: 'Nouvelle année', emoji: '🥂', detail: 'Feux d’artifice, confettis dorés et l’année qui commence' },
   { key: 'paques', label: 'Pâques', emoji: '🐣', detail: 'Guirlande d’œufs, pétales et passage du lapin' },
 ]
@@ -89,27 +89,12 @@ function Egg({ x, y, color, r = 6 }: { x: number; y: number; color: string; r?: 
 /** Guirlande en haut de l'écran, dessinée par morceaux de 112 px. */
 function Garland({ theme }: { theme: string }) {
   return <div className="festive-garland">{Array.from({ length: 34 }, (_, s) => (
-    <svg key={s} width="112" height="46" viewBox="0 0 112 46">{theme === 'noel' ? <FirSwag s={s} /> : theme === 'paques' ? <EggSwag s={s} /> : <StarSwag s={s} />}</svg>
+    <svg key={s} width="112" height="46" viewBox="0 0 112 46">{theme === 'paques' ? <EggSwag s={s} /> : <StarSwag s={s} />}</svg>
   ))}</div>
 }
 
 /** Points d'une guirlande de 112 px de large, creusée de `dip`. */
 const swag = (n: number, dip: number) => Array.from({ length: n }, (_, i) => { const t = (i + 0.5) / n; return [Math.round(t * 1120) / 10, Math.round(4 * dip * t * (1 - t) * 10) / 10] as const })
-
-/** Branche de sapin, lumières dorées, boules rouges et or ; clochettes à chaque jonction. */
-function FirSwag({ s }: { s: number }) {
-  return <>
-    {swag(28, 13).map(([x, y], i) => <path key={i} d={`M${x} ${y}l${-5 - rnd(i, 1) * 3} ${5 + rnd(i, 2) * 5}M${x} ${y}l${5 + rnd(i, 3) * 3} ${5 + rnd(i, 4) * 5}M${x} ${y}l${rnd(i, 5) * 6 - 3} ${8 + rnd(i, 6) * 4}`} stroke={['#14532d', '#166534', '#1f7a43'][i % 3]} strokeWidth="2" strokeLinecap="round" />)}
-    {swag(6, 13).map(([x, y], i) => <circle key={i} className="festive-bulb" cx={x} cy={y + 6} r="2" fill="#ffe08a" style={vars({ '--late': `${-((s * 6 + i) % 5) * 0.5}s` })} />)}
-    {[[34, 10, '#b91c1c'], [56, 13, '#d4a24a'], [78, 10, '#b91c1c']].map(([x, y, c], i) => <g key={i} className="festive-swing" style={vars({ transformOrigin: `${x}px ${y}px`, '--late': `${-((s + i) % 4) * 0.8}s` })}>
-      <path d={`M${x} ${y}v7`} stroke="#d4a24a" /><rect x={Number(x) - 1.5} y={Number(y) + 6} width="3" height="2.5" fill="#d4a24a" /><circle cx={x} cy={Number(y) + 14} r="6" fill={c as string} /><ellipse cx={Number(x) - 2} cy={Number(y) + 12} rx="1.6" ry="2.2" fill="#fff" opacity=".55" />
-    </g>)}
-    <g className="festive-swing" style={vars({ transformOrigin: '0px 2px', '--late': `${-(s % 3)}s` })}>
-      <path d="M-8 22c2-2 2-5 2-8a6 6 0 0 1 12 0c0 3 0 6 2 8Z" fill="#d4a24a" stroke="#a87820" strokeWidth=".8" /><circle cy="24" r="2.2" fill="#a87820" />
-      <path d="M0 7c-9-8-13 3 0 0 13 3 9-8 0 0Zm0 0-5 7m5-7 5 7" fill="#b91c1c" stroke="#b91c1c" strokeWidth="1.6" />
-    </g>
-  </>
-}
 
 function EggSwag({ s }: { s: number }) {
   return <>
@@ -139,22 +124,6 @@ function Fireworks() {
     </span>
   ))}</>
 }
-
-const Fir = ({ x, h }: { x: number; h: number }) => <g transform={`translate(${x} 62) scale(${h / 40})`}>
-  <path d="M-2 0v-6h4v6Z" fill="#78350f" /><path d="M0-40-9-26h4l-8 11h5l-8 11h32L8-15h5L5-26h4Z" fill="#1f6b3e" /><path d="M0-40-5-32q5 3 10 0ZM-9-19q9 5 18 0l-4-6q-5 3-10 0Z" fill="#fff" opacity=".85" />
-</g>
-
-const SnowScene = () => <svg className="festive-scene" width="430" height="66" viewBox="0 0 430 66">
-  <path d="M0 66V56Q60 40 140 52T290 50 430 58V66Z" fill="#dbe9f8" />
-  <Fir x={226} h={30} /><Fir x={250} h={40} /><Fir x={276} h={26} /><Fir x={338} h={34} /><Fir x={360} h={24} />
-  <g transform="translate(290 30)"><path d="M2 14h30v18H2Z" fill="#b91c1c" /><path d="m-3 15 20-15 20 15Z" fill="#fff" stroke="#cfe0f2" /><path d="M13 21h8v11h-8Z" fill="#7c2d12" /><path className="festive-glow" d="M5 19h5v5H5Zm19 0h5v5h-5Z" fill="#ffe08a" /></g>
-  <path d="M0 66V60Q80 48 170 58T430 60V66Z" fill="#f4f9ff" stroke="#d3e3f4" />
-  <g transform="translate(40 60)"><path d="M-4 0v-7h8v7Z" fill="#78350f" /><path d="M0-56-13-37h6l-11 15h7l-12 16h46L11-22h7L7-37h6Z" fill="#14532d" /><path d="M-9-39q10 7 18 0M-13-24q14 8 26 0M-17-8q17 8 34 0" stroke="#d4a24a" strokeWidth="1.500" fill="none" />
-    {[[-4, -32], [5, -28], [-8, -17], [2, -14], [10, -13], [-13, -5], [0, -2], [13, -5]].map(([x, y], i) => <circle key={i} className="festive-bulb" cx={x} cy={y} r="2.300" style={vars({ '--late': `${-i * 0.4}s` })} fill={['#ffe08a', '#dc2626', '#f5d27a'][i % 3]} />)}
-    <path className="festive-star" d="m0-63 2.200 4.600 5 .6-3.700 3.500 1 5L0-51.800l-4.500 2.500 1-5L-7.200-57.800l5-.6Z" fill="#e3b341" /></g>
-  <g transform="translate(108 60)"><g stroke="#b6cbe2"><circle cy="-9" r="10" fill="#fff" /><circle cy="-25" r="7" fill="#fff" /></g><path d="M-7-31H7M-4-31v-8h8v8Z" fill="#1e293b" stroke="#1e293b" strokeWidth="1.500" /><path d="M-4-33h8" stroke="#b91c1c" strokeWidth="1.500" /><circle cx="-2.500" cy="-26" r="1" /><circle cx="2.500" cy="-26" r="1" /><path d="m0-24 6 1.500-6 .7Z" fill="#f97316" /><path d="M-6-20q6 3.500 12 0l-1 3 2 6-3.500.5-1-6Z" fill="#b91c1c" /></g>
-  <g transform="translate(74 60)"><path d="M-9-13H9V0H-9Z" fill="#b91c1c" /><path d="M0-13V0M-9-8H9" stroke="#e3b341" strokeWidth="2.200" /><path d="M0-13c-7-7-9 0 0 0 9 0 7-7 0 0Z" fill="#e3b341" /></g>
-</svg>
 
 /** L'année en chiffres dorés ; suit le calendrier même si l'app reste ouverte au Nouvel An. */
 function YearScene() {
@@ -188,11 +157,92 @@ export function Festive({ client }: { client: any }) {
   if (!theme) return null
   return (
     <div className="festive" aria-hidden="true">
-      {theme === 'noel' && <><Falling kind="flake" count={36} /><span className="festive-sleigh">🦌🦌🛷🎅</span></>}
+      {theme === 'noel' && <Falling kind="flake" count={30} />}
       {theme === 'nouvel_an' && <><Falling kind="confetti" count={30} /><Fireworks /></>}
       {theme === 'paques' && <><Falling kind="petal" count={18} /><span className="festive-bunny"><span>🐇</span></span></>}
-      <Garland theme={theme} />
-      <div className="festive-ground">{theme === 'noel' ? <SnowScene /> : theme === 'nouvel_an' ? <YearScene /> : <EggScene />}</div>
+      {theme !== 'noel' && <><Garland theme={theme} /><div className="festive-ground">{theme === 'nouvel_an' ? <YearScene /> : <EggScene />}</div></>}
+    </div>
+  )
+}
+
+// ── Bannière de Noël ─────────────────────────────────────────────────────────
+type Kind = 'ball' | 'drop' | 'onion' | 'bell' | 'heart' | 'star' | 'flake' | 'tree'
+const WHITE = '#fdf3ef', STAR = 'm0-10 2.900 6.400 7 .8-5.200 4.700 1.400 6.900L0 5.300-6.100 8.800-4.700 1.900-9.900-2.800l7-.8Z'
+
+/** Décoration dessinée autour de (0, 0), accrochée par le haut. */
+function Shape({ kind, fill, line }: { kind: Kind; fill: string; line: string }) {
+  const pen = { fill: 'none', stroke: line, strokeWidth: 1.2 }
+  switch (kind) {
+    case 'ball': return <><rect x="-3" y="-25" width="6" height="5" rx="1" fill={fill} /><circle r="21" fill={fill} /><path d="M-20-5H20M-20 6H20M-20 .5l5-5 5 10 5-10 5 10 5-10 5 10 5-10 5 5" {...pen} /></>
+    case 'drop': return <><path d="M0-34C3-22 20-16 20 0S5 22 2 28h-4C-5 22-20 16-20 0S-3-22 0-34Z" fill={fill} /><path d="M0 30c5 6 4 10 0 16-4-6-5-10 0-16Z" fill={fill} /><circle r="11" {...pen} /><path d={STAR} transform="scale(.75)" {...pen} /></>
+    case 'onion': return <><path d="M0-19C4-9 22-8 24 0 22 8 4 9 0 19-4 9-22 8-24 0-22-8-4-9 0-19Z" fill={fill} /><path d="M0-8V8M-7-4 7 4M-7 4 7-4" {...pen} strokeWidth="1.800" strokeLinecap="round" /></>
+    case 'bell': return <><path d="M-4-32h8v5c9 2 13 10 13 20 0 12 2 19 7 25h-48c5-6 7-13 7-25 0-10 4-18 13-20Z" fill={fill} /><circle cy="23" r="4" fill={fill} /><path d="M-18 3h36M-19 10h38M-18 10l4.500-7 4.500 7 4.500-7L0 10l4.500-7L9 10l4.500-7 4.500 7" {...pen} /></>
+    case 'heart': return <path d="M0 13C-20 0-14-13-6-12-2-12 0-8 0-6c0-2 2-6 6-6C14-13 20 0 0 13Z" fill={fill} />
+    case 'star': return <path d={STAR} fill={fill} />
+    case 'flake': return <g stroke={fill} strokeWidth="2.600" strokeLinecap="round" fill="none">{[0, 60, 120, 180, 240, 300].map((a) => <path key={a} d="M0 0v-13M-4-11 0-7l4-4" transform={`rotate(${a})`} />)}</g>
+    case 'tree': return <path d="m0-19 11 15H6l9 12H3v7h-6V8h-12l9-12h-5Z" fill={fill} />
+  }
+}
+
+/** Petits personnages : assis, qui grimpe au fil, ou suspendu. (0, 0) = là où ils s'appuient. */
+function Person({ pose, coat }: { pose: 'sit' | 'climb' | 'hang'; coat: string }) {
+  const skin = '#f3b58d', limb = { fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  const head = (x: number, y: number) => <g transform={`translate(${x} ${y})`}><circle r="3.600" fill={skin} /><path d="M-4-.800C-4-6 4-6 4-.800Z" fill="#c2512a" /><path d="M-4.200-.800h8.400" stroke={WHITE} strokeWidth="1.600" /><circle cy="-5.300" r="1.500" fill={WHITE} /></g>
+  if (pose === 'sit') return <g className="festive-wave">
+    <path d="M1-1 8 0l1 9" stroke={WHITE} strokeWidth="3.600" {...limb} /><path d="M-1-1 5 2l-1 9" stroke="#d8c6c2" strokeWidth="3.600" {...limb} /><path d="M-4 1c-1-7 0-12 4-12s5 5 4 12Z" fill={coat} />
+    <path d="M-2-8-7-2" stroke={coat} strokeWidth="3" {...limb} /><path className="festive-arm" d="M2-9 8-15" stroke={coat} strokeWidth="3" {...limb} />{head(0, -15)}
+  </g>
+  if (pose === 'climb') return <g>
+    <path d="M-2 8 3 13l-3 7M0 8l5 3-2 8" stroke={WHITE} strokeWidth="3.400" {...limb} /><path d="M-6-2c2-4 7-3 7 1l1 10h-7Z" fill={coat} /><path d="M-3-1 1-9M-1 1l3-4" stroke={coat} strokeWidth="2.800" {...limb} />{head(-4, -7)}
+  </g>
+  return <g>
+    <path d="M-3 0-2 9M3 0 2 9" stroke={coat} strokeWidth="2.800" {...limb} /><path d="M-4 9h8l1 12h-9Z" fill={coat} /><path d="M-2 21-5 31M2 21l5 8" stroke={WHITE} strokeWidth="3.400" {...limb} />{head(0, 8)}
+  </g>
+}
+
+type Hung = [x: number, y: number, kind: Kind, color: 'copper' | 'green' | 'white', scale: number, person?: 'sit' | 'climb' | 'hang']
+// Mesuré depuis le titre vers le bord de l'écran
+const LEFT: Hung[] = [
+  [26, 70, 'onion', 'copper', 0.8], [76, 78, 'bell', 'green', 1, 'climb'], [128, 46, 'heart', 'copper', 0.9], [166, 88, 'drop', 'white', 0.9], [214, 50, 'ball', 'copper', 0.6], [252, 96, 'tree', 'white', 1],
+  [300, 74, 'ball', 'green', 1, 'sit'], [346, 40, 'star', 'copper', 1], [388, 72, 'drop', 'copper', 0.85], [434, 52, 'flake', 'green', 1], [476, 92, 'ball', 'white', 0.75], [524, 56, 'bell', 'copper', 0.75], [572, 84, 'onion', 'green', 0.9],
+  [618, 44, 'heart', 'white', 0.8], [662, 80, 'ball', 'copper', 0.9, 'hang'], [712, 50, 'star', 'green', 1], [756, 84, 'drop', 'white', 0.8],
+]
+const RIGHT: Hung[] = [
+  [28, 56, 'flake', 'green', 1], [78, 84, 'ball', 'white', 1, 'sit'], [128, 48, 'onion', 'green', 0.8], [172, 92, 'tree', 'copper', 1], [214, 44, 'heart', 'white', 0.8], [258, 76, 'bell', 'copper', 0.9], [308, 54, 'star', 'green', 1],
+  [350, 72, 'ball', 'green', 0.9, 'hang'], [400, 42, 'ball', 'white', 0.5], [442, 86, 'drop', 'copper', 0.9], [490, 52, 'heart', 'copper', 0.9], [534, 84, 'bell', 'white', 0.8, 'climb'], [584, 48, 'flake', 'green', 0.9], [628, 88, 'onion', 'copper', 0.9],
+  [676, 56, 'ball', 'green', 0.7], [722, 92, 'tree', 'white', 1], [764, 50, 'star', 'copper', 0.9],
+]
+
+function Ornaments({ side }: { side: 'left' | 'right' }) {
+  const paint = (c: string) => c === 'white' ? WHITE : `url(#festive-${c}-${side})`
+  const drawing = <svg width="790" height="150" viewBox="0 0 790 150">
+    <defs>
+      <linearGradient id={`festive-copper-${side}`}><stop stopColor="#f2955a" /><stop offset="1" stopColor="#8f3a1c" /></linearGradient>
+      <linearGradient id={`festive-green-${side}`}><stop stopColor="#4bab88" /><stop offset="1" stopColor="#2a705b" /></linearGradient>
+    </defs>
+    {Array.from({ length: 34 }, (_, i) => <path key={i} className="festive-bulb" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" fill={['#fff', '#e08a55', '#4bab88'][i % 3]} transform={`translate(${Math.round(rnd(i, 7) * 780)} ${Math.round(12 + rnd(i, 8) * 126)}) scale(${0.5 + rnd(i, 9) * 0.6})`} style={vars({ '--late': `${-rnd(i, 4) * 2.5}s` })} />)}
+    {(side === 'left' ? LEFT : RIGHT).map(([away, y, kind, color, scale, person], i) => {
+      const x = side === 'left' ? 790 - away : away
+      const top = y - scale * ({ ball: 25, drop: 34, onion: 19, bell: 32, heart: 7, star: 10, flake: 13, tree: 19 })[kind]
+      const coat = color === 'green' ? '#d2693a' : '#3a9375'
+      return <g key={i} className="festive-swing" style={vars({ transformOrigin: `${x}px 0px`, '--late': `${-rnd(i, 2) * 6}s`, '--swing': `${person ? 2 : 3.500}deg` })}>
+        <path d={`M${x} 0V${top}`} stroke="#fff" strokeWidth="1.500" strokeDasharray="0 5" strokeLinecap="round" opacity=".75" />
+        <g transform={`translate(${x} ${y}) scale(${scale})`}><Shape kind={kind} fill={paint(color)} line={color === 'white' ? '#3a9375' : WHITE} /></g>
+        {person && <g transform={`translate(${person === 'sit' ? x + 8 : x} ${person === 'sit' ? y - scale * 19 : person === 'climb' ? top - 20 : y + scale * 20})`}><Person pose={person} coat={coat} /></g>}
+      </g>
+    })}
+  </svg>
+  return <div className={`festive-side festive-${side}`}>{drawing}{drawing}</div> // la copie ne sert qu'aux très grands écrans
+}
+
+/** Bannière de Noël, à poser en haut du contenu : elle défile avec la page et ne recouvre rien. */
+export function FestiveBanner({ client }: { client: any }) {
+  if (!useFestive(client).includes('noel')) return null
+  return (
+    <div className="festive-banner" aria-hidden="true" data-still="">
+      <Ornaments side="left" />
+      <div className="festive-title"><small>JOYEUX</small><b>Noël</b><small>À TOUTE L’ÉQUIPE</small></div>
+      <Ornaments side="right" />
     </div>
   )
 }

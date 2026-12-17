@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Sidebar } from '@/components/sidebar'
 import { AvatarsProvider } from '@/components/avatars-context'
 import { PageTransition } from '@/components/page-transition'
-import { FestiveDecor } from '@/components/festive-web'
+import { FestiveDecor, FestiveTop } from '@/components/festive-web'
 import { PreferencesSyncer } from '@/components/preferences-syncer'
 import { createServerClient } from '@/lib/supabase/server'
 import { accentVars } from '@/lib/accent'
@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <Sidebar initialActiveTimer={initialActiveTimer} />
 
       {/* Main content */}
-      <main className="flex-1 p-6"><PageTransition>{children}</PageTransition></main>
+      <main className="flex-1 p-6"><FestiveTop /><PageTransition>{children}</PageTransition></main>
     </div>
     </AvatarsProvider>
   )
