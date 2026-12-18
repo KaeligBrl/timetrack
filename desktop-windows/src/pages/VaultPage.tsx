@@ -213,7 +213,7 @@ function LockScreen({ devices }: { devices: string[] | null }) {
       <div className="center stack6">
         <span className="vault-lock-icon"><LockIcon size={20} /></span>
         <h3>Page verrouillée</h3>
-        <p className="muted small">Confirme que c’est bien toi. La page se reverrouille toute seule après 5 minutes.</p>
+        <p className="muted small">Confirme que c’est bien toi. La page se reverrouille toute seule après 5 minutes sans activité.</p>
       </div>
       {saved && (<>
         <button type="button" className="btn btn-accent btn-block" disabled={busy} onClick={touch}>{busy ? 'Vérification…' : `Déverrouiller avec ${touchName}`}</button>
@@ -228,7 +228,7 @@ function LockScreen({ devices }: { devices: string[] | null }) {
 
 /** Coffre des identifiants clients : le mot de passe n'est jamais chargé avec la liste. */
 export default function VaultPage({ clients }: { clients: string[] }) {
-  const left = useVaultLock()
+  const left = useVaultLock(call)
   const locked = left === 0
   const [status, setStatus] = useState<VaultList | null>(null) // accès et appareils, sans aucun identifiant
   const [data, setData] = useState<VaultList | null>(null)
@@ -260,14 +260,17 @@ export default function VaultPage({ clients }: { clients: string[] }) {
   }, [locked, load])
   const [sort, changeSort] = useColSort<VaultCol>('shebapp_vault_sort')
   const rows = sortRowsBy(searchCredentials(data?.items ?? [], q), sort, vaultSortValue)
-  const clientCount = new Set((data?.items ?? []).map((i) => i.client_name.trim().toLowerCase())).size
+  const countClients = (list: Credential[]) => new Set(list.map((i) => i.client_name.trim().toLowerCase())).size
+  const clientCount = countClients(data?.items ?? []), shownClients = countClients(rows)
 
   return (
     <div className="page stack16">
       <div className="row gap12 wrap" style={{ alignItems: 'flex-end' }}>
         <div className="stack4" style={{ marginRight: 'auto' }}>
-          <h1>Identifiants</h1>
-          <p className="muted small">Accès des clients : sites, réseaux sociaux et autres plateformes.{data?.access && !locked && data.items.length > 0 && ` ${data.items.length} accès pour ${clientCount} client${clientCount > 1 ? 's' : ''}.`}</p>
+          <h1 className="row gap8 align-center">Identifiants
+            {data?.access && !locked && <span className="vault-count" title={`${data.items.length} accès en tout`}>{q ? `${shownClients} / ${clientCount}` : clientCount} client{clientCount > 1 ? 's' : ''}</span>}
+          </h1>
+          <p className="muted small">Accès des clients : sites, réseaux sociaux et autres plateformes.{data?.access && !locked && data.items.length > 0 && ` ${data.items.length} accès en tout.`}</p>
         </div>
         {!locked && data?.access && (<>
           <button type="button" className="btn btn-bordered row gap8 align-center" title="Verrouiller maintenant" onClick={() => lockNow(call)}><LockIcon size={14} /> Verrouiller <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock(left)}</span></button>

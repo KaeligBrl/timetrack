@@ -30,9 +30,28 @@ export function lockNow(call: Call) {
   return closing.catch(() => undefined) // hors ligne : il expire seul
 }
 
-/** Secondes avant verrouillage ; 0 = verrouillé. Juste aussi après une mise en veille. */
-export function useVaultLock(): number {
+/** Le serveur prolonge de 5 minutes, dans la limite de 30 minutes depuis l'ouverture. */
+async function extend(call: Call) {
+  const sent = token
+  const r = await call<{ seconds: number }>({ action: 'extend' })
+  if (sent === token && r.seconds > 0) { until = Date.now() + r.seconds * 1000; changed() }
+}
+
+/** Secondes avant verrouillage ; 0 = verrouillé. Juste aussi après une mise en veille.
+ *  Taper ou cliquer sur la page repousse le verrouillage (au plus une demande toutes les 30 s). */
+export function useVaultLock(call: Call): number {
   const [left, setLeft] = useState(secondsLeft) // juste dès le premier affichage
+  useEffect(() => {
+    let last = Date.now()
+    const active = () => {
+      if (!secondsLeft() || Date.now() - last < 30_000) return
+      last = Date.now()
+      extend(call).catch(() => undefined) // refus ou hors ligne : le délai en cours continue
+    }
+    const events = ['keydown', 'pointerdown', 'input'] as const
+    events.forEach((e) => window.addEventListener(e, active, true))
+    return () => events.forEach((e) => window.removeEventListener(e, active, true))
+  }, [call])
   useEffect(() => {
     const tick = () => setLeft(secondsLeft())
     tick(); listeners.add(tick)

@@ -244,7 +244,7 @@ function LockScreen({ devices }: { devices: string[] | null }) {
       <div className="space-y-2 text-center">
         <span className="inline-flex size-12 items-center justify-center rounded-full bg-muted"><Lock className="size-5" aria-hidden="true" /></span>
         <h2 className="text-lg font-semibold">Page verrouillée</h2>
-        <p className="text-sm text-muted-foreground">Confirme que c’est bien toi. La page se reverrouille toute seule après 5 minutes.</p>
+        <p className="text-sm text-muted-foreground">Confirme que c’est bien toi. La page se reverrouille toute seule après 5 minutes sans activité.</p>
       </div>
       {saved && (<>
         <Button type="button" className="w-full" disabled={busy} onClick={touch}>{busy ? 'Vérification…' : `Déverrouiller avec ${passkeyName()}`}</Button>
@@ -259,7 +259,7 @@ function LockScreen({ devices }: { devices: string[] | null }) {
 
 /** Coffre des identifiants clients : le mot de passe n'est jamais chargé avec la liste. */
 export function VaultPage({ clients }: { clients: string[] }) {
-  const left = useVaultLock()
+  const left = useVaultLock(call)
   const locked = left === 0
   const [status, setStatus] = useState<VaultList | null>(null) // accès et appareils, sans aucun identifiant
   const [data, setData] = useState<VaultList | null>(null)
@@ -292,14 +292,17 @@ export function VaultPage({ clients }: { clients: string[] }) {
   }, [locked, load])
   const [sort, changeSort] = useColSort<VaultCol>('shebapp_vault_sort')
   const rows = sortRowsBy(searchCredentials(data?.items ?? [], q), sort, vaultSortValue)
-  const clientCount = new Set((data?.items ?? []).map((i) => i.client_name.trim().toLowerCase())).size
+  const countClients = (list: Credential[]) => new Set(list.map((i) => i.client_name.trim().toLowerCase())).size
+  const clientCount = countClients(data?.items ?? []), shownClients = countClients(rows)
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-2xl font-semibold">Identifiants</h1>
-          <p className="text-sm text-muted-foreground">Accès des clients : sites, réseaux sociaux et autres plateformes.{data?.access && !locked && data.items.length > 0 && ` ${data.items.length} accès pour ${clientCount} client${clientCount > 1 ? 's' : ''}.`}</p>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold">Identifiants
+            {data?.access && !locked && <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-sm font-semibold text-primary" title={`${data.items.length} accès en tout`}>{q ? `${shownClients} / ${clientCount}` : clientCount} client{clientCount > 1 ? 's' : ''}</span>}
+          </h1>
+          <p className="text-sm text-muted-foreground">Accès des clients : sites, réseaux sociaux et autres plateformes.{data?.access && !locked && data.items.length > 0 && ` ${data.items.length} accès en tout.`}</p>
         </div>
         {!locked && data?.access && (<>
           <Button type="button" variant="outline" title="Verrouiller maintenant" onClick={() => lockNow(call)}><Lock className="size-4" aria-hidden="true" /> Verrouiller <span className="tabular-nums text-muted-foreground">{clock(left)}</span></Button>

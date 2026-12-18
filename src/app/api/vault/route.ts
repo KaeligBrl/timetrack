@@ -9,7 +9,8 @@ import { accessLabel, cleanUrl, KINDS, SITE_TYPES, touchMessage, unlockMessage, 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const UNLOCK_SECONDS = 5 * 60
+const UNLOCK_SECONDS = 5 * 60 // sans rien faire sur la page
+const UNLOCK_MAX_SECONDS = 30 * 60 // au total, même en restant actif : ensuite, nouvelle vérification
 const tokenHash = (t: string) => createHash('sha256').update(t).digest('hex')
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -88,19 +89,28 @@ export async function POST(req: NextRequest) {
           if (!used || !signedBy(device.public_key, unlockMessage(challenge))) throw new Refused('Vérification refusée, utilise ton mot de passe.', 403)
         } else await confirmPassword(admin, user, body.account_password)
         ok(await admin.from('vault_unlocks').delete().lt('expires_at', new Date().toISOString()))
-        const unlock = randomBytes(32).toString('base64url')
+        // Heure d'ouverture jointe au jeton : modifiée, l'empreinte ne correspond plus. Sert au plafond de 30 minutes.
+        const unlock = `${randomBytes(32).toString('base64url')}.${Date.now()}`
         ok(await admin.from('vault_unlocks').insert({ token_hash: tokenHash(unlock), user_id: user.id, expires_at: new Date(Date.now() + UNLOCK_SECONDS * 1000).toISOString() }))
         return json({ unlock, seconds: UNLOCK_SECONDS })
       }
       case 'lock':
-        ok(await admin.from('vault_unlocks').delete().eq('token_hash', tokenHash(text(body.unlock, 100))).eq('user_id', user.id))
+        ok(await admin.from('vault_unlocks').delete().eq('token_hash', tokenHash(text(body.unlock, 120))).eq('user_id', user.id))
         return json({ success: true })
     }
-    const open = ok(await admin.from('vault_unlocks').select('user_id').eq('token_hash', tokenHash(text(body.unlock, 100))).eq('user_id', user.id).gt('expires_at', new Date().toISOString()).maybeSingle())
+    const open = ok(await admin.from('vault_unlocks').select('user_id').eq('token_hash', tokenHash(text(body.unlock, 120))).eq('user_id', user.id).gt('expires_at', new Date().toISOString()).maybeSingle())
     // Sans le champ « unlock » : app pas encore à jour, qui n'a pas d'écran de déverrouillage
     if (!open) return json({ locked: true, error: typeof body.unlock === 'string' ? 'Identifiants verrouillés : déverrouille la page.' : 'Identifiants verrouillés : mets Sheb’app à jour pour les ouvrir.' }, 423)
 
     switch (body.action) {
+      // Activité sur la page : 5 minutes de plus, sans dépasser 30 minutes depuis l'ouverture
+      case 'extend': {
+        const started = Number(text(body.unlock, 120).split('.')[1])
+        const until = Math.min(Date.now() + UNLOCK_SECONDS * 1000, (started || Date.now()) + UNLOCK_MAX_SECONDS * 1000)
+        if (!started || until <= Date.now()) return json({ seconds: 0 })
+        ok(await admin.from('vault_unlocks').update({ expires_at: new Date(until).toISOString() }).eq('token_hash', tokenHash(text(body.unlock, 120))).eq('user_id', user.id))
+        return json({ seconds: Math.floor((until - Date.now()) / 1000) })
+      }
       case 'list': {
         const rows = ok(await admin.from('client_credentials').select('id, client_name, site_type, platform, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc, updated_at').order('client_name')) ?? []
         const items = rows.map((r) => {
