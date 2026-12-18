@@ -1,5 +1,5 @@
 'use client'
-// Déco de fête, commune à toute l'équipe. Fichier identique sur le site et dans l'app (comme festive.css).
+// Déco de fête : réglage d'équipe (admins) et choix personnel. Fichier identique sur le site et dans l'app (comme festive.css).
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import './festive.css'
 
@@ -12,8 +12,16 @@ export const FESTIVE = [
 const CHANGED = 'shebapp-festive'
 let seq = 0
 
-/** Thèmes cochés ; suit les changements en direct, et revérifie au retour sur la fenêtre. */
-export function useFestive(client: any): string[] {
+/** Choix personnel : 'team' (comme l'équipe), 'none', ou un thème. */
+async function myPref(client: any): Promise<{ uid: string | null; pref: string }> {
+  const { data: { user } } = await client.auth.getUser()
+  if (!user) return { uid: null, pref: 'team' }
+  const { data, error } = await client.from('profiles').select('festive_pref').eq('id', user.id).maybeSingle()
+  return { uid: user.id, pref: error ? 'team' : data?.festive_pref ?? 'team' } // colonne absente : comme l'équipe
+}
+
+/** Thèmes de l'équipe (réglage admin) ; suit les changements en direct, et revérifie au retour sur la fenêtre. */
+export function useTeamFestive(client: any): string[] {
   const [themes, setThemes] = useState<string[]>([])
   const load = useCallback(async () => {
     const { data, error } = await client.from('team_settings').select('festive').maybeSingle()
@@ -29,14 +37,34 @@ export function useFestive(client: any): string[] {
   return themes
 }
 
+/** Choix personnel de l'utilisateur connecté. */
+export function useMyFestive(client: any): { uid: string | null; pref: string } {
+  const [me, setMe] = useState<{ uid: string | null; pref: string }>({ uid: null, pref: 'team' })
+  useEffect(() => {
+    const go = () => { myPref(client).then(setMe, () => undefined) }
+    go()
+    window.addEventListener('focus', go); window.addEventListener(CHANGED, go)
+    return () => { window.removeEventListener('focus', go); window.removeEventListener(CHANGED, go) }
+  }, [client])
+  return me
+}
+
+/** Thèmes affichés pour moi : mon choix, sinon celui de l'équipe. */
+export function useFestive(client: any): string[] {
+  const team = useTeamFestive(client), { pref } = useMyFestive(client)
+  return pref === 'team' ? team : pref === 'none' ? [] : [pref]
+}
+
 /** Année fêtée : celle qui arrive en novembre et décembre, sinon l'année en cours. */
 export const festiveYear = (d = new Date()) => d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0)
 
-/** Cases à cocher des Paramètres : un seul thème à la fois. */
+/** Paramètres : ma déco (chacun) + la déco de l'équipe (admins, un seul thème à la fois). */
 export function FestiveChoices({ client }: { client: any }) {
-  const themes = useFestive(client)
+  const themes = useTeamFestive(client)
+  const me = useMyFestive(client)
   const [admin, setAdmin] = useState<boolean | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [mine, setMine] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { client.rpc('is_admin').then((r: any) => setAdmin(r.data === true), () => setAdmin(false)) }, [client])
   async function toggle(key: string, on: boolean) {
@@ -46,8 +74,28 @@ export function FestiveChoices({ client }: { client: any }) {
     window.dispatchEvent(new Event(CHANGED))
     setBusy(null)
   }
+  async function choose(pref: string) {
+    if (!me.uid) return
+    setMine(pref); setError(null)
+    const r = await client.from('profiles').update({ festive_pref: pref }).eq('id', me.uid)
+    if (r.error) setError('Choix non enregistré : ' + r.error.message)
+    window.dispatchEvent(new Event(CHANGED))
+    setMine(null)
+  }
+  const teamLabel = FESTIVE.find((f) => themes.includes(f.key))?.label ?? 'aucune'
+  const current = mine ?? me.pref
   return (
     <div className="festive-choices">
+      <b>Ma déco</b>
+      <div className="festive-pills" role="radiogroup" aria-label="Ma déco">
+        {[{ key: 'team', label: `Comme l’équipe (${teamLabel})`, emoji: '👥' }, { key: 'none', label: 'Aucune', emoji: '🚫' }, ...FESTIVE].map((f) => (
+          <button key={f.key} type="button" role="radio" aria-checked={current === f.key} disabled={!me.uid || mine !== null} onClick={() => choose(f.key)}>
+            <span aria-hidden="true">{f.emoji}</span> {f.label}
+          </button>
+        ))}
+      </div>
+      <small>Ne change que pour toi.</small>
+      <b className="festive-team">Déco de l’équipe</b>
       {FESTIVE.map((f) => (
         <label key={f.key}>
           <input type="checkbox" disabled={!admin || busy !== null} checked={busy ? busy === f.key && !themes.includes(f.key) : themes.includes(f.key)} onChange={(e) => toggle(f.key, e.target.checked)} />
@@ -55,7 +103,7 @@ export function FestiveChoices({ client }: { client: any }) {
           <span><b>{f.label}</b><small>{f.detail}</small></span>
         </label>
       ))}
-      {admin === false && <small>Seuls les admins peuvent changer la déco.</small>}
+      {admin === false && <small>Seuls les admins peuvent changer la déco de l’équipe.</small>}
       {error && <small role="alert" className="festive-error">{error}</small>}
     </div>
   )

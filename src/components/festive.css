@@ -27,6 +27,11 @@
 .festive-choices { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .festive-choices label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .festive-choices label:has(:disabled) { cursor: default; }
+.festive-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.festive-pills button { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.festive-pills button[aria-checked="true"] { border-color: #FCCD00; background: rgba(252,205,0,.18); font-weight: 600; }
+.festive-pills button:disabled { cursor: default; opacity: .7; }
+.festive-choices .festive-team { margin-top: 8px; }
 .festive-choices input { width: 16px; height: 16px; flex: none; }
 .festive-emoji { font-size: 22px; line-height: 1; }
 .festive-choices small { display: block; font-size: 12px; opacity: .7; }

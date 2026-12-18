@@ -253,7 +253,7 @@ export function PreferencesForm() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Déco de fête</CardTitle>
-          <CardDescription>Pour toute l&apos;équipe, sur le site et dans l&apos;application. Le changement est immédiat.</CardDescription>
+          <CardDescription>Choisis ta déco, ou suis celle de l&apos;équipe. Sur le site et dans l&apos;application, le changement est immédiat.</CardDescription>
         </CardHeader>
         <CardContent><FestiveSettings /></CardContent>
       </Card>
