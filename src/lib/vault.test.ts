@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { decrypt, encrypt, vaultKey } from './vault-crypto'
 import { sortRowsBy } from './todo'
-import { accessMail, cleanUrl, nextSiteType, searchCredentials, vaultSortValue, type Credential } from './vault'
+import { accessLabel, accessMail, cleanUrl, nextSiteType, searchCredentials, vaultSortValue, type Credential } from './vault'
 
 const key = randomBytes(32)
 describe('chiffrement du coffre', () => {
@@ -36,7 +36,7 @@ describe('règles du coffre', () => {
     const items = [['Élan', 'ecommerce'], ['Breizh', 'ecommerce'], ['elan ', 'vitrine'], ['Élan', '']].map(([client_name, site_type], i) => ({ id: String(i), client_name, site_type, login_url: '', username: '', updated_at: '' })) as Credential[]
     expect(searchCredentials(items, '').map((x) => x.id)).toEqual(['1', '2', '0', '3'])
     expect(searchCredentials(items, 'elan commerce').map((x) => x.id)).toEqual(['0'])
-    expect([nextSiteType(items, 'breizh'), nextSiteType(items, 'Élan'), nextSiteType(items, 'Neuf')]).toEqual(['vitrine', '', 'vitrine'])
+    expect([nextSiteType(items, 'breizh'), nextSiteType(items, 'Élan'), nextSiteType(items, 'Neuf')]).toEqual(['vitrine', 'plateforme', 'vitrine'])
   })
   it('tri par type : vitrine, e-commerce, puis non précisé, dans les deux sens', () => {
     const items = [['1', ''], ['2', 'ecommerce'], ['3', 'vitrine'], ['4', 'ecommerce']].map(([id, site_type]) => ({ id, client_name: id, site_type, login_url: '', username: '', admin_username: '' })) as Credential[]
@@ -56,5 +56,24 @@ describe('règles du coffre', () => {
     const items = [{ client_name: 'Élan', login_url: 'ftp.elan.fr' }, { client_name: 'Breizh', login_url: '' }].map((x, i) => ({ id: String(i), username: '', updated_at: '', ...x })) as Credential[]
     expect(searchCredentials(items, 'elan ftp').map((x) => x.client_name)).toEqual(['Élan'])
     expect(searchCredentials(items, '').map((x) => x.client_name)).toEqual(['Breizh', 'Élan'])
+  })
+})
+
+describe('plateformes', () => {
+  const base = { id: '1', client_name: 'Élan', login_url: '', username: 'u', admin_username: '', has_client: true, has_admin: false, updated_at: '' }
+  it('affiche le nom de la plateforme et l’utilise dans l’e-mail', () => {
+    const c = { ...base, site_type: 'plateforme', platform: 'Instagram' } as Credential
+    expect(accessLabel(c)).toBe('Instagram')
+    expect(accessMail(c, 'x').subject).toBe('Vos accès à votre compte Instagram - Élan')
+    expect(searchCredentials([c], 'insta')).toHaveLength(1)
+  })
+  it('propose une plateforme quand le client a déjà ses deux sites', () => {
+    const items = [{ ...base, site_type: 'vitrine', platform: '' }, { ...base, site_type: 'ecommerce', platform: '' }] as Credential[]
+    expect(nextSiteType(items, 'elan')).toBe('plateforme')
+    expect(nextSiteType(items.slice(0, 1), 'elan')).toBe('ecommerce')
+  })
+  it('trie les plateformes après les sites, par nom', () => {
+    const items = ([['plateforme', 'Instagram'], ['vitrine', ''], ['plateforme', 'Facebook']] as const).map(([site_type, platform], i) => ({ ...base, id: String(i), site_type, platform })) as Credential[]
+    expect(sortRowsBy(items, { key: 'type', dir: 'asc' }, vaultSortValue).map(accessLabel)).toEqual(['Site vitrine', 'Facebook', 'Instagram'])
   })
 })

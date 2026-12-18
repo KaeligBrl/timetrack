@@ -6,10 +6,10 @@ import { enableTouchId, revealWithTouchId, savedTouchId, touchIdAvailable, touch
 import { clock, lockNow, opened, secondsLeft, useVaultLock, type Unlocked } from '../lib/vault-lock'
 import { sortRowsBy } from '../lib/todo'
 import { SortTh, useColSort } from '../components/TodoCells'
-import { EVENT_LABELS, KINDS, SITE_TYPES, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, siteTypeLabel, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
+import { EVENT_LABELS, KINDS, PLATFORMS, SITE_TYPES, accessLabel, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '../lib/vault'
 
 
-const EMPTY: CredentialInput = { client_name: '', site_type: 'vitrine', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
+const EMPTY: CredentialInput = { client_name: '', site_type: 'vitrine', platform: '', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
 const SHOW_SECONDS = 30
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -65,7 +65,7 @@ function RevealDialog({ item, kind, mail = false, devices, onClose }: { item: Cr
     return () => clearTimeout(t)
   }, [secret, left, onClose])
   return (
-    <Dialog title={[mail ? `Envoyer ses accès à ${item.client_name}` : item.client_name, siteTypeLabel(item.site_type), mail ? '' : `identifiant ${kind}`].filter(Boolean).join(' · ')} onClose={onClose}>
+    <Dialog title={[mail ? `Envoyer ses accès à ${item.client_name}` : item.client_name, accessLabel(item), mail ? '' : `identifiant ${kind}`].filter(Boolean).join(' · ')} onClose={onClose}>
       {secret === null ? (<>
         {touch === 'ready' && <div className="row gap8"><span className={touchError ? 'error' : 'muted small'} style={{ flex: 1 }}>{touchError ?? `Utilise ${touchName}, ou saisis ton mot de passe.`}</span>{touchError && <button type="button" className="btn btn-bordered" onClick={askTouch}>Réessayer {touchName}</button>}</div>}
         <PasswordForm submitLabel={mail ? 'Préparer l’e-mail' : 'Voir le mot de passe'} onClose={onClose} run={async (p) => { got((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, mail, account_password: p })).password) }} />
@@ -107,12 +107,16 @@ function EditDialog({ initial, saved, clients, onClose, onSaved }: { initial: Cr
       <form onSubmit={submit} autoComplete="off" className="stack12">
         <Field label={'Client *'}><input className="input" autoFocus required list="vault-clients" value={v.client_name} onChange={(e) => set({ client_name: e.target.value })} /></Field>
         <datalist id="vault-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
-        <Field label="Type de site">
-          <div role="group" aria-label="Type de site" className="segmented segmented-wide">
+        <Field label="Type">
+          <div role="group" aria-label="Type" className="segmented segmented-wide">
             {SITE_TYPES.map((t) => <button key={t.key} type="button" aria-pressed={v.site_type === t.key} className={v.site_type === t.key ? 'on' : ''} onClick={() => set({ site_type: v.site_type === t.key ? '' : t.key })}>{t.label}</button>)}
           </div>
         </Field>
-        <Field label={'Adresse de connexion'}><input className="input" placeholder="https://site.fr/wp-admin" value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></Field>
+        {v.site_type === 'plateforme' && (<>
+          <Field label="Nom de la plateforme *"><input className="input" required autoFocus list="vault-platforms" placeholder="Instagram, Facebook, Google…" value={v.platform} onChange={(e) => set({ platform: e.target.value })} /></Field>
+          <datalist id="vault-platforms">{PLATFORMS.map((p) => <option key={p} value={p} />)}</datalist>
+        </>)}
+        <Field label={'Adresse de connexion'}><input className="input" placeholder={v.site_type === 'plateforme' ? 'https://www.instagram.com' : 'https://site.fr/wp-admin'} value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></Field>
         <div role="tablist" className="segmented segmented-wide">
           {KINDS.map((x) => <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} className={tab === x.key ? 'on' : ''} onClick={() => setTab(x.key)}>{x.label}{(v[x.pass] || saved?.[x.has]) && ' ✓'}</button>)}
         </div>
@@ -256,22 +260,32 @@ export default function VaultPage({ clients }: { clients: string[] }) {
   }, [locked, load])
   const [sort, changeSort] = useColSort<VaultCol>('shebapp_vault_sort')
   const rows = sortRowsBy(searchCredentials(data?.items ?? [], q), sort, vaultSortValue)
+  const clientCount = new Set((data?.items ?? []).map((i) => i.client_name.trim().toLowerCase())).size
 
   return (
     <div className="page stack16">
-      <div className="row gap12 align-center wrap">
-        <h1>Identifiants</h1>
+      <div className="row gap12 wrap" style={{ alignItems: 'flex-end' }}>
+        <div className="stack4" style={{ marginRight: 'auto' }}>
+          <h1>Identifiants</h1>
+          <p className="muted small">Accès des clients : sites, réseaux sociaux et autres plateformes.{data?.access && !locked && data.items.length > 0 && ` ${data.items.length} accès pour ${clientCount} client${clientCount > 1 ? 's' : ''}.`}</p>
+        </div>
         {!locked && data?.access && (<>
-          <input aria-label="Rechercher" placeholder="Rechercher un client, un site…" value={q} onChange={(e) => setQ(e.target.value)} className="input" style={{ width: 260 }} />
-          <span className="spacer" />
-          {touchOk && !touchOn && <button type="button" className="btn btn-bordered" onClick={() => setTouchSetup(true)}>Activer {touchName}</button>}
-          {data.devices.length > 0 && <button type="button" className="link-muted" title="Retire Touch ID et Windows Hello de tous tes appareils ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID / Windows Hello partout</button>}
-          <span className="muted small" style={{ fontVariantNumeric: 'tabular-nums' }}>Verrouillage dans {clock(left)}</span>
-          <button type="button" className="btn btn-bordered row gap8 align-center" onClick={() => lockNow(call)}><LockIcon size={14} /> Verrouiller</button>
+          <button type="button" className="btn btn-bordered row gap8 align-center" title="Verrouiller maintenant" onClick={() => lockNow(call)}><LockIcon size={14} /> Verrouiller <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock(left)}</span></button>
           <button type="button" className="btn btn-bordered" onClick={() => setTeam(true)}>{data.is_manager ? 'Accès' : 'Historique'}</button>
           <button type="button" className="btn btn-accent" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</button>
         </>)}
       </div>
+      {!locked && data?.access && (
+        <div className="row gap12 align-center wrap">
+          <div className="vault-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input aria-label="Rechercher" placeholder="Rechercher un client, un site, Instagram…" value={q} onChange={(e) => setQ(e.target.value)} className="input" />
+          </div>
+          <span className="spacer" />
+          {touchOk && !touchOn && <button type="button" className="link-accent small" onClick={() => setTouchSetup(true)}>Activer {touchName}</button>}
+          {data.devices.length > 0 && <button type="button" className="link-muted" title="Retire Touch ID et Windows Hello de tous tes appareils ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID / Windows Hello partout</button>}
+        </div>
+      )}
       {error && <p role="alert" className="error">{error}</p>}
       {!error && !locked && !data && <p className="muted small">Chargement…</p>}
       {status && !status.access && <p className="muted">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
@@ -284,13 +298,14 @@ export default function VaultPage({ clients }: { clients: string[] }) {
               {rows.length === 0 && <tr><td colSpan={6} className="muted center" style={{ padding: 32 }}>{q ? 'Aucun résultat.' : 'Aucun identifiant pour le moment.'}</td></tr>}
               {rows.map((c, i) => {
                 const first = i === 0 || !sameClient(rows[i - 1].client_name, c.client_name)
+                const more = i < rows.length - 1 && sameClient(rows[i + 1].client_name, c.client_name) // même client juste après : pas de trait
                 return (
-                <tr key={c.id}>
+                <tr key={c.id} className={more ? 'vault-more' : undefined}>
                   <td>{first && (<>
                     <div className="strong">{c.client_name}</div>
-                    <button type="button" className="link-muted" onClick={() => setEdit({ ...EMPTY, client_name: c.client_name, site_type: nextSiteType(data.items, c.client_name) })}>+ Ajouter un site</button>
+                    <button type="button" className="link-muted tiny-11" onClick={() => setEdit({ ...EMPTY, client_name: c.client_name, site_type: nextSiteType(data.items, c.client_name) })}>+ Ajouter un identifiant</button>
                   </>)}</td>
-                  <td>{c.site_type ? <span className={`site-type site-${c.site_type}`}>{siteTypeLabel(c.site_type)}</span> : <span className="muted">—</span>}</td>
+                  <td>{c.site_type ? <span className={`site-type site-${c.site_type}`}>{accessLabel(c)}</span> : <span className="muted">—</span>}</td>
                   <td className="vault-url">{c.login_url && <button type="button" className="link-accent" title={c.login_url} onClick={() => openUrl(c.login_url).catch((e) => setError(message(e)))}>{c.login_url.replace(/^https?:\/\//, '')}</button>}</td>
                   {KINDS.map((k) => (
                     <td key={k.key}>
@@ -307,9 +322,9 @@ export default function VaultPage({ clients }: { clients: string[] }) {
                       <button type="button" className="link-muted text-red" style={{ marginRight: 8 }} onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
                       <button type="button" className="link-muted" onClick={() => setConfirmDel(null)}>Non</button>
                     </>) : (<>
-                      {c.has_client && <button type="button" aria-label={`Envoyer ses accès par e-mail à ${c.client_name}`} title="Envoyer les accès au client par e-mail" className="link-muted" style={{ marginRight: 10, verticalAlign: 'middle' }} onClick={() => setReveal({ item: c, kind: 'client', mail: true })}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg></button>}
-                      <button type="button" className="link-muted" style={{ marginRight: 10 }} onClick={() => setEdit({ id: c.id, client_name: c.client_name, site_type: c.site_type, login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}>Modifier</button>
-                      <button type="button" aria-label="Supprimer" title="Supprimer" className="link-muted" onClick={() => setConfirmDel(c.id)}>✕</button>
+                      {c.has_client && <button type="button" aria-label={`Envoyer ses accès par e-mail à ${c.client_name}`} title="Envoyer les accès au client par e-mail" className="icon-btn vault-act" onClick={() => setReveal({ item: c, kind: 'client', mail: true })}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg></button>}
+                      <button type="button" aria-label="Modifier" title="Modifier" className="icon-btn vault-act" onClick={() => setEdit({ id: c.id, client_name: c.client_name, site_type: c.site_type, platform: c.platform ?? '', login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></svg></button>
+                      <button type="button" aria-label="Supprimer" title="Supprimer" className="icon-btn vault-act vault-del" onClick={() => setConfirmDel(c.id)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg></button>
                     </>)}
                   </td>
                 </tr>

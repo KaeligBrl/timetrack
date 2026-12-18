@@ -526,6 +526,14 @@ select.input { padding-right: 4px; }
 /* Coffre : type de site */
 .site-type { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: #E0F2FE; color: #075985; }
 .site-ecommerce { background: #FEF3C7; color: #92400E; }
+.site-plateforme { background: #EDE9FE; color: #5B21B6; }
+.vault-more td { border-bottom-color: transparent; }
+.vault-act { display: inline-flex; padding: 5px; vertical-align: middle; }
+.vault-act:hover { color: var(--text); }
+.vault-del:hover { color: #dc2626; }
+.vault-search { position: relative; width: 100%; max-width: 360px; }
+.vault-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.vault-search .input { width: 100%; padding-left: 32px; }
 
 /* Code de double authentification, après la connexion */
 .code-card { width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }

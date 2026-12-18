@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { decrypt, encrypt, isPasskey, isTouchKey, packPasskey, vaultKey, verifyPasskey, verifyTouch } from '@/lib/vault-crypto'
 import { getCaller } from '@/lib/api-user'
 import { confirmPassword, ok, Refused } from '@/lib/confirm-password'
-import { cleanUrl, KINDS, SITE_TYPES, siteTypeLabel, touchMessage, unlockMessage, type Kind } from '@/lib/vault'
+import { accessLabel, cleanUrl, KINDS, SITE_TYPES, touchMessage, unlockMessage, type Kind } from '@/lib/vault'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -15,10 +15,10 @@ const tokenHash = (t: string) => createHash('sha256').update(t).digest('hex')
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v : '').slice(0, max)
 
-const siteName = (r: { client_name: string; login_url: string; site_type?: string }) => {
+const siteName = (r: { client_name: string; login_url: string; site_type?: string; platform?: string }) => {
   let host = ''
   try { host = new URL(r.login_url).host } catch { /* pas d'adresse */ }
-  const details = [siteTypeLabel(r.site_type ?? ''), host].filter(Boolean).join(', ')
+  const details = [accessLabel(r), host].filter(Boolean).join(', ')
   return details ? `${r.client_name} (${details})` : r.client_name
 }
 
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
 
     const id = text(body.id, 50)
     const find = async () => {
-      const row = ok(await admin.from('client_credentials').select('id, client_name, site_type, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc').eq('id', id).maybeSingle())
+      const row = ok(await admin.from('client_credentials').select('id, client_name, site_type, platform, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc').eq('id', id).maybeSingle())
       if (!row) throw new Refused('Identifiant introuvable.', 404)
       return row
     }
@@ -102,13 +102,13 @@ export async function POST(req: NextRequest) {
 
     switch (body.action) {
       case 'list': {
-        const rows = ok(await admin.from('client_credentials').select('id, client_name, site_type, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc, updated_at').order('client_name')) ?? []
+        const rows = ok(await admin.from('client_credentials').select('id, client_name, site_type, platform, login_url, username_enc, password_enc, admin_username_enc, admin_password_enc, updated_at').order('client_name')) ?? []
         const items = rows.map((r) => {
           const name = (enc: string | null, field: string) => {
             if (!enc) return ''
             try { return decrypt(enc, `${r.id}:${field}`) } catch { return '⚠ illisible' } // clé changée
           }
-          return { id: r.id, client_name: r.client_name, site_type: r.site_type ?? '', label: '' /* attendu par les apps pas encore à jour */, login_url: r.login_url,
+          return { id: r.id, client_name: r.client_name, site_type: r.site_type ?? '', platform: r.platform ?? '', label: '' /* attendu par les apps pas encore à jour */, login_url: r.login_url,
             username: name(r.username_enc, 'username'), admin_username: name(r.admin_username_enc, 'admin_username'), has_client: !!r.password_enc, has_admin: !!r.admin_password_enc, updated_at: r.updated_at }
         })
         return json({ access: true, is_manager: me.is_manager, items, devices: await deviceIds() })
@@ -124,6 +124,9 @@ export async function POST(req: NextRequest) {
         // Absent dans les apps pas encore à jour : type inchangé
         const site_type = typeof body.site_type === 'string' ? body.site_type : (old?.site_type ?? '') as string
         if (site_type && !SITE_TYPES.some((t) => t.key === site_type)) throw new Refused('Type de site inconnu.')
+        // Absent dans les apps pas encore à jour : nom inchangé
+        const platform = site_type !== 'plateforme' ? '' : (typeof body.platform === 'string' ? text(body.platform, 80) : (old?.platform ?? '') as string).trim()
+        if (site_type === 'plateforme' && !platform) throw new Refused('Indique le nom de la plateforme (Instagram, Facebook…).')
         const rowId = old?.id ?? randomUUID()
         const secret: Record<string, string> = {}
         let filled = false
@@ -141,7 +144,7 @@ export async function POST(req: NextRequest) {
           if (password) secret[`${k.pass}_enc`] = encrypt(password, `${rowId}:${k.pass}`)
         }
         if (!filled) throw new Refused('Remplis au moins un des deux identifiants, client ou admin.')
-        const row = { client_name, site_type, login_url, updated_at: new Date().toISOString() }
+        const row = { client_name, site_type, platform, login_url, updated_at: new Date().toISOString() }
         if (id) ok(await admin.from('client_credentials').update({ ...row, ...secret }).eq('id', rowId))
         else ok(await admin.from('client_credentials').insert({ id: rowId, ...row, ...secret }))
         await history(id ? 'update' : 'create', siteName(row))

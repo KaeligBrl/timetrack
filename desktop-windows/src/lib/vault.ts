@@ -1,13 +1,18 @@
 // Types et petites règles du coffre. Copie identique dans desktop-windows.
-/** Type de site ; '' = pas précisé. Un client peut avoir les deux, une ligne par site. */
-export type SiteType = '' | 'vitrine' | 'ecommerce'
+/** Type d'accès ; '' = pas précisé. Un client peut en avoir plusieurs, une ligne chacun. Plateforme : Instagram, Facebook… nommée dans `platform`. */
+export type SiteType = '' | 'vitrine' | 'ecommerce' | 'plateforme'
 export const SITE_TYPES: { key: Exclude<SiteType, ''>; label: string }[] = [
   { key: 'vitrine', label: 'Site vitrine' },
   { key: 'ecommerce', label: 'E-commerce' },
+  { key: 'plateforme', label: 'Autre plateforme' },
 ]
+/** Propositions pour le nom de la plateforme ; tout autre nom est accepté. */
+export const PLATFORMS = ['Instagram', 'Facebook', 'LinkedIn', 'TikTok', 'YouTube', 'Pinterest', 'X (Twitter)', 'Google Business Profile', 'Google Analytics', 'Google Search Console', 'Google Ads', 'Meta Business Suite', 'Mailchimp', 'Brevo', 'Canva', 'OVHcloud', 'o2switch', 'Hostinger', 'Ionos', 'Gandi', 'Shopify', 'Stripe', 'PayPal']
 export const siteTypeLabel = (t: string) => SITE_TYPES.find((x) => x.key === t)?.label ?? ''
-export type Credential = { id: string; client_name: string; site_type: SiteType; login_url: string; username: string; admin_username: string; has_client: boolean; has_admin: boolean; updated_at: string }
-export type CredentialInput = { id?: string; client_name: string; site_type: SiteType; login_url: string; username: string; password: string; admin_username: string; admin_password: string }
+/** Ce qu'on affiche dans la colonne Type : le nom de la plateforme pour une plateforme. */
+export const accessLabel = (c: { site_type?: string; platform?: string }) => c.site_type === 'plateforme' ? (c.platform?.trim() || 'Plateforme') : siteTypeLabel(c.site_type ?? '')
+export type Credential = { id: string; client_name: string; site_type: SiteType; platform: string; login_url: string; username: string; admin_username: string; has_client: boolean; has_admin: boolean; updated_at: string }
+export type CredentialInput = { id?: string; client_name: string; site_type: SiteType; platform: string; login_url: string; username: string; password: string; admin_username: string; admin_password: string }
 /** Chaque site a deux identifiants : celui du client et celui de l'équipe (admin). */
 export type Kind = 'client' | 'admin'
 export const KINDS: { key: Kind; label: string; user: 'username' | 'admin_username'; pass: 'password' | 'admin_password'; has: 'has_client' | 'has_admin' }[] = [
@@ -42,13 +47,13 @@ export function cleanUrl(raw: string): string | null {
 const compareClients = (a: string, b: string) => a.trim().localeCompare(b.trim(), 'fr', { sensitivity: 'base' })
 export const sameClient = (a: string, b: string) => compareClients(a, b) === 0
 
-/** Type proposé pour un site de plus : celui que le client n'a pas encore. */
+/** Type proposé pour un accès de plus : le site que le client n'a pas encore, sinon une plateforme. */
 export const nextSiteType = (items: Credential[], client: string): SiteType =>
-  SITE_TYPES.find((t) => !items.some((i) => i.site_type === t.key && sameClient(i.client_name, client)))?.key ?? ''
+  SITE_TYPES.find((t) => t.key !== 'plateforme' && !items.some((i) => i.site_type === t.key && sameClient(i.client_name, client)))?.key ?? 'plateforme'
 
 /** E-mail au client avec ses accès : identifiant client seulement, jamais l'admin. Pas de mot de passe dans l'objet. */
 export function accessMail(c: Credential, password: string): { subject: string; body: string; url: string } {
-  const site = c.site_type === 'vitrine' ? 'site vitrine' : c.site_type === 'ecommerce' ? 'site e-commerce' : 'site'
+  const site = c.site_type === 'vitrine' ? 'site vitrine' : c.site_type === 'ecommerce' ? 'site e-commerce' : c.site_type === 'plateforme' ? `compte ${accessLabel(c)}` : 'site'
   const subject = `Vos accès à votre ${site} - ${c.client_name.trim()}`
   const body = [
     'Bonjour,', '', `Voici vos accès à votre ${site} :`, '',
@@ -60,11 +65,11 @@ export function accessMail(c: Credential, password: string): { subject: string; 
 
 /** Colonnes triables du tableau. */
 export type VaultCol = 'client' | 'type' | 'url' | 'username' | 'admin_username'
-export const VAULT_COLS: [VaultCol, string][] = [['client', 'Client'], ['type', 'Type de site'], ['url', 'URL'], ...KINDS.map((k): [VaultCol, string] => [k.user, k.label])]
-/** Valeur de tri ; type : vitrine puis e-commerce, non précisé en dernier. */
+export const VAULT_COLS: [VaultCol, string][] = [['client', 'Client'], ['type', 'Type'], ['url', 'URL'], ...KINDS.map((k): [VaultCol, string] => [k.user, k.label])]
+/** Valeur de tri ; type : vitrine, e-commerce, puis plateformes par nom ; non précisé en dernier. */
 export function vaultSortValue(c: Credential, col: VaultCol): string | number | null {
   if (col === 'client') return c.client_name.trim()
-  if (col === 'type') return SITE_TYPES.findIndex((t) => t.key === c.site_type) + 1 || null
+  if (col === 'type') { const n = SITE_TYPES.findIndex((t) => t.key === c.site_type); return n < 0 ? null : `${n} ${c.site_type === 'plateforme' ? accessLabel(c) : ''}` }
   if (col === 'url') return c.login_url.replace(/^https?:\/\/(www\.)?/i, '')
   return c[col]
 }
@@ -75,6 +80,6 @@ export function searchCredentials(items: Credential[], q: string): Credential[] 
   const words = norm(q).split(/\s+/).filter(Boolean)
   const rank = (i: Credential) => { const n = SITE_TYPES.findIndex((t) => t.key === i.site_type); return n < 0 ? SITE_TYPES.length : n }
   return items
-    .filter((i) => { const t = norm(`${i.client_name} ${siteTypeLabel(i.site_type)} ${i.login_url} ${i.username} ${i.admin_username}`); return words.every((w) => t.includes(w)) })
-    .sort((a, b) => compareClients(a.client_name, b.client_name) || rank(a) - rank(b) || a.login_url.localeCompare(b.login_url))
+    .filter((i) => { const t = norm(`${i.client_name} ${accessLabel(i)} ${i.login_url} ${i.username} ${i.admin_username}`); return words.every((w) => t.includes(w)) })
+    .sort((a, b) => compareClients(a.client_name, b.client_name) || rank(a) - rank(b) || accessLabel(a).localeCompare(accessLabel(b), 'fr') || a.login_url.localeCompare(b.login_url))
 }

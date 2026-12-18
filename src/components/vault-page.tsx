@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Lock, Mail } from 'lucide-react'
+import { Lock, Mail, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,7 +8,7 @@ import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedP
 import { clock, lockNow, opened, secondsLeft, useVaultLock, withUnlock, type Unlocked } from '@/lib/vault-lock'
 import { sortRowsBy } from '@/lib/todo'
 import { SortTh, useColSort } from '@/components/todo-cells'
-import { EVENT_LABELS, KINDS, SITE_TYPES, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, siteTypeLabel, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
+import { EVENT_LABELS, KINDS, PLATFORMS, SITE_TYPES, accessLabel, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
 
 const call = withUnlock(async <T,>(body: Record<string, unknown>): Promise<T> => {
   const { data: { session } } = await createBrowserClient().auth.getSession()
@@ -25,7 +25,12 @@ async function currentUser() {
   return { id: session.user.id, email: session.user.email ?? 'Sheb’app' }
 }
 
-const EMPTY: CredentialInput = { client_name: '', site_type: 'vitrine', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
+const ICON_BTN = 'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+const TYPE_COLORS: Record<string, string> = {
+  vitrine: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', ecommerce: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  plateforme: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+}
+const EMPTY: CredentialInput = { client_name: '', site_type: 'vitrine', platform: '', login_url: '', username: '', password: '', admin_username: '', admin_password: '' }
 const SHOW_SECONDS = 30
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -94,7 +99,7 @@ function RevealDialog({ item, kind, mail = false, devices, onClose }: { item: Cr
     return () => clearTimeout(t)
   }, [secret, left, onClose])
   return (
-    <Dialog title={[mail ? `Envoyer ses accès à ${item.client_name}` : item.client_name, siteTypeLabel(item.site_type), mail ? '' : `identifiant ${kind}`].filter(Boolean).join(' · ')} onClose={onClose}>
+    <Dialog title={[mail ? `Envoyer ses accès à ${item.client_name}` : item.client_name, accessLabel(item), mail ? '' : `identifiant ${kind}`].filter(Boolean).join(' · ')} onClose={onClose}>
       {secret === null ? (<>
         {touch && <div className="flex items-center gap-2 text-sm"><span role={touchError ? 'alert' : undefined} className={`flex-1 ${touchError ? 'text-destructive' : 'text-muted-foreground'}`}>{touchError ?? `Utilise ${passkeyName()}, ou saisis ton mot de passe.`}</span>{touchError && <Button type="button" variant="outline" size="sm" onClick={askTouch}>Réessayer</Button>}</div>}
         <PasswordForm submitLabel={mail ? 'Préparer l’e-mail' : 'Voir le mot de passe'} onClose={onClose} run={async (p) => { got((await call<{ password: string }>({ action: 'reveal', id: item.id, kind, mail, account_password: p })).password) }} />
@@ -135,12 +140,16 @@ function EditDialog({ initial, saved, clients, onClose, onSaved }: { initial: Cr
       <form onSubmit={submit} autoComplete="off" className="space-y-3 text-sm">
         <label className="block space-y-1"><span>Client *</span><Input autoFocus required list="vault-clients" value={v.client_name} onChange={(e) => set({ client_name: e.target.value })} /></label>
         <datalist id="vault-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
-        <div className="space-y-1"><span>Type de site</span>
-          <div role="group" aria-label="Type de site" className="flex rounded-md bg-muted p-0.5">
+        <div className="space-y-1"><span>Type</span>
+          <div role="group" aria-label="Type" className="flex rounded-md bg-muted p-0.5">
             {SITE_TYPES.map((t) => <button key={t.key} type="button" aria-pressed={v.site_type === t.key} onClick={() => set({ site_type: v.site_type === t.key ? '' : t.key })} className={`flex-1 rounded px-2 py-1.5 text-sm font-medium ${v.site_type === t.key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t.label}</button>)}
           </div>
         </div>
-        <label className="block space-y-1"><span>Adresse de connexion</span><Input placeholder="https://site.fr/wp-admin" value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></label>
+        {v.site_type === 'plateforme' && (<>
+          <label className="block space-y-1"><span>Nom de la plateforme *</span><Input required autoFocus list="vault-platforms" placeholder="Instagram, Facebook, Google…" value={v.platform} onChange={(e) => set({ platform: e.target.value })} /></label>
+          <datalist id="vault-platforms">{PLATFORMS.map((p) => <option key={p} value={p} />)}</datalist>
+        </>)}
+        <label className="block space-y-1"><span>Adresse de connexion</span><Input placeholder={v.site_type === 'plateforme' ? 'https://www.instagram.com' : 'https://site.fr/wp-admin'} value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></label>
         <div role="tablist" className="flex rounded-md bg-muted p-0.5">
           {KINDS.map((x) => <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} className={`flex-1 rounded px-2 py-1.5 text-sm font-medium ${tab === x.key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{x.label}{(v[x.pass] || saved?.[x.has]) && ' ✓'}</button>)}
         </div>
@@ -283,28 +292,38 @@ export function VaultPage({ clients }: { clients: string[] }) {
   }, [locked, load])
   const [sort, changeSort] = useColSort<VaultCol>('shebapp_vault_sort')
   const rows = sortRowsBy(searchCredentials(data?.items ?? [], q), sort, vaultSortValue)
+  const clientCount = new Set((data?.items ?? []).map((i) => i.client_name.trim().toLowerCase())).size
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Identifiants</h1>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto">
+          <h1 className="text-2xl font-semibold">Identifiants</h1>
+          <p className="text-sm text-muted-foreground">Accès des clients : sites, réseaux sociaux et autres plateformes.{data?.access && !locked && data.items.length > 0 && ` ${data.items.length} accès pour ${clientCount} client${clientCount > 1 ? 's' : ''}.`}</p>
+        </div>
         {!locked && data?.access && (<>
-          <Input aria-label="Rechercher" placeholder="Rechercher un client, un site…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
-          <span className="flex-1" />
-          {touchOk && !touchOn && <Button type="button" variant="outline" onClick={() => setTouchSetup(true)}>Activer {passkeyName()}</Button>}
-          {data.devices.length > 0 && <button type="button" className="text-xs text-muted-foreground hover:underline" title="Retire Touch ID et Windows Hello de tous tes appareils ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID / Windows Hello partout</button>}
-          <span className="text-xs tabular-nums text-muted-foreground">Verrouillage dans {clock(left)}</span>
-          <Button type="button" variant="outline" onClick={() => lockNow(call)}><Lock className="size-4" aria-hidden="true" /> Verrouiller</Button>
+          <Button type="button" variant="outline" title="Verrouiller maintenant" onClick={() => lockNow(call)}><Lock className="size-4" aria-hidden="true" /> Verrouiller <span className="tabular-nums text-muted-foreground">{clock(left)}</span></Button>
           <Button type="button" variant="outline" onClick={() => setTeam(true)}>{data.is_manager ? 'Accès' : 'Historique'}</Button>
-          <Button type="button" onClick={() => setEdit(EMPTY)}>+ Nouvel identifiant</Button>
+          <Button type="button" onClick={() => setEdit(EMPTY)}><Plus className="size-4" aria-hidden="true" /> Nouvel identifiant</Button>
         </>)}
       </div>
+      {!locked && data?.access && (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input aria-label="Rechercher" placeholder="Rechercher un client, un site, Instagram…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+          </div>
+          <span className="flex-1" />
+          {touchOk && !touchOn && <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setTouchSetup(true)}>Activer {passkeyName()}</button>}
+          {data.devices.length > 0 && <button type="button" className="text-xs text-muted-foreground hover:underline" title="Retire Touch ID et Windows Hello de tous tes appareils ; le mot de passe sera redemandé" onClick={() => call({ action: 'remove_devices' }).then(load, (e) => setError(message(e)))}>Désactiver Touch ID / Windows Hello partout</button>}
+        </div>
+      )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!error && !locked && !data && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {status && !status.access && <p className="rounded-md border p-6 text-sm text-muted-foreground">Tu n’as pas accès au coffre. Demande au responsable du coffre de t’ajouter.</p>}
       {locked && status?.access !== false && <LockScreen devices={status?.devices ?? null} />}
       {!locked && data?.access && (
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-lg border bg-card">
           <table className="w-full min-w-[860px] text-sm">
             <thead><tr className="border-b bg-muted/50 text-left text-muted-foreground">{VAULT_COLS.map(([k, l]) => <SortTh key={k} label={l} k={k} sort={sort} onSort={changeSort} className="px-4" />)}<th /></tr></thead>
             <tbody>
@@ -312,15 +331,15 @@ export function VaultPage({ clients }: { clients: string[] }) {
               {rows.map((c, i) => {
                 const first = i === 0 || !sameClient(rows[i - 1].client_name, c.client_name)
                 return (
-                <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30">
-                  <td className="px-4 py-2 align-top font-medium">{first && (<>
+                <tr key={c.id} className={`hover:bg-muted/30 ${first && i > 0 ? 'border-t' : ''}`}>
+                  <td className="px-4 py-2.5 align-top font-medium">{first && (<>
                     <div>{c.client_name}</div>
-                    <button type="button" className="text-xs font-normal text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ ...EMPTY, client_name: c.client_name, site_type: nextSiteType(data.items, c.client_name) })}>+ Ajouter un site</button>
+                    <button type="button" className="mt-0.5 inline-flex items-center gap-1 text-xs font-normal text-muted-foreground hover:text-primary" onClick={() => setEdit({ ...EMPTY, client_name: c.client_name, site_type: nextSiteType(data.items, c.client_name) })}><Plus className="size-3" aria-hidden="true" />Ajouter un identifiant</button>
                   </>)}</td>
-                  <td className="whitespace-nowrap px-4 py-2 align-top">{c.site_type ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${c.site_type === 'ecommerce' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'}`}>{siteTypeLabel(c.site_type)}</span> : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="max-w-56 truncate px-4 py-2 align-top">{c.login_url && <a href={c.login_url} target="_blank" rel="noopener noreferrer" title={c.login_url} className="text-primary hover:underline">{c.login_url.replace(/^https?:\/\//, '')}</a>}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 align-top">{c.site_type ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_COLORS[c.site_type]}`}>{accessLabel(c)}</span> : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="max-w-56 truncate px-4 py-2.5 align-top">{c.login_url && <a href={c.login_url} target="_blank" rel="noopener noreferrer" title={c.login_url} className="text-primary hover:underline">{c.login_url.replace(/^https?:\/\//, '')}</a>}</td>
                   {KINDS.map((k) => (
-                    <td key={k.key} className="px-4 py-2 align-top">
+                    <td key={k.key} className="px-4 py-2.5 align-top">
                       {c[k.has] ? (<>
                         {c[k.user] && <div><button type="button" title="Copier l’identifiant" className="text-left hover:underline" onClick={() => navigator.clipboard.writeText(c[k.user]).then(() => setCopiedId(c.id + k.key)).catch(() => setError('Copie refusée par le navigateur.'))}>{c[k.user]}</button></div>}
                         <div className="whitespace-nowrap"><span className="mr-2 text-muted-foreground">••••••••</span><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setReveal({ item: c, kind: k.key })}>Voir</button></div>
@@ -328,15 +347,17 @@ export function VaultPage({ clients }: { clients: string[] }) {
                       </>) : <span className="text-muted-foreground">—</span>}
                     </td>
                   ))}
-                  <td className="whitespace-nowrap px-4 py-2 text-right align-top text-xs">
+                  <td className="whitespace-nowrap px-3 py-2 text-right align-top text-xs">
                     {confirmDel === c.id ? (<>
                       <span className="mr-2 text-destructive">Supprimer définitivement ?</span>
                       <button type="button" className="mr-2 font-medium text-destructive hover:underline" onClick={() => { setConfirmDel(null); call({ action: 'delete', id: c.id }).then(load, (e) => setError(message(e))) }}>Oui</button>
                       <button type="button" className="text-muted-foreground hover:underline" onClick={() => setConfirmDel(null)}>Non</button>
                     </>) : (<>
-                      {c.has_client && <button type="button" aria-label={`Envoyer ses accès par e-mail à ${c.client_name}`} title="Envoyer les accès au client par e-mail" className="mr-3 inline-flex align-middle text-muted-foreground hover:text-foreground" onClick={() => setReveal({ item: c, kind: 'client', mail: true })}><Mail className="size-4" /></button>}
-                      <button type="button" className="mr-3 text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEdit({ id: c.id, client_name: c.client_name, site_type: c.site_type, login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}>Modifier</button>
-                      <button type="button" aria-label="Supprimer" title="Supprimer" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDel(c.id)}>✕</button>
+                      <span className="inline-flex gap-0.5">
+                        {c.has_client && <button type="button" aria-label={`Envoyer ses accès par e-mail à ${c.client_name}`} title="Envoyer les accès au client par e-mail" className={ICON_BTN} onClick={() => setReveal({ item: c, kind: 'client', mail: true })}><Mail className="size-4" /></button>}
+                        <button type="button" aria-label="Modifier" title="Modifier" className={ICON_BTN} onClick={() => setEdit({ id: c.id, client_name: c.client_name, site_type: c.site_type, platform: c.platform ?? '', login_url: c.login_url, username: c.username, password: '', admin_username: c.admin_username, admin_password: '' })}><Pencil className="size-4" /></button>
+                        <button type="button" aria-label="Supprimer" title="Supprimer" className={`${ICON_BTN} hover:text-destructive`} onClick={() => setConfirmDel(c.id)}><Trash2 className="size-4" /></button>
+                      </span>
                     </>)}
                   </td>
                 </tr>
