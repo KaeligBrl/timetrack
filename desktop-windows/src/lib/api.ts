@@ -1,4 +1,5 @@
 import { withUnlock } from './vault-lock'
+import { dayRange, freeSlotStart, type Busy } from './free-slot'
 import { WEB_URL } from './config'
 import { AVATAR_BUCKET, avatarPath } from './avatar'
 import { supabase, rpcFetch } from './supabase'
@@ -412,6 +413,15 @@ export async function stopTimer() {
 
 export async function createManualEntry(branchId: string, start: Date, end: Date) {
   await rpcFetch('create_manual_time_entry', { p_branch_id: branchId, p_started_at: start.toISOString(), p_ended_at: end.toISOString() })
+}
+
+/** Ajout « en durée » : placé sur le premier créneau libre du jour (plusieurs ajouts possibles). */
+export async function createManualDuration(branchId: string, day: Date, seconds: number) {
+  const uid = await getUserId()
+  const { from, to } = dayRange(day)
+  const busy = check(await supabase.from('time_entries').select('started_at, ended_at').eq('user_id', uid ?? '').lt('started_at', to).or(`ended_at.is.null,ended_at.gt.${from}`)) as Busy[]
+  const start = freeSlotStart(day, seconds, busy)
+  await createManualEntry(branchId, start, new Date(start.getTime() + seconds * 1000))
 }
 
 export async function updateTimeEntryRange(entryId: string, start: Date, end: Date) {

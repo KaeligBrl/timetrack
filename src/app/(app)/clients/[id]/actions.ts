@@ -1,4 +1,6 @@
 'use server'
+
+import { dayRange, freeSlotStart } from '@/lib/free-slot'
 import { daysHoursToHours } from '@/lib/days'
 
 import { revalidatePath } from 'next/cache'
@@ -208,9 +210,11 @@ export async function addManualTimeToBranchAction(formData: FormData): Promise<v
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return
   const baseDate = date ? new Date(date) : new Date()
-  baseDate.setHours(9, 0, 0, 0)
-  const ended = new Date(baseDate.getTime() + totalSeconds * 1000)
-  await supabase.from('time_entries').insert({ branch_id, user_id: user.id, started_at: baseDate.toISOString(), ended_at: ended.toISOString(), duration_seconds: Math.round(totalSeconds) })
+  const { from, to } = dayRange(baseDate)
+  const { data: busy } = await supabase.from('time_entries').select('started_at, ended_at').eq('user_id', user.id).lt('started_at', to).or(`ended_at.is.null,ended_at.gt.${from}`)
+  const start = freeSlotStart(baseDate, totalSeconds, busy ?? [])
+  const ended = new Date(start.getTime() + totalSeconds * 1000)
+  await supabase.from('time_entries').insert({ branch_id, user_id: user.id, started_at: start.toISOString(), ended_at: ended.toISOString(), duration_seconds: Math.round(totalSeconds) })
   if (project_slug) revalidatePath(`/clients/${project_slug}`)
   else revalidatePath('/clients/[id]', 'page')
 }

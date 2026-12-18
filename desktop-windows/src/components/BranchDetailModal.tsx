@@ -88,8 +88,7 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
     setManualError(null)
     setManualSuccess(false)
     try {
-      const start = combineDateTime(date, '09:00')
-      await api.createManualEntry(branch.id, start, new Date(start.getTime() + total * 1000))
+      await api.createManualDuration(branch.id, combineDateTime(date, '00:00'), total)
       setHours('0'); setMinutes('0'); setDate(toDateInput(new Date()))
       setManualSuccess(true)
       await loadEntries()

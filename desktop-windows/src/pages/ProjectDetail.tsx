@@ -369,8 +369,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
     setSavingManual(true)
     setManualError(null)
     try {
-      const start = combineDateTime(date, '09:00')
-      await api.createManualEntry(branch.id, start, new Date(start.getTime() + total * 1000))
+      await api.createManualDuration(branch.id, combineDateTime(date, '00:00'), total)
       setShowManual(false)
       setHours('0')
       setMinutes('0')
