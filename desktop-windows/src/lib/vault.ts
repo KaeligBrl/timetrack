@@ -51,6 +51,13 @@ export const sameClient = (a: string, b: string) => compareClients(a, b) === 0
 export const nextSiteType = (items: Credential[], client: string): SiteType =>
   SITE_TYPES.find((t) => t.key !== 'plateforme' && !items.some((i) => i.site_type === t.key && sameClient(i.client_name, client)))?.key ?? 'plateforme'
 
+/** L'autre site du même client (vitrine ↔ e-commerce), s'il a une adresse : on peut reprendre la même. */
+export function siblingSite(items: Credential[], client: string, type: SiteType, id?: string): { label: string; url: string } | null {
+  const other = type === 'vitrine' ? 'ecommerce' : type === 'ecommerce' ? 'vitrine' : null
+  const c = other && items.find((i) => i.id !== id && i.site_type === other && i.login_url && sameClient(i.client_name, client))
+  return c ? { label: other === 'vitrine' ? 'le site vitrine' : 'le site e-commerce', url: c.login_url } : null
+}
+
 /** E-mail au client avec ses accès : identifiant client seulement, jamais l'admin. Pas de mot de passe dans l'objet. */
 export function accessMail(c: Credential, password: string): { subject: string; body: string; url: string } {
   const site = c.site_type === 'vitrine' ? 'site vitrine' : c.site_type === 'ecommerce' ? 'site e-commerce' : c.site_type === 'plateforme' ? `compte ${accessLabel(c)}` : 'site'

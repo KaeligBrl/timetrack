@@ -8,7 +8,7 @@ import { enablePasskey, passkeyAvailable, passkeyName, revealWithPasskey, savedP
 import { clock, lockNow, opened, secondsLeft, useVaultLock, withUnlock, type Unlocked } from '@/lib/vault-lock'
 import { sortRowsBy } from '@/lib/todo'
 import { SortTh, useColSort } from '@/components/todo-cells'
-import { EVENT_LABELS, KINDS, PLATFORMS, SITE_TYPES, accessLabel, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
+import { EVENT_LABELS, KINDS, PLATFORMS, SITE_TYPES, siblingSite, accessLabel, VAULT_COLS, accessMail, nextSiteType, sameClient, searchCredentials, vaultSortValue, type Credential, type CredentialInput, type Kind, type VaultCol, type VaultEvent, type VaultList, type VaultPerson, type VaultTeam } from '@/lib/vault'
 
 const call = withUnlock(async <T,>(body: Record<string, unknown>): Promise<T> => {
   const { data: { session } } = await createBrowserClient().auth.getSession()
@@ -123,8 +123,13 @@ function RevealDialog({ item, kind, mail = false, devices, onClose }: { item: Cr
   )
 }
 
-function EditDialog({ initial, saved, clients, onClose, onSaved }: { initial: CredentialInput; saved?: Credential; clients: string[]; onClose: () => void; onSaved: () => void }) {
+function EditDialog({ initial, saved, clients, items, onClose, onSaved }: { initial: CredentialInput; saved?: Credential; clients: string[]; items: Credential[]; onClose: () => void; onSaved: () => void }) {
   const [v, setV] = useState(initial)
+  const sibling = siblingSite(items, v.client_name, v.site_type, v.id)
+  // Nouveau site : même adresse proposée d'office ; site existant : cochée si c'est déjà la même
+  const [same, setSame] = useState(() => { const s = siblingSite(items, initial.client_name, initial.site_type, initial.id); return !!s && (!initial.id || initial.login_url === s.url) })
+  const proposed = !v.id && sibling ? sibling.url : ''
+  useEffect(() => { if (proposed) setSame(true) }, [proposed]) // type ou client changé sur un nouvel accès
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Kind>('client')
@@ -133,7 +138,7 @@ function EditDialog({ initial, saved, clients, onClose, onSaved }: { initial: Cr
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true); setError(null)
-    try { await call({ action: 'save', ...v }); onSaved() } catch (err) { setError(message(err)); setBusy(false) }
+    try { await call({ action: 'save', ...v, login_url: sibling && same ? sibling.url : v.login_url }); onSaved() } catch (err) { setError(message(err)); setBusy(false) }
   }
   return (
     <Dialog title={v.id ? 'Modifier l’identifiant' : 'Nouvel identifiant'} onClose={onClose}>
@@ -149,7 +154,8 @@ function EditDialog({ initial, saved, clients, onClose, onSaved }: { initial: Cr
           <label className="block space-y-1"><span>Nom de la plateforme *</span><Input required autoFocus list="vault-platforms" placeholder="Instagram, Facebook, Google…" value={v.platform} onChange={(e) => set({ platform: e.target.value })} /></label>
           <datalist id="vault-platforms">{PLATFORMS.map((p) => <option key={p} value={p} />)}</datalist>
         </>)}
-        <label className="block space-y-1"><span>Adresse de connexion</span><Input placeholder={v.site_type === 'plateforme' ? 'https://www.instagram.com' : 'https://site.fr/wp-admin'} value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></label>
+        {sibling && <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={same} onChange={(e) => setSame(e.target.checked)} /><span>Même URL que {sibling.label} <span className="text-muted-foreground">({sibling.url.replace(/^https?:\/\//, '')})</span></span></label>}
+        {!(sibling && same) && (<label className="block space-y-1"><span>Adresse de connexion</span><Input placeholder={v.site_type === 'plateforme' ? 'https://www.instagram.com' : 'https://site.fr/wp-admin'} value={v.login_url} onChange={(e) => set({ login_url: e.target.value })} /></label>)}
         <div role="tablist" className="flex rounded-md bg-muted p-0.5">
           {KINDS.map((x) => <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} className={`flex-1 rounded px-2 py-1.5 text-sm font-medium ${tab === x.key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{x.label}{(v[x.pass] || saved?.[x.has]) && ' ✓'}</button>)}
         </div>
@@ -372,7 +378,7 @@ export function VaultPage({ clients }: { clients: string[] }) {
       )}
       {!locked && touchSetup && <Dialog title={`Activer ${passkeyName()} sur cet appareil`} onClose={closeSetup}><p className="text-sm text-muted-foreground">Ensuite, {passkeyName()} remplacera ton mot de passe pour déverrouiller la page et voir un identifiant, dans ce navigateur.</p><PasswordForm submitLabel="Activer" onClose={closeSetup} run={async (p) => { await enablePasskey(call, await currentUser(), p); closeSetup(); load() }} /></Dialog>}
       {!locked && reveal && <RevealDialog item={reveal.item} kind={reveal.kind} mail={reveal.mail} devices={data?.devices ?? []} onClose={closeReveal} />}
-      {edit && <div hidden={locked}><EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} onClose={() => { if (!locked) setEdit(null) }} onSaved={() => { setEdit(null); load() }} /></div>}
+      {edit && <div hidden={locked}><EditDialog initial={edit} saved={data?.items.find((i) => i.id === edit.id)} clients={clients} items={data?.items ?? []} onClose={() => { if (!locked) setEdit(null) }} onSaved={() => { setEdit(null); load() }} /></div>}
       {!locked && team && <TeamDialog manager={!!data?.is_manager} onClose={() => setTeam(false)} />}
     </div>
   )
