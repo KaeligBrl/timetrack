@@ -42,6 +42,8 @@
 /* Nouvelle année : nuit et or ; Pâques : violet et pastels. Titre en jaune Shebam partout. */
 .festive-nouvel_an { background: #11132e; }
 .festive-paques { background: #3a2a63; }
+.festive-galette { background: #3b1530; }
+.festive-ete { background: #0b4f6c; }
 .festive-side { position: relative; flex: 1 1 0; min-width: 0; }
 .festive-side svg { position: absolute; top: 0; max-width: none; }
 .festive-left svg { right: 0; }
