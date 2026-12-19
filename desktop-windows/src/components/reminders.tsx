@@ -51,7 +51,7 @@ export function ReminderSettingsForm({ test, warning }: { test: Notify; warning?
         </select>
       </label>
       <div className="reminders-test">
-        <button type="button" onClick={() => void test('Notifications activées ✅', 'Tu recevras tes rappels de pause et de chrono ici.')}>Tester la notification</button>
+        <button type="button" onClick={() => void test('Notifications activées ✅', s.pause && s.idle ? 'Tu recevras tes rappels de pause et de chrono ici.' : s.pause ? 'Tu recevras tes rappels de pause ici.' : s.idle ? 'Tu recevras tes rappels de chrono ici.' : 'Les rappels sont désactivés : coche-en un pour en recevoir.')}>Tester la notification</button>
         <small>Réglages propres à cet appareil.</small>
       </div>
       {warning && <small className="reminders-warning">{warning}</small>}
