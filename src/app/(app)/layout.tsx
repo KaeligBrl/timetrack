@@ -3,6 +3,7 @@ import { Sidebar } from '@/components/sidebar'
 import { AvatarsProvider } from '@/components/avatars-context'
 import { PageTransition } from '@/components/page-transition'
 import { FestiveDecor, FestiveTop } from '@/components/festive-web'
+import { RemindersWatch } from '@/components/reminders-web'
 import { PreferencesSyncer } from '@/components/preferences-syncer'
 import { createServerClient } from '@/lib/supabase/server'
 import { accentVars } from '@/lib/accent'
@@ -30,6 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       {theme && <style>{`:root, .dark { ${theme} }`}</style>}
       <PreferencesSyncer />
       <FestiveDecor />
+      <RemindersWatch />
       <Sidebar initialActiveTimer={initialActiveTimer} />
 
       {/* Main content */}

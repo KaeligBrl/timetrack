@@ -17,6 +17,7 @@ import ProjectDetail from './pages/ProjectDetail'
 import ProjectsPage from './pages/ProjectsPage'
 import ChangelogModal from './components/ChangelogModal'
 import TrayTimer from './components/TrayTimer'
+import ReminderWatch from './components/ReminderWatch'
 import Assistant, { notify } from './components/Assistant'
 import TasksPage from './pages/TasksPage'
 import { useTodoLive } from './lib/useTodoLive'
@@ -357,6 +358,7 @@ function MainWindow() {
       </main>
 
       <TrayTimer />
+      <ReminderWatch />
       <Festive client={supabase} />
       <Assistant />
 

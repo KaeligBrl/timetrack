@@ -4,6 +4,8 @@ import type { Member, Preferences, Project } from '../lib/types'
 import { displayName, parseNum, slugify } from '../lib/types'
 import { Avatar, ConfirmDialog, Modal, Spinner } from '../components/ui'
 import { FestiveChoices } from '../components/festive'
+import { ReminderSettingsForm } from '../components/reminders'
+import { notify } from '../components/Assistant'
 import { supabase } from '../lib/supabase'
 import AccountEditor from '../components/AccountEditor'
 
@@ -117,6 +119,12 @@ function PreferencesTab() {
       {status && <p className="accent small">{status}</p>}
       {error && <p className="error">{error}</p>}
       <div><button className="btn btn-accent" disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button></div>
+
+      <fieldset className="group">
+        <h3>Rappels</h3>
+        <span className="muted small">Une notification pour penser à faire une pause, ou à lancer ton chrono.</span>
+        <ReminderSettingsForm test={notify} />
+      </fieldset>
 
       <fieldset className="group">
         <h3>Déco de fête</h3>
