@@ -376,7 +376,7 @@ export function FestiveBanner({ client }: { client: any }) {
   return (
     <div key={theme} className={`festive-banner festive-${theme}`} aria-hidden="true" data-still="">
       <Ornaments side="left" theme={theme} />
-      <div className="festive-title"><small>{over}</small><b>{theme === 'anniv' ? who : main()}</b><small>{theme === 'anniv' ? 'DE LA PART DE TOUTE L’ÉQUIPE' : forMe ? `À ${me.name.toLocaleUpperCase('fr')}` : 'À TOUTE L’ÉQUIPE'}</small></div>
+      <div className="festive-title"><small>{over}</small><b>{theme === 'anniv' ? who : main()}</b><small>{theme === 'anniv' ? 'DE LA PART DE TOUTE L’ÉQUIPE' : forMe ? me.name.toLocaleUpperCase('fr') : 'À TOUTE L’ÉQUIPE'}</small></div>
       <Ornaments side="right" theme={theme} />
     </div>
   )
