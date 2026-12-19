@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { decrypt, encrypt, vaultKey } from './vault-crypto'
 import { sortRowsBy } from './todo'
-import { accessLabel, accessMail, cleanUrl, nextSiteType, searchCredentials, vaultSortValue, type Credential } from './vault'
+import { accessLabel, accessMail, cleanUrl, nextSiteType, searchCredentials, siblingSite, vaultSortValue, type Credential } from './vault'
 
 const key = randomBytes(32)
 describe('chiffrement du coffre', () => {
@@ -75,5 +75,14 @@ describe('plateformes', () => {
   it('trie les plateformes après les sites, par nom', () => {
     const items = ([['plateforme', 'Instagram'], ['vitrine', ''], ['plateforme', 'Facebook']] as const).map(([site_type, platform], i) => ({ ...base, id: String(i), site_type, platform })) as Credential[]
     expect(sortRowsBy(items, { key: 'type', dir: 'asc' }, vaultSortValue).map(accessLabel)).toEqual(['Site vitrine', 'Facebook', 'Instagram'])
+  })
+})
+
+describe('siblingSite', () => {
+  const row = (id: string, site_type: 'vitrine' | 'ecommerce', login_url: string) => ({ id, client_name: 'Garage', site_type, login_url }) as unknown as Credential
+  it("reprend l'adresse de l'autre site, sinon du même site, jamais vide", () => {
+    expect(siblingSite([row('1', 'vitrine', 'a.fr')], 'garage', 'ecommerce')?.url).toBe('a.fr')
+    expect(siblingSite([row('1', 'ecommerce', 'b.fr')], 'Garage', 'ecommerce')?.label).toContain('autre identifiant')
+    expect(siblingSite([row('1', 'vitrine', '')], 'Garage', 'ecommerce')).toBeNull()
   })
 })
