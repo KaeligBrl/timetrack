@@ -14,12 +14,14 @@ export const FESTIVE = [
 const CHANGED = 'shebapp-festive'
 let seq = 0
 
+const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] || ''
+
 /** Choix personnel : 'team' (comme l'équipe), 'none', ou un thème. */
-async function myPref(client: any): Promise<{ uid: string | null; pref: string }> {
+async function myPref(client: any): Promise<{ uid: string | null; pref: string; name: string }> {
   const { data: { user } } = await client.auth.getUser()
-  if (!user) return { uid: null, pref: 'team' }
-  const { data, error } = await client.from('profiles').select('festive_pref').eq('id', user.id).maybeSingle()
-  return { uid: user.id, pref: error ? 'team' : data?.festive_pref ?? 'team' } // colonne absente : comme l'équipe
+  if (!user) return { uid: null, pref: 'team', name: '' }
+  const { data, error } = await client.from('profiles').select('festive_pref, full_name').eq('id', user.id).maybeSingle()
+  return { uid: user.id, pref: error ? 'team' : data?.festive_pref ?? 'team', name: error ? '' : firstName(data?.full_name) } // colonne absente : comme l'équipe
 }
 
 /** Thèmes de l'équipe (réglage admin) ; suit les changements en direct, et revérifie au retour sur la fenêtre. */
@@ -40,8 +42,8 @@ export function useTeamFestive(client: any): string[] {
 }
 
 /** Choix personnel de l'utilisateur connecté. */
-export function useMyFestive(client: any): { uid: string | null; pref: string } {
-  const [me, setMe] = useState<{ uid: string | null; pref: string }>({ uid: null, pref: 'team' })
+export function useMyFestive(client: any): { uid: string | null; pref: string; name: string } {
+  const [me, setMe] = useState<{ uid: string | null; pref: string; name: string }>({ uid: null, pref: 'team', name: '' })
   useEffect(() => {
     const go = () => { myPref(client).then(setMe, () => undefined) }
     go()
@@ -59,7 +61,6 @@ export function useFestive(client: any): string[] {
 
 /** Anniversaire au format MM-JJ, à la date du jour (heure locale). */
 export const birthdayKey = (d = new Date()) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] || ''
 
 /** Prénoms des collègues dont c'est l'anniversaire aujourd'hui. */
 export function useBirthdays(client: any): string[] {
@@ -366,14 +367,16 @@ export function FestiveBanner({ client }: { client: any }) {
   const [, tick] = useState(0) // l'année suit le calendrier même si l'app reste ouverte au Nouvel An
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t) }, [])
   const birthdays = useBirthdays(client)
+  const me = useMyFestive(client)
   const theme = birthdays.length ? 'anniv' : FESTIVE.find((f) => on.includes(f.key))?.key
   if (!theme) return null
+  const forMe = me.pref !== 'team' && me.pref !== 'none' && me.name // déco choisie pour soi : à son nom
   const [over, main] = LOOKS[theme].title
   const who = birthdays.length > 1 ? `${birthdays.slice(0, -1).join(', ')} & ${birthdays[birthdays.length - 1]}` : birthdays[0]
   return (
     <div key={theme} className={`festive-banner festive-${theme}`} aria-hidden="true" data-still="">
       <Ornaments side="left" theme={theme} />
-      <div className="festive-title"><small>{over}</small><b>{theme === 'anniv' ? who : main()}</b><small>{theme === 'anniv' ? 'DE LA PART DE TOUTE L’ÉQUIPE' : 'À TOUTE L’ÉQUIPE'}</small></div>
+      <div className="festive-title"><small>{over}</small><b>{theme === 'anniv' ? who : main()}</b><small>{theme === 'anniv' ? 'DE LA PART DE TOUTE L’ÉQUIPE' : forMe ? `À ${me.name.toLocaleUpperCase('fr')}` : 'À TOUTE L’ÉQUIPE'}</small></div>
       <Ornaments side="right" theme={theme} />
     </div>
   )
