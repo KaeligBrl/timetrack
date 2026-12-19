@@ -44,6 +44,11 @@
 .festive-paques { background: #3a2a63; }
 .festive-galette { background: #3b1530; }
 .festive-ete { background: #0b4f6c; }
+.festive-anniv { background: #2a1846; }
+.festive-anniv .festive-title b { font-size: 46px; white-space: nowrap; }
+.festive-birthday { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.festive-birthday select, .festive-birthday button { padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; font: inherit; }
+.festive-birthday button { cursor: pointer; }
 .festive-side { position: relative; flex: 1 1 0; min-width: 0; }
 .festive-side svg { position: absolute; top: 0; max-width: none; }
 .festive-left svg { right: 0; }

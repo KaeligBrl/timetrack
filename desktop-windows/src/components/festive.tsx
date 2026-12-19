@@ -57,6 +57,68 @@ export function useFestive(client: any): string[] {
   return pref === 'team' ? team : pref === 'none' ? [] : [pref]
 }
 
+/** Anniversaire au format MM-JJ, à la date du jour (heure locale). */
+export const birthdayKey = (d = new Date()) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] || ''
+
+/** Prénoms des collègues dont c'est l'anniversaire aujourd'hui. */
+export function useBirthdays(client: any): string[] {
+  const [names, setNames] = useState<string[]>([])
+  const [day, setDay] = useState(birthdayKey)
+  useEffect(() => { const t = setInterval(() => setDay(birthdayKey()), 60_000); return () => clearInterval(t) }, [])
+  useEffect(() => {
+    const go = () => {
+      try {
+        Promise.resolve(client.from('profiles').select('full_name').eq('birthday', day)).then((r: any) => {
+          if (!r?.error) setNames((r?.data ?? []).map((p: any) => firstName(p.full_name)).filter(Boolean))
+        }, () => undefined)
+      } catch { /* client incomplet : pas d'anniversaire */ }
+    }
+    go()
+    window.addEventListener('focus', go); window.addEventListener(CHANGED, go)
+    return () => { window.removeEventListener('focus', go); window.removeEventListener(CHANGED, go) }
+  }, [client, day])
+  return names
+}
+
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+
+/** Ma date d'anniversaire (jour et mois, sans l'année). */
+function BirthdayField({ client, uid }: { client: any; uid: string | null }) {
+  const [value, setValue] = useState<string | null>(null)
+  const [state, setState] = useState<'' | 'saving' | 'saved' | 'error'>('')
+  useEffect(() => {
+    if (!uid) return
+    Promise.resolve(client.from('profiles').select('birthday').eq('id', uid).maybeSingle()).then((r: any) => { if (!r?.error) setValue(r?.data?.birthday ?? '') }, () => undefined)
+  }, [client, uid])
+  const [m, d] = (value ?? '').split('-')
+  async function save(next: string) {
+    setValue(next)
+    const [mm, dd] = next.split('-')
+    if (next && (!mm || !dd)) return // attend le jour et le mois
+    setState('saving')
+    const r = await client.from('profiles').update({ birthday: next || null }).eq('id', uid)
+    setState(r.error ? 'error' : 'saved')
+    window.dispatchEvent(new Event(CHANGED))
+  }
+  const days = m ? new Date(2024, Number(m), 0).getDate() : 31
+  return (
+    <div className="festive-birthday">
+      <select aria-label="Jour" value={d ?? ''} disabled={!uid || value === null} onChange={(e) => save(e.target.value ? `${m ?? ''}-${e.target.value}` : '')}>
+        <option value="">Jour</option>
+        {Array.from({ length: days }, (_, i) => String(i + 1).padStart(2, '0')).map((x) => <option key={x} value={x}>{Number(x)}</option>)}
+      </select>
+      <select aria-label="Mois" value={m ?? ''} disabled={!uid || value === null} onChange={(e) => save(e.target.value ? `${e.target.value}-${d ?? ''}` : '')}>
+        <option value="">Mois</option>
+        {MONTHS.map((x, i) => <option key={x} value={String(i + 1).padStart(2, '0')}>{x}</option>)}
+      </select>
+      {value && <button type="button" onClick={() => save('')}>Effacer</button>}
+      {state === 'saved' && <small>Enregistré</small>}
+      {state === 'error' && <small className="festive-error">Non enregistré</small>}
+    </div>
+  )
+}
+
 /** Année fêtée : celle qui arrive en novembre et décembre, sinon l'année en cours. */
 export const festiveYear = (d = new Date()) => d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0)
 
@@ -88,7 +150,10 @@ export function FestiveChoices({ client }: { client: any }) {
   const current = mine ?? me.pref
   return (
     <div className="festive-choices">
-      <b>Ma déco</b>
+      <b>Mon anniversaire</b>
+      <BirthdayField client={client} uid={me.uid} />
+      <small>Le jour J, toute l’équipe voit un bandeau et des confettis à ton nom. Seuls le jour et le mois sont gardés.</small>
+      <b className="festive-team">Ma déco</b>
       <div className="festive-pills" role="radiogroup" aria-label="Ma déco">
         {[{ key: 'team', label: `Comme l’équipe (${teamLabel})`, emoji: '👥' }, { key: 'none', label: 'Aucune', emoji: '🚫' }, ...FESTIVE].map((f) => (
           <button key={f.key} type="button" role="radio" aria-checked={current === f.key} disabled={!me.uid || mine !== null} onClick={() => choose(f.key)}>
@@ -117,6 +182,7 @@ const vars = (o: Record<string, string>) => o as CSSProperties
 const SHEBAM = '#FCCD00' // jaune de la marque
 const GOLD = [SHEBAM, '#fde27a', '#d9a90a', '#f8e7b0', '#d1d5db']
 const PASTEL = ['#f9a8d4', '#a5b4fc', '#86efac', '#fde047', '#fdba74']
+const PARTY = ['#ec4899', '#3b82f6', SHEBAM, '#22c55e', '#a855f7']
 const SUMMER = ['#f06a3c', '#1fb5bf', SHEBAM, '#ef4d5a', '#7dd87d']
 
 function Falling({ count, kind, colors = GOLD }: { count: number; kind: 'flake' | 'petal' | 'confetti'; colors?: string[] }) {
@@ -154,6 +220,7 @@ function useShow() {
 function Show({ theme }: { theme: string }) {
   if (!useShow()) return null
   if (theme === 'nouvel_an') return <><Falling kind="confetti" count={44} /><Fireworks /></>
+  if (theme === 'anniv') return <Falling kind="confetti" count={50} colors={PARTY} />
   if (theme === 'galette') return <Falling kind="confetti" count={44} />
   if (theme === 'ete') return <Falling kind="confetti" count={44} colors={SUMMER} />
   return <Falling kind="petal" count={40} />
@@ -162,7 +229,8 @@ function Show({ theme }: { theme: string }) {
 /** À poser une seule fois, à côté du contenu : ne capte jamais les clics. */
 export function Festive({ client }: { client: any }) {
   const on = useFestive(client)
-  const theme = FESTIVE.find((f) => on.includes(f.key))?.key
+  const birthdays = useBirthdays(client)
+  const theme = birthdays.length ? 'anniv' : FESTIVE.find((f) => on.includes(f.key))?.key
   if (!theme) return null
   return (
     <div className="festive" aria-hidden="true">
@@ -172,7 +240,7 @@ export function Festive({ client }: { client: any }) {
 }
 
 // ── Bannières ────────────────────────────────────────────────────────────────
-type Kind = 'ball' | 'drop' | 'onion' | 'bell' | 'heart' | 'star' | 'flake' | 'tree' | 'glass' | 'clock' | 'egg' | 'flower' | 'carrot' | 'chick' | 'bunny' | 'galette' | 'crown' | 'feve' | 'sun' | 'icecream' | 'palm' | 'watermelon' | 'shell' | 'glasses'
+type Kind = 'ball' | 'drop' | 'onion' | 'bell' | 'heart' | 'star' | 'flake' | 'tree' | 'glass' | 'clock' | 'egg' | 'flower' | 'carrot' | 'chick' | 'bunny' | 'galette' | 'crown' | 'feve' | 'sun' | 'icecream' | 'palm' | 'watermelon' | 'shell' | 'glasses' | 'balloon' | 'gift' | 'cake'
 const WHITE = '#fdf3ef', STAR = 'm0-10 2.900 6.400 7 .8-5.200 4.700 1.400 6.900L0 5.300-6.100 8.800-4.700 1.900-9.900-2.800l7-.8Z'
 
 /** Galette : pâte dorée en losanges, une part coupée (frangipane) et une couronne posée dessus. */
@@ -212,6 +280,9 @@ function Shape({ kind, fill, line }: { kind: Kind; fill: string; line: string })
     case 'palm': return <><path d="M0-6q4 16-1 30" stroke="#a8743f" strokeWidth="4" fill="none" strokeLinecap="round" />{[-70, -30, 10, 50, 90].map((a) => <ellipse key={a} cx="10" cy="-6" rx="11" ry="4" fill={fill} transform={`rotate(${a - 20} 0 -6)`} />)}<circle cx="-2" cy="-2" r="3" fill="#8a5a2b" /><circle cx="3" cy="-1" r="3" fill="#8a5a2b" /></>
     case 'watermelon': return <><path d="M-21-6a21 21 0 0 0 42 0Z" fill="#2f9e5b" /><path d="M-18-6a18 18 0 0 0 36 0Z" fill="#ef4d5a" />{[[-8, 0], [0, 4], [8, 0], [-3, 9], [4, 10]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="1.200" ry="2" fill="#3a1a1a" />)}</>
     case 'glasses': return <><path d="M-2-14C0-18 0-18 2-14" stroke={line} strokeWidth="1.600" fill="none" /><path d="M-22-6h44" stroke="#3a2a1a" strokeWidth="2" strokeLinecap="round" /><path d="M-21-6h17c0 9-3 13-9 13s-8-4-8-13ZM4-6h17c0 9-2 13-8 13s-9-4-9-13Z" fill="#2b2f3a" /><path d="M-17-3l4 0M8-3l4 0" stroke="#fff" strokeWidth="1.600" strokeLinecap="round" opacity=".7" /></>
+    case 'balloon': return <><path d="M0-26C13-26 17-14 17-6 17 6 8 13 0 15-8 13-17 6-17-6-17-14-13-26 0-26Z" fill={fill} /><path d="M-2 15h4l-2 3Z" fill={fill} /><path d="M0 18q-4 6 0 12t0 12" stroke="#fff" strokeWidth="1" fill="none" opacity=".7" /><ellipse cx="-7" cy="-14" rx="3" ry="6" fill="#fff" opacity=".35" transform="rotate(25 -7 -14)" /></>
+    case 'gift': return <><rect x="-15" y="-8" width="30" height="24" rx="2" fill={fill} /><rect x="-17" y="-14" width="34" height="8" rx="2" fill={fill} /><path d="M-3-14h6v30h-6Z" fill={SHEBAM === fill ? '#ec4899' : SHEBAM} /><path d="M0-14C-6-24-14-20-8-14M0-14C6-24 14-20 8-14" stroke={SHEBAM === fill ? '#ec4899' : SHEBAM} strokeWidth="2.600" fill="none" /></>
+    case 'cake': return <><rect x="-18" y="0" width="36" height="16" rx="3" fill={fill} /><path d="M-18 4q4.500 5 9 0t9 0 9 0 9 0" stroke="#fff" strokeWidth="2.400" fill="none" strokeLinecap="round" /><rect x="-12" y="-10" width="24" height="11" rx="2" fill="#fff" opacity=".92" />{[-6, 0, 6].map((x) => <g key={x}><rect x={x - 1.200} y="-18" width="2.400" height="8" fill={SHEBAM} /><path d={`M${x}-23q2.500 3 0 5-2.500-2 0-5Z`} fill="#ff9d5c" /></g>)}</>
     case 'shell': return <><path d="M0 13-17-3C-13-14 13-14 17-3Z" fill={fill} /><path d="M0 13-10-10M0 13-4-12M0 13 4-12M0 13 10-10" {...pen} /></>
     case 'bunny': return <><ellipse cx="-6" cy="-19" rx="4.500" ry="12" fill={fill} transform="rotate(-8 -6 -19)" /><ellipse cx="6" cy="-19" rx="4.500" ry="12" fill={fill} transform="rotate(8 6 -19)" /><path d="M-6-25v10M6-25v10" stroke={line} strokeWidth="2.400" strokeLinecap="round" opacity=".7" /><circle r="13" fill={fill} /><circle cx="-5" cy="-1" r="1.600" fill="#3a2a63" /><circle cx="5" cy="-1" r="1.600" fill="#3a2a63" /><path d="M-2 4h4L0 6.500ZM0 6.500V9" fill={line} stroke={line} strokeWidth="1" /></>
   }
@@ -261,9 +332,10 @@ const LOOKS: Record<string, Look> = {
   nouvel_an: { title: ['BONNE ANNÉE', () => String(festiveYear())], a: ['#fde27a', '#e0a800'], b: ['#b9c4ec', '#5f6cab'], line: '#c99700', coats: ['#5f6cab', SHEBAM], swap: { bell: 'glass', heart: 'star', tree: 'clock' } },
   galette: { title: ['BONNE', () => 'Galette'], a: ['#f6d58a', '#c98a2c'], b: ['#f0b9c8', '#9b2c4b'], line: '#c98a2c', coats: ['#9b2c4b', '#c98a2c'], swap: { ball: 'galette', drop: 'crown', onion: 'feve', bell: 'crown', heart: 'feve', tree: 'galette', flake: 'star' } },
   ete: { title: ['BEL', () => 'Été'], a: ['#ffb38a', '#f06a3c'], b: ['#9be3e0', '#1f9aa5'], line: '#1f9aa5', coats: ['#1f9aa5', '#f06a3c'], swap: { ball: 'sun', drop: 'icecream', onion: 'watermelon', bell: 'glasses', heart: 'shell', tree: 'icecream', flake: 'shell', star: 'sun' }, nobody: true },
+  anniv: { title: ['JOYEUX ANNIVERSAIRE', () => ''], a: ['#ff9ccc', '#ec4899'], b: ['#9ec5ff', '#3b82f6'], line: '#ec4899', coats: ['#3b82f6', '#ec4899'], swap: { ball: 'balloon', drop: 'balloon', onion: 'gift', bell: 'cake', heart: 'balloon', tree: 'gift', flake: 'star' } },
   paques: { title: ['JOYEUSES', () => 'Pâques'], a: ['#ffb3d1', '#e86fa5'], b: ['#a8efcf', '#4fbf96'], line: '#e86fa5', coats: ['#4fbf96', '#e86fa5'], swap: { ball: 'egg', drop: 'egg', onion: 'flower', heart: 'flower', tree: 'carrot', star: 'chick', flake: 'bunny' } },
 }
-const HEIGHT: Record<Kind, number> = { ball: 25, drop: 34, onion: 19, bell: 32, heart: 7, star: 10, flake: 13, tree: 19, glass: 28, clock: 23, egg: 25, flower: 15, carrot: 21, chick: 14, bunny: 30, galette: 26, crown: 14, feve: 13, sun: 20, icecream: 23, palm: 14, watermelon: 6, shell: 11, glasses: 14 }
+const HEIGHT: Record<Kind, number> = { ball: 25, drop: 34, onion: 19, bell: 32, heart: 7, star: 10, flake: 13, tree: 19, glass: 28, clock: 23, egg: 25, flower: 15, carrot: 21, chick: 14, bunny: 30, galette: 26, crown: 14, feve: 13, sun: 20, icecream: 23, palm: 14, watermelon: 6, shell: 11, glasses: 14, balloon: 26, gift: 22, cake: 23 }
 
 function Ornaments({ side, theme }: { side: 'left' | 'right'; theme: string }) {
   const look = LOOKS[theme]
@@ -293,13 +365,15 @@ export function FestiveBanner({ client }: { client: any }) {
   const on = useFestive(client)
   const [, tick] = useState(0) // l'année suit le calendrier même si l'app reste ouverte au Nouvel An
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t) }, [])
-  const theme = FESTIVE.find((f) => on.includes(f.key))?.key
+  const birthdays = useBirthdays(client)
+  const theme = birthdays.length ? 'anniv' : FESTIVE.find((f) => on.includes(f.key))?.key
   if (!theme) return null
   const [over, main] = LOOKS[theme].title
+  const who = birthdays.length > 1 ? `${birthdays.slice(0, -1).join(', ')} & ${birthdays[birthdays.length - 1]}` : birthdays[0]
   return (
     <div key={theme} className={`festive-banner festive-${theme}`} aria-hidden="true" data-still="">
       <Ornaments side="left" theme={theme} />
-      <div className="festive-title"><small>{over}</small><b>{main()}</b><small>À TOUTE L’ÉQUIPE</small></div>
+      <div className="festive-title"><small>{over}</small><b>{theme === 'anniv' ? who : main()}</b><small>{theme === 'anniv' ? 'DE LA PART DE TOUTE L’ÉQUIPE' : 'À TOUTE L’ÉQUIPE'}</small></div>
       <Ornaments side="right" theme={theme} />
     </div>
   )
