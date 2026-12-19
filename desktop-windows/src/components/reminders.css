@@ -5,12 +5,6 @@
 .reminders-row small, .reminders small { display: block; font-size: 12px; opacity: .7; }
 .reminders select, .reminders input[type="time"], .reminders button { padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; font: inherit; }
 .reminders select:disabled { opacity: .5; }
-.reminders-hours, .reminders-days { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 26px; }
-.reminders-hours[aria-disabled="true"], .reminders-days[aria-disabled="true"] { opacity: .5; pointer-events: none; }
-.reminders-hours { column-gap: 18px; }
-.reminders-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.reminders-days button { width: 32px; padding: 5px 0; cursor: pointer; }
-.reminders-days button[aria-pressed="true"] { border-color: #FCCD00; background: rgba(252,205,0,.18); font-weight: 600; }
 .reminders-test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .reminders-test button { cursor: pointer; }
 .reminders-warning { color: #dc2626; opacity: 1 !important; }

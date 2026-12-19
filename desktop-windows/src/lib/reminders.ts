@@ -6,16 +6,19 @@ export interface ReminderSettings {
   pauseMinutes: number // chrono lancé depuis… → « Fais une pause »
   idle: boolean
   idleMinutes: number // aucun chrono depuis… → « Pense à lancer ton chrono »
-  start: string // heures de travail (HH:MM)
-  end: string
-  lunchStart: string // pas de rappel de chrono pendant le déjeuner ('' = pas de coupure)
-  lunchEnd: string
-  days: number[] // 0 = dimanche … 6 = samedi
+}
+
+/** Heures de travail des Paramètres (préférences du compte). */
+export interface WorkPrefs { week_start: string; week_end: string; day_start: string; day_end: string; pause_start?: string | null; pause_end?: string | null }
+export const DEFAULT_WORK: WorkPrefs = { week_start: 'monday', week_end: 'friday', day_start: '08:30', day_end: '17:00', pause_start: null, pause_end: null }
+const DAY_IDX: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
+const isWorkDay = (w: WorkPrefs, d: number) => {
+  const s = DAY_IDX[w.week_start] ?? 1, e = DAY_IDX[w.week_end] ?? 5
+  return s <= e ? d >= s && d <= e : d >= s || d <= e
 }
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
   pause: true, pauseMinutes: 90, idle: true, idleMinutes: 15,
-  start: '09:00', end: '18:00', lunchStart: '12:00', lunchEnd: '13:30', days: [1, 2, 3, 4, 5],
 }
 
 const KEY = 'shebapp-reminders'
@@ -33,7 +36,8 @@ export function saveReminders(s: ReminderSettings) {
   window.dispatchEvent(new Event(REMINDERS_CHANGED))
 }
 
-const at = (hhmm: string, ref: number) => {
+const at = (hhmm: string | null | undefined, ref: number) => {
+  if (!hhmm) return null
   const [h, m] = hhmm.split(':').map(Number)
   if (!Number.isFinite(h) || !Number.isFinite(m)) return null
   const d = new Date(ref); d.setHours(h, m, 0, 0); return d.getTime()
@@ -47,7 +51,7 @@ export const freshMemory = (): ReminderMemory => ({ lastPause: 0, lastIdle: 0, s
  * Une vérification (toutes les 30 s environ). runningSince : début du chrono en cours, null s'il n'y en a pas.
  * Renvoie le rappel à afficher (ou null) et la mémoire mise à jour.
  */
-export function checkReminders(s: ReminderSettings, now: number, runningSince: number | null, mem: ReminderMemory): { notify: 'pause' | 'idle' | null; mem: ReminderMemory } {
+export function checkReminders(s: ReminderSettings, w: WorkPrefs, now: number, runningSince: number | null, mem: ReminderMemory): { notify: 'pause' | 'idle' | null; mem: ReminderMemory } {
   const m = { ...mem }
   const running = runningSince !== null
   if (m.wasRunning && !running) m.stoppedAt = now
@@ -59,10 +63,10 @@ export function checkReminders(s: ReminderSettings, now: number, runningSince: n
     return { notify: null, mem: m }
   }
 
-  if (!s.idle || s.idleMinutes <= 0 || !s.days.includes(new Date(now).getDay())) return { notify: null, mem: m }
-  const start = at(s.start, now), end = at(s.end, now)
+  if (!s.idle || s.idleMinutes <= 0 || !isWorkDay(w, new Date(now).getDay())) return { notify: null, mem: m }
+  const start = at(w.day_start, now), end = at(w.day_end, now)
   if (start === null || end === null || now < start || now >= end) return { notify: null, mem: m }
-  const ls = s.lunchStart ? at(s.lunchStart, now) : null, le = s.lunchEnd ? at(s.lunchEnd, now) : null
+  const ls = at(w.pause_start, now), le = at(w.pause_end, now)
   if (ls !== null && le !== null && now >= ls && now < le) return { notify: null, mem: m }
   // Depuis quand sans chrono ? Début de journée, fin du déjeuner, arrêt du dernier chrono ou dernier rappel.
   const lunchOver = le !== null && now >= le ? le : 0
