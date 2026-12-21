@@ -1,6 +1,6 @@
 'use client'
-// Déco de fête : réglage d'équipe (admins) et choix personnel. Fichier identique sur le site et dans l'app (comme festive.css).
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+// Déco de fête : choix personnel de chacun. Fichier identique sur le site et dans l'app (comme festive.css).
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import './festive.css'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -12,33 +12,15 @@ export const FESTIVE = [
   { key: 'ete', label: 'Été', emoji: '☀️', detail: 'Bannière de soleils, de glaces et de pastèques, pluie de confettis d’été toutes les 3 minutes' },
 ]
 const CHANGED = 'shebapp-festive'
-let seq = 0
 
 const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] || ''
 
-/** Choix personnel : 'team' (comme l'équipe), 'none', ou un thème. */
+/** Choix personnel : 'none' (ou 'team', ancien réglage = aucune), ou un thème. */
 async function myPref(client: any): Promise<{ uid: string | null; pref: string; name: string }> {
   const { data: { user } } = await client.auth.getUser()
   if (!user) return { uid: null, pref: 'team', name: '' }
   const { data, error } = await client.from('profiles').select('festive_pref, full_name').eq('id', user.id).maybeSingle()
-  return { uid: user.id, pref: error ? 'team' : data?.festive_pref ?? 'team', name: error ? '' : firstName(data?.full_name) } // colonne absente : comme l'équipe
-}
-
-/** Thèmes de l'équipe (réglage admin) ; suit les changements en direct, et revérifie au retour sur la fenêtre. */
-export function useTeamFestive(client: any): string[] {
-  const [themes, setThemes] = useState<string[]>([])
-  const load = useCallback(async () => {
-    const { data, error } = await client.from('team_settings').select('festive').maybeSingle()
-    if (!error) setThemes(data?.festive ?? []) // en cas d'erreur : on garde l'affichage actuel
-  }, [client])
-  useEffect(() => {
-    const go = () => { load().catch(() => undefined) }
-    go()
-    const ch = client.channel(`festive-${++seq}`).on('postgres_changes', { event: '*', schema: 'public', table: 'team_settings' }, go).subscribe()
-    window.addEventListener('focus', go); window.addEventListener(CHANGED, go)
-    return () => { window.removeEventListener('focus', go); window.removeEventListener(CHANGED, go); client.removeChannel(ch) }
-  }, [client, load])
-  return themes
+  return { uid: user.id, pref: error ? 'team' : data?.festive_pref ?? 'team', name: error ? '' : firstName(data?.full_name) } // colonne absente : aucune déco
 }
 
 /** Choix personnel de l'utilisateur connecté. */
@@ -53,10 +35,10 @@ export function useMyFestive(client: any): { uid: string | null; pref: string; n
   return me
 }
 
-/** Thèmes affichés pour moi : mon choix, sinon celui de l'équipe. */
+/** Thèmes affichés pour moi : mon choix ('team' = ancien réglage, traité comme aucune). */
 export function useFestive(client: any): string[] {
-  const team = useTeamFestive(client), { pref } = useMyFestive(client)
-  return pref === 'team' ? team : pref === 'none' ? [] : [pref]
+  const { pref } = useMyFestive(client)
+  return pref === 'team' || pref === 'none' ? [] : [pref]
 }
 
 /** Anniversaire au format MM-JJ, à la date du jour (heure locale). */
@@ -123,22 +105,11 @@ function BirthdayField({ client, uid }: { client: any; uid: string | null }) {
 /** Année fêtée : celle qui arrive en novembre et décembre, sinon l'année en cours. */
 export const festiveYear = (d = new Date()) => d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0)
 
-/** Paramètres : ma déco (chacun) + la déco de l'équipe (admins, un seul thème à la fois). */
+/** Paramètres : mon anniversaire + ma déco (ne change que pour moi). */
 export function FestiveChoices({ client }: { client: any }) {
-  const themes = useTeamFestive(client)
   const me = useMyFestive(client)
-  const [admin, setAdmin] = useState<boolean | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
   const [mine, setMine] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => { client.rpc('is_admin').then((r: any) => setAdmin(r.data === true), () => setAdmin(false)) }, [client])
-  async function toggle(key: string, on: boolean) {
-    setBusy(key); setError(null)
-    const r = await client.rpc('set_festive', { p_theme: key, p_on: on })
-    if (r.error) setError(r.error.message)
-    window.dispatchEvent(new Event(CHANGED))
-    setBusy(null)
-  }
   async function choose(pref: string) {
     if (!me.uid) return
     setMine(pref); setError(null)
@@ -147,8 +118,7 @@ export function FestiveChoices({ client }: { client: any }) {
     window.dispatchEvent(new Event(CHANGED))
     setMine(null)
   }
-  const teamLabel = FESTIVE.find((f) => themes.includes(f.key))?.label ?? 'aucune'
-  const current = mine ?? me.pref
+  const current = (mine ?? me.pref) === 'team' ? 'none' : mine ?? me.pref
   return (
     <div className="festive-choices">
       <b>Mon anniversaire</b>
@@ -156,22 +126,13 @@ export function FestiveChoices({ client }: { client: any }) {
       <small>Le jour J, toute l’équipe voit un bandeau et des confettis à ton nom. Seuls le jour et le mois sont gardés.</small>
       <b className="festive-team">Ma déco</b>
       <div className="festive-pills" role="radiogroup" aria-label="Ma déco">
-        {[{ key: 'team', label: `Comme l’équipe (${teamLabel})`, emoji: '👥' }, { key: 'none', label: 'Aucune', emoji: '🚫' }, ...FESTIVE].map((f) => (
+        {[{ key: 'none', label: 'Aucune', emoji: '🚫' }, ...FESTIVE].map((f) => (
           <button key={f.key} type="button" role="radio" aria-checked={current === f.key} disabled={!me.uid || mine !== null} onClick={() => choose(f.key)}>
             <span aria-hidden="true">{f.emoji}</span> {f.label}
           </button>
         ))}
       </div>
       <small>Ne change que pour toi.</small>
-      <b className="festive-team">Déco de l’équipe</b>
-      {FESTIVE.map((f) => (
-        <label key={f.key}>
-          <input type="checkbox" disabled={!admin || busy !== null} checked={busy ? busy === f.key && !themes.includes(f.key) : themes.includes(f.key)} onChange={(e) => toggle(f.key, e.target.checked)} />
-          <span className="festive-emoji" aria-hidden="true">{f.emoji}</span>
-          <span><b>{f.label}</b><small>{f.detail}</small></span>
-        </label>
-      ))}
-      {admin === false && <small>Seuls les admins peuvent changer la déco de l’équipe.</small>}
       {error && <small role="alert" className="festive-error">{error}</small>}
     </div>
   )
@@ -370,13 +331,12 @@ export function FestiveBanner({ client }: { client: any }) {
   const me = useMyFestive(client)
   const theme = birthdays.length ? 'anniv' : FESTIVE.find((f) => on.includes(f.key))?.key
   if (!theme) return null
-  const forMe = me.pref !== 'team' && me.pref !== 'none' && me.name // déco choisie pour soi : à son nom
   const [over, main] = LOOKS[theme].title
   const who = birthdays.length > 1 ? `${birthdays.slice(0, -1).join(', ')} & ${birthdays[birthdays.length - 1]}` : birthdays[0]
   return (
     <div key={theme} className={`festive-banner festive-${theme}`} aria-hidden="true" data-still="">
       <Ornaments side="left" theme={theme} />
-      <div className="festive-title"><small>{over}</small><b>{theme === 'anniv' ? who : main()}</b><small>{theme === 'anniv' ? 'DE LA PART DE TOUTE L’ÉQUIPE' : forMe ? me.name.toLocaleUpperCase('fr') : 'À TOUTE L’ÉQUIPE'}</small></div>
+      <div className="festive-title"><small>{over}</small><b>{theme === 'anniv' ? who : main()}</b><small>{theme === 'anniv' ? 'DE LA PART DE TOUTE L’ÉQUIPE' : me.name.toLocaleUpperCase('fr')}</small></div>
       <Ornaments side="right" theme={theme} />
     </div>
   )

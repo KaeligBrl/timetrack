@@ -128,7 +128,7 @@ function PreferencesTab() {
 
       <fieldset className="group">
         <h3>Déco de fête</h3>
-        <span className="muted small">Choisis ta déco, ou suis celle de l'équipe. Sur le site et dans l'application, le changement est immédiat.</span>
+        <span className="muted small">Choisis ta déco : elle ne s'affiche que pour toi. Sur le site et dans l'application, le changement est immédiat.</span>
         <FestiveChoices client={supabase} />
       </fieldset>
     </div>
