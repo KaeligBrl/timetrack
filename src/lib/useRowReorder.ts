@@ -20,15 +20,16 @@ export function useRowReorder(onDrop: (dragId: string, targetId: string, after: 
       const next = { ...ref.current, overId: row.dataset.rowId ?? null, after: e.clientY > r.top + r.height / 2 }
       if (next.overId !== ref.current.overId || next.after !== ref.current.after) { ref.current = next; setDrag(next) }
     }
-    const up = () => {
-      const d = ref.current
+    const up = (e?: Event) => {
+      const d = e?.type === 'pointercancel' ? null : ref.current
       ref.current = null; setDrag(null)
       document.body.style.cursor = ''; document.body.style.userSelect = ''
       if (d?.overId && d.overId !== d.id) cb.current(d.id, d.overId, d.after)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up, { once: true })
-    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
+    window.addEventListener('pointercancel', up, { once: true })
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
   }, [drag !== null]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** À brancher sur onPointerDown de la ligne : ignore les clics sur champs et boutons. */
@@ -37,6 +38,8 @@ export function useRowReorder(onDrop: (dragId: string, targetId: string, after: 
     const el = e.target as HTMLElement
     if (el.closest('input, select, textarea, button, label, a, [data-no-drag]') && !el.closest('[data-drag-handle]')) return
     e.preventDefault()
+    // Windows (WebView2) : garder la souris pour nous pendant tout le déplacement.
+    try { (e.currentTarget as Element).setPointerCapture(e.pointerId) } catch { /* ignoré */ }
     document.body.style.cursor = 'grabbing'; document.body.style.userSelect = 'none'
     const d = { id, overId: null, after: false }
     ref.current = d; setDrag(d)
