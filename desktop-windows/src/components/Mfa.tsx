@@ -3,7 +3,7 @@ import { loginColor } from '../lib/api'
 import { CodeBoxes, useCodeCheck } from './code-boxes'
 import { accentStyle } from './ui'
 import { supabase } from '../lib/supabase'
-import { activeFactor, cleanCode, disableMfa, needsCode, startEnroll, verifyCode } from '../lib/mfa'
+import { activeFactor, cleanCode, deviceAvailable, deviceFactor, deviceName, disableMfa, enrollDevice, needsCode, removeDevice, startEnroll, verifyCode, verifyDevice } from '../lib/mfa'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -42,6 +42,14 @@ function CodeScreen({ onOk }: { onOk: () => void }) {
   const { code, phase, error, busy, change, submit } = useCodeCheck(c => verifyCode(supabase, c), onOk)
   const [email, setEmail] = useState('')
   const [color, setColor] = useState<string | null>(null)
+  const [device, setDevice] = useState<string | null>(null)
+  const [deviceBusy, setDeviceBusy] = useState(false)
+  const [deviceError, setDeviceError] = useState<string | null>(null)
+  async function tryDevice(id: string) {
+    setDeviceBusy(true); setDeviceError(null)
+    try { await verifyDevice(supabase, id); onOk() } catch (e) { setDeviceError(message(e)); setDeviceBusy(false) }
+  }
+  useEffect(() => { deviceFactor(supabase).then(id => { setDevice(id) }, () => undefined) }, [])
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { const e = data.session?.user.email ?? ''; setEmail(e); return loginColor(e) }).then(setColor, () => undefined)
   }, [])
@@ -51,6 +59,11 @@ function CodeScreen({ onOk }: { onOk: () => void }) {
         <img className="login-logo-icon" src="/icon.png" alt="" />
         <h2>Vérification</h2>
         <p className="muted small">Ouvre ton application d’authentification et saisis le code à 6 chiffres de Sheb’app.</p>
+        {device && (<>
+          <button type="button" className="btn btn-accent btn-block" disabled={deviceBusy} onClick={() => tryDevice(device)}>{deviceBusy ? 'En attente…' : `Utiliser ${deviceName()}`}</button>
+          {deviceError && <p role="alert" className="error">{deviceError}</p>}
+          <p className="muted tiny-11">ou saisis le code à 6 chiffres</p>
+        </>)}
         <CodeBoxes value={code} phase={phase} invalid={!!error && !code} onChange={change} />
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit" className="btn btn-accent btn-block" disabled={busy || code.length !== 6}>Valider</button>
@@ -78,6 +91,7 @@ export function MfaSettings() {
       {error && <p role="alert" className="error">{error}</p>}
       {on === null && !error && <p className="muted small">Chargement…</p>}
       {on === true && !disabling && <div className="row gap12"><span className="text-green strong">✓ Activée</span><button type="button" className="btn btn-bordered btn-small" onClick={() => setDisabling(true)}>Désactiver</button></div>}
+      {on === true && !disabling && <DeviceSettings />}
       {on === true && disabling && (<><p className="small">Saisis ton code actuel pour désactiver.</p><CodeForm label="Désactiver" onCancel={() => setDisabling(false)} run={async c => { await disableMfa(supabase, c); setDisabling(false); setOn(false) }} /></>)}
       {on === false && !setup && (<><p className="muted small">À chaque connexion, un code à 6 chiffres sera demandé en plus du mot de passe.</p><div><button type="button" className="btn btn-accent" onClick={() => { setError(null); setCopied(false); startEnroll(supabase).then(setSetup, e => setError(message(e))) }}>Activer</button></div></>)}
       {on === false && setup && (<>
@@ -97,5 +111,26 @@ export function MfaSettings() {
         <CodeForm label="Activer" onCancel={() => setSetup(null)} run={async c => { await verifyCode(supabase, c, setup.id); setSetup(null); setOn(true) }} />
       </>)}
     </fieldset>
+  )
+}
+
+/** Windows Hello sur cet appareil, à la place du code (pas dans l'app Mac). */
+function DeviceSettings() {
+  const [ok, setOk] = useState(false)
+  const [id, setId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { deviceAvailable().then(setOk); deviceFactor(supabase).then(setId, () => undefined) }, [])
+  if (!ok) return null
+  const name = deviceName()
+  const run = async (f: () => Promise<void>) => { setBusy(true); setError(null); try { await f() } catch (e) { setError(message(e)) } setBusy(false) }
+  return (
+    <div className="stack12">
+      {id ? (<div className="row gap12"><span className="text-green strong">✓ {name} activé sur cet appareil</span>
+        <button type="button" className="btn btn-bordered btn-small" disabled={busy} onClick={() => run(async () => { await removeDevice(supabase, id); setId(null) })}>Retirer</button></div>)
+        : (<><p className="muted small">Sur cet appareil, valide la connexion avec {name} au lieu du code. Le code reste possible en secours.</p>
+          <div><button type="button" className="btn btn-accent btn-small" disabled={busy} onClick={() => run(async () => { await enrollDevice(supabase); setId(await deviceFactor(supabase)) })}>{busy ? 'En attente…' : `Utiliser ${name}`}</button></div></>)}
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
   )
 }
