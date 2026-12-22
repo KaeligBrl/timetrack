@@ -40,12 +40,6 @@ export async function notify(title: string, body: string) {
   } catch { /* hors Tauri */ }
 }
 
-const DAY_IDX: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 }
-function hm(s: string): number {
-  const [h, m] = s.split(':').map(Number)
-  return (h || 0) * 60 + (m || 0)
-}
-
 export default function Assistant() {
   const timer = useTimer()
   const ref = useRef(timer)
@@ -132,7 +126,6 @@ export default function Assistant() {
     async function check() {
       const t = ref.current
       const now = new Date()
-      const today = now.toISOString().slice(0, 10)
 
       // Temps alloué (même si c'est un collègue qui travaille dessus) et fins d'accompagnement
       try {
@@ -153,23 +146,7 @@ export default function Assistant() {
         return
       }
 
-      // Rien lancé aujourd'hui
-      if (t.paused) return
-      try {
-        const prefs = await api.getPreferences()
-        const s = DAY_IDX[prefs.week_start] ?? 1
-        const e = DAY_IDX[prefs.week_end] ?? 5
-        const d = now.getDay()
-        const workDay = s <= e ? d >= s && d <= e : d >= s || d <= e
-        const mins = now.getHours() * 60 + now.getMinutes()
-        const startM = hm(prefs.day_start)
-        if (!workDay || mins < startM + 60 || mins > hm(prefs.day_end)) return
-        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-        const logged = await api.getMyLoggedSecondsSince(midnight)
-        if (logged === 0 && once(`idle:${today}`)) {
-          notify('👋 Aucun timer aujourd\'hui', `Tu n'as rien lancé depuis ${prefs.day_start}. Pense à démarrer ton timer (${SHORTCUT_LABEL}).`)
-        }
-      } catch { /* */ }
+      // « Aucun chrono en cours » : géré par les Rappels (Paramètres), qui vérifient juste avant d'envoyer.
     }
     const first = setTimeout(check, 15_000)
     const id = setInterval(check, 60_000)

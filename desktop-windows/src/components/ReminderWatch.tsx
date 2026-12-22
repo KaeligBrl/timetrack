@@ -7,7 +7,7 @@ import { useReminders } from './reminders'
 
 /** Rappels de pause et de chrono (voir Paramètres) ; heures de travail = préférences du compte. */
 export default function ReminderWatch() {
-  const { active } = useTimer()
+  const { active, paused } = useTimer()
   const [work, setWork] = useState<WorkPrefs | null>(null)
   useEffect(() => {
     const load = () => { api.getPreferences().then(setWork).catch(() => undefined) }
@@ -16,6 +16,9 @@ export default function ReminderWatch() {
     window.addEventListener('focus', load)
     return () => { clearInterval(t); window.removeEventListener('focus', load) }
   }, [])
-  useReminders(active ? Date.parse(active.started_at) : null, notify, work)
+  useReminders(active ? Date.parse(active.started_at) : null, notify, work, {
+    paused: !!paused, // chrono en pause : pas de rappel « aucun chrono »
+    confirmIdle: async () => (await api.getActiveTimer()) === null,
+  })
   return null
 }
