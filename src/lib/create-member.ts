@@ -18,7 +18,7 @@ export async function createMember(m: NewMember): Promise<{ id?: string; error?:
   const admin = createAdminClient()
   const { data, error } = await admin.auth.admin.createUser({
     email, password: m.password, email_confirm: true,
-    user_metadata: { first_name: first, last_name: last, full_name: `${first} ${last}` },
+    user_metadata: { first_name: first, last_name: last, full_name: `${first} ${last}`, must_change_password: true },
   })
   if (error || !data.user) {
     const msg = error?.message ?? 'Création impossible'

@@ -65,6 +65,16 @@ export async function middleware(request: NextRequest) {
     return redirect
   }
 
+  // Compte créé par un admin : à la première connexion, choisir son propre mot de passe
+  if (user && user.user_metadata?.must_change_password && !open && pathname !== '/premier-mot-de-passe') {
+    const url = request.nextUrl.clone()
+    url.pathname = '/premier-mot-de-passe'
+    url.search = ''
+    const redirect = NextResponse.redirect(url)
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c))
+    return redirect
+  }
+
   // Redirect authenticated users away from auth pages
   if (user && isPublicAuthRoute) {
     const url = request.nextUrl.clone()

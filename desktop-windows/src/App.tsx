@@ -12,6 +12,7 @@ import { Avatar, ColorPalette, Field, Modal, readableOn } from './components/ui'
 import { parseNum, slugify } from './lib/types'
 import Login from './pages/Login'
 import { MfaGate } from './components/Mfa'
+import FirstPassword from './components/FirstPassword'
 import Dashboard from './pages/Dashboard'
 import ProjectDetail from './pages/ProjectDetail'
 import ProjectsPage from './pages/ProjectsPage'
@@ -60,6 +61,7 @@ type View =
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [pwdDone, setPwdDone] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -72,12 +74,15 @@ export default function App() {
 
   if (loading) return <div className="splash">Chargement…</div>
   if (!session) return <Login />
+  const mustChange = !pwdDone && !!session.user.user_metadata?.must_change_password
 
   return (
     <MfaGate key={session.user.id}>
-      <TimerProvider>
-        <MainWindow />
-      </TimerProvider>
+      {mustChange ? <FirstPassword onDone={() => setPwdDone(true)} /> : (
+        <TimerProvider>
+          <MainWindow />
+        </TimerProvider>
+      )}
     </MfaGate>
   )
 }
