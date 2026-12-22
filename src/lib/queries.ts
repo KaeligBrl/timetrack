@@ -29,7 +29,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
 
   const { data, error } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at, color, completed_at, budget_ht, member_filter:project_members!inner(user_id), all_members:project_members(count)')
+    .select('id, name, slug, status, created_by, created_at, color, completed_at, budget_ht, no_budget, member_filter:project_members!inner(user_id), all_members:project_members(count)')
     .eq('member_filter.user_id', user.id)
     .in('status', ['active', 'completed'])
 

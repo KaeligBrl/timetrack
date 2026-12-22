@@ -28,6 +28,9 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   const projects = await getProjects(supabase)
+  // Clients sans budget (nous-mêmes, associations) : groupe « Agence » au-dessus des clients
+  const agency = projects.filter((p) => (p as { no_budget?: boolean }).no_budget)
+  const clients = projects.filter((p) => !(p as { no_budget?: boolean }).no_budget)
   const availableUsers = await getRegisteredProjectMembers(supabase).catch(() => [])
   const { data: profile } = user ? await supabase.from('profiles').select('first_name, last_name, color').eq('id', user.id).maybeSingle() : { data: null }
   // Clients avec des tâches ouvertes (module Tâches)
@@ -52,16 +55,29 @@ export async function Sidebar({ initialActiveTimer = null }: SidebarProps) {
         <Link href="/dashboard" className={linkClass}>Dashboard</Link>
         <Link href="/rapports" className={linkClass}>Rapports</Link>
 
+        {agency.length > 0 && (
+          <SidebarAccordion storageKey="shebam_agency_clients_open"
+            title={<span className="text-xs font-semibold text-muted-foreground">Agence <span className="font-normal">({agency.length})</span></span>}>
+            {agency.map((project) => (
+              <Link key={project.id} href={`/clients/${project.slug}`} className={`${linkClass} gap-2`}>
+                <span className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary"
+                  style={project.color ? { background: project.color } : undefined} />
+                <span className="truncate">{project.name}</span>
+              </Link>
+            ))}
+          </SidebarAccordion>
+        )}
+
         <SidebarAccordion storageKey="shebam_timer_clients_open"
-          title={<Link href="/clients" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Clients <span className="font-normal">({projects.length})</span></Link>}
+          title={<Link href="/clients" className="text-xs font-semibold text-muted-foreground hover:text-foreground">Clients <span className="font-normal">({clients.length})</span></Link>}
           actions={<span className="flex items-center gap-1">
             <RefreshButton title="Actualiser la liste des clients" />
             <CreateProjectDialog availableUsers={availableUsers} compact />
           </span>}>
-          {projects.length === 0 ? (
+          {clients.length === 0 ? (
             <p className="px-3 py-1 text-xs text-muted-foreground">Aucun client</p>
           ) : (
-            projects.map((project) => (
+            clients.map((project) => (
               <Link key={project.id} href={`/clients/${project.slug}`} className={`${linkClass} gap-2`}>
                 <span
                   className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full bg-primary"
