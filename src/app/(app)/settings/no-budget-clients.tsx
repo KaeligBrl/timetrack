@@ -33,9 +33,10 @@ export function NoBudgetClients({ clients }: { clients: C[] }) {
         {others.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
       {selected.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium">Sans budget :</span>
           {selected.map((c) => (
-            <span key={c.id} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs">
+            <span key={c.id} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
               {c.name}
               <button type="button" disabled={pending} onClick={() => toggle(c.id, false)} aria-label={`Retirer ${c.name}`} className="text-muted-foreground hover:text-foreground">✕</button>
             </span>

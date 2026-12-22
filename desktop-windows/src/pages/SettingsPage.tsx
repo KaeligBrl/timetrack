@@ -365,9 +365,10 @@ function ProjectsTab({ onProjectsChanged }: { onProjectsChanged: () => Promise<v
             {projects.filter(p => !p.no_budget).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {projects.some(p => p.no_budget) && (
-            <div className="row gap6 wrap">
+            <div className="row gap6 wrap align-center">
+              <span className="small strong">Sans budget :</span>
               {projects.filter(p => p.no_budget).map(p => (
-                <span key={p.id} className="pill-muted">{p.name} <button className="link-muted" aria-label={`Retirer ${p.name}`} onClick={() => setNoBudget(p.id, false)}>✕</button></span>
+                <span key={p.id} className="pill-accent">{p.name} <button className="link-muted" aria-label={`Retirer ${p.name}`} onClick={() => setNoBudget(p.id, false)}>✕</button></span>
               ))}
             </div>
           )}
