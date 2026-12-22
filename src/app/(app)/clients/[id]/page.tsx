@@ -205,14 +205,14 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
       )}
 
       <div className="flex flex-col gap-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">{project.name}</h1>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <h1 className="break-words text-2xl font-semibold">{project.name}</h1>
             <p className="text-sm text-muted-foreground">
               {branches.length} {branches.length === 1 ? 'projet' : 'projets'}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 sm:flex-none sm:justify-end">
             {canManageMembers && (
               <EditProjectButton
                 projectId={project.id}
