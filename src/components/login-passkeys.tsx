@@ -54,7 +54,7 @@ export function LoginPasskeys({ user }: { user: { id: string; email: string } })
       )}
       {devices && !here && !adding && (name
         ? <Button type="button" onClick={() => { setError(null); setAdding(true) }}>Activer {name} sur cet appareil</Button>
-        : <p className="text-muted-foreground">Cet appareil ou ce navigateur ne propose ni Touch ID ni Windows Hello.</p>)}
+        : <p className="text-muted-foreground">Cet appareil ou ce navigateur ne propose ni Face ID, ni Touch ID, ni Windows Hello.</p>)}
       {adding && (
         <form onSubmit={add} className="max-w-md space-y-3">
           <label className="block space-y-1"><span>Mot de passe de ton compte Sheb’app</span><Input type="password" autoFocus required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
@@ -62,7 +62,7 @@ export function LoginPasskeys({ user }: { user: { id: string; email: string } })
         </form>
       )}
       {error && <p role="alert" className="text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">À activer seulement sur ton ordinateur personnel ou de travail : toute personne qui peut le déverrouiller pourra se connecter à ta place. Changer ton mot de passe désactive tous les appareils.</p>
+      <p className="text-xs text-muted-foreground">À activer seulement sur ton téléphone ou ton ordinateur personnel ou de travail : toute personne qui peut le déverrouiller pourra se connecter à ta place. Changer ton mot de passe désactive tous les appareils.</p>
     </div>
   )
 }

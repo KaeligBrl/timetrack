@@ -61,7 +61,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>Connexion avec Touch ID ou Windows Hello</CardTitle><CardDescription>Connecte-toi au site sans taper ton mot de passe. À activer une fois par ordinateur et par navigateur.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Connexion avec Face ID, Touch ID ou Windows Hello</CardTitle><CardDescription>Connecte-toi au site sans mot de passe ni code à 6 chiffres. À activer une fois par appareil et par navigateur.</CardDescription></CardHeader>
         <CardContent><LoginPasskeys user={{ id: user.id, email: user.email ?? 'Sheb’app' }} /></CardContent>
       </Card>
       <Card>
