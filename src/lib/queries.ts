@@ -51,6 +51,7 @@ export async function getProjects(supabase: SupabaseDb): Promise<ProjectWithMemb
       color: (r.color as string | null) ?? null,
       completed_at: (r.completed_at as string | null) ?? null,
       budget_ht: (r.budget_ht as number | null) ?? null,
+      no_budget: !!r.no_budget,
       member_count,
     }
   })
