@@ -15,6 +15,7 @@ import type { BranchFile } from '@/lib/files'
 import { BranchNotes, type BranchNote } from '@/components/branch-notes'
 import { BranchCommentsInline, type InlineComment } from '@/components/branch-comments-inline'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
+import { EntryNote } from '@/components/dashboard-timer'
 import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/clients/[id]/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
@@ -407,6 +408,9 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, noBudget = f
                 {isStopping ? '…' : '■ Arrêter'}
               </Button>
             </div>
+            {activeEntry && activeEntry.user_id === currentUserId && (
+              <EntryNote key={activeEntry.id} entryId={activeEntry.id} initial={(activeEntry as typeof activeEntry & { note?: string | null }).note ?? ''} />
+            )}
           </div>
         )}
 

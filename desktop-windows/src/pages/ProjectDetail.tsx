@@ -4,6 +4,7 @@ import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
+import EntryNote from '../components/EntryNote'
 import type { Branch, Member, Project, ProjectTimeSummary } from '../lib/types'
 import {
   assigneeName, consumedPct, combineDateTime, displayName, formatDuration, formatElapsed, formatEur,
@@ -460,6 +461,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail, noBudget = 
               </>
             )}
           </div>
+          {isActive && timer.active && <EntryNote key={timer.active.id} entryId={timer.active.id} initial={timer.active.note ?? ''} />}
           {timer.error && (isActive || isPausedHere || isStarting) && <p className="error">{timer.error}</p>}
 
           <div className="divider" />

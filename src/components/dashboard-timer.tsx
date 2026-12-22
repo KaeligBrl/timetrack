@@ -277,7 +277,7 @@ export function DashboardTimer({
 }
 
 /** Ce que je fais pendant ce chrono : enregistré sur le temps en cours (visible ensuite dans le détail du projet). */
-function EntryNote({ entryId, initial }: { entryId: string; initial: string }) {
+export function EntryNote({ entryId, initial }: { entryId: string; initial: string }) {
   const [value, setValue] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [state, setState] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle')
