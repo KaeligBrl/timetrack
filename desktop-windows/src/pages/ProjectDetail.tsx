@@ -619,7 +619,7 @@ function CreateBranchSection({ projectId, members, onCreated, noBudget = false }
     setSuccess(false)
     try {
       const id = await api.createBranch(projectId, name.trim(), h, color, parseNum(budget), period)
-      if (assignee) await api.assignUserToBranch(id, assignee).catch(() => undefined)
+      if (assignee) await api.assignUserToBranch(id, assignee)
       setName(''); setHours(''); setDays(''); setBudget(''); setAssignee(''); setColor(null)
       setSuccess(true)
       await onCreated()
