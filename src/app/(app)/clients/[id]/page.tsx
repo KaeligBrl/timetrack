@@ -213,7 +213,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
             </p>
           </div>
           <div className="flex flex-wrap gap-2 sm:flex-none sm:justify-end">
-            {canManageMembers && (
+            {(
               <EditProjectButton
                 projectId={project.id}
                 projectSlug={project.slug}
