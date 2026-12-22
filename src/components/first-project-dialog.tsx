@@ -33,7 +33,8 @@ export function FirstProjectDialog({ availableUsers }: Props) {
     const formData = new FormData(event.currentTarget)
     startTransition(async () => {
       try {
-        await createProjectAction(formData)
+        const r = await createProjectAction(formData)
+        if (r?.error) { setError(r.error); return }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Impossible de créer le client.')
       }
