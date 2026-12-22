@@ -77,3 +77,18 @@
   [role="dialog"] { animation: dialog-in .45s cubic-bezier(.16, 1, .3, 1); }
 }
 @keyframes dialog-in { from { opacity: 0; scale: .95; translate: 0 18px; } }
+
+/* Téléphone : chaque ligne des tableaux de la To Do devient une carte (étiquette au-dessus de chaque valeur) */
+@media (max-width: 767px) {
+  table.mcards { min-width: 0 !important; display: block; }
+  table.mcards thead { display: none; }
+  table.mcards tbody { display: block; }
+  table.mcards tr { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 40px 12px 12px; border-bottom: 1px solid var(--border); }
+  table.mcards td { display: block; min-width: 0; padding: 0 !important; }
+  table.mcards td[colspan] { grid-column: 1 / -1; padding: 24px 0 !important; }
+  table.mcards td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
+  table.mcards td[data-m="wide"] { grid-column: 1 / -1; }
+  table.mcards td[data-m="hide"] { display: none; }
+  table.mcards td[data-m="corner"] { position: absolute; top: 8px; right: 6px; }
+  table.mcards select, table.mcards input { max-width: 100%; }
+}

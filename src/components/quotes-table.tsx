@@ -53,7 +53,7 @@ export function QuotesTable({ items: initial, clients }: { items: Quote[]; clien
       {error && <p className="text-sm text-destructive">{error}</p>}
       <datalist id="quote-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[820px] text-sm">
+        <table className="mcards w-full min-w-[820px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               {([['name', 'Devis'], ['client', 'Client'], ['status', 'Statut'], ['sent_on', 'Envoyé le'], ['decided_on', 'Décidé le'], ['notes', 'Notes']] as [QKey, string][])
@@ -67,18 +67,18 @@ export function QuotesTable({ items: initial, clients }: { items: Quote[]; clien
               const st = QUOTE_STATUSES.find((s) => s.key === q.status)!
               return (
                 <tr key={q.id} className="border-b last:border-0">
-                  <td className="px-3 py-1.5"><EditText value={q.name} onSave={(v) => { if (v) save(q, { name: v }) }} className="font-medium" /></td>
-                  <td className="px-3 py-1.5"><EditText value={q.client} list="quote-clients" onSave={(v) => save(q, { client: clients.find((c) => c.toLowerCase() === v.toLowerCase()) ?? v })} /></td>
-                  <td className="px-3 py-1.5">
+                  <td data-label="Devis" data-m="wide" className="px-3 py-1.5"><EditText value={q.name} onSave={(v) => { if (v) save(q, { name: v }) }} className="font-medium" /></td>
+                  <td data-label="Client" className="px-3 py-1.5"><EditText value={q.client} list="quote-clients" onSave={(v) => save(q, { client: clients.find((c) => c.toLowerCase() === v.toLowerCase()) ?? v })} /></td>
+                  <td data-label="Statut" className="px-3 py-1.5">
                     <select value={q.status} onChange={(e) => save(q, { status: e.target.value as QuoteStatus, decided_on: null })}
                       className="h-7 rounded-md border-0 px-2 text-xs font-medium" style={chipStyle(st.color)}>
                       {QUOTE_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </td>
-                  <td className="px-3 py-1.5"><DateCell value={q.sent_on} onChange={(v) => save(q, { sent_on: v || null })} /></td>
-                  <td className="px-3 py-1.5">{q.status === 'pending' ? <span className="text-xs opacity-40">—</span> : <DateCell value={q.decided_on} onChange={(v) => save(q, { decided_on: v || null })} />}</td>
-                  <td className="px-3 py-1.5 text-xs text-muted-foreground"><EditText value={q.notes} onSave={(v) => save(q, { notes: v })} /></td>
-                  <td className="px-2 py-1.5 text-right"><DeleteCell onDelete={() => remove(q.id)} /></td>
+                  <td data-label="Envoyé le" className="px-3 py-1.5"><DateCell value={q.sent_on} onChange={(v) => save(q, { sent_on: v || null })} /></td>
+                  <td data-label="Décidé le" className="px-3 py-1.5">{q.status === 'pending' ? <span className="text-xs opacity-40">—</span> : <DateCell value={q.decided_on} onChange={(v) => save(q, { decided_on: v || null })} />}</td>
+                  <td data-label="Notes" data-m="wide" className="px-3 py-1.5 text-xs text-muted-foreground"><EditText value={q.notes} onSave={(v) => save(q, { notes: v })} /></td>
+                  <td data-m="corner" className="px-2 py-1.5 text-right"><DeleteCell onDelete={() => remove(q.id)} /></td>
                 </tr>
               )
             })}

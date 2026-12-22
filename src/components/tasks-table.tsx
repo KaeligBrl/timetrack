@@ -148,7 +148,7 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
         </div>
       )}
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[900px] text-sm">
+        <table className="mcards w-full min-w-[900px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <th className="w-6" />
@@ -169,21 +169,21 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
             {visible.map((t) => (
               <tr key={t.id} data-row-id={t.id} onPointerDown={(e) => { if (!sort) startDrag(e, t.id) }}
                 className={`border-b last:border-0 ${t.status === 'done' ? 'opacity-60' : ''} ${drag?.id === t.id ? 'bg-muted opacity-50' : ''} ${drag && drag.overId === t.id && drag.id !== t.id ? (drag.after ? 'shadow-[inset_0_-3px_0_hsl(var(--primary))]' : 'shadow-[inset_0_3px_0_hsl(var(--primary))]') : ''}`}>
-                <td className="pl-2">
+                <td data-m="hide" className="pl-2">
                   {sort ? <span title="Tri par colonne actif : clique à nouveau sur l’en-tête pour revenir à l’ordre manuel" className="px-1 text-muted-foreground/30">⋮⋮</span> : <span data-drag-handle title="Maintenir et glisser pour déplacer la ligne" className="cursor-grab select-none px-1 text-muted-foreground hover:text-foreground">⋮⋮</span>}
                 </td>
-                <td className="px-3 py-1.5">
+                <td data-label="Client" className="px-3 py-1.5">
                   <input list="task-clients" defaultValue={t.client ?? ''} key={t.client ?? ''} placeholder="—"
                     onBlur={(e) => { const raw = e.target.value.trim(); const v = clients.find((c) => c.toLowerCase() === raw.toLowerCase()) ?? raw; if (v !== (t.client ?? '')) update(t, 'client', v) }}
                     onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                     className="h-7 w-[150px] rounded-md bg-muted px-2 text-xs font-medium focus:ring-1 focus:ring-ring" />
                 </td>
-                <td className="px-3 py-1.5">
+                <td data-label="Sujet" data-m="wide" className="px-3 py-1.5">
                   {editing?.id === t.id && editing.field === 'subject'
                     ? <InlineText initial={t.subject} onDone={(v) => { setEditing(null); if (v && v !== t.subject) update(t, 'subject', v) }} />
                     : <button type="button" onClick={() => setEditing({ id: t.id, field: 'subject' })} className="w-full text-left hover:underline">{t.subject}</button>}
                 </td>
-                <td className="relative px-3 py-1.5">
+                <td data-label="Équipe" className="relative px-3 py-1.5">
                   <button type="button" onClick={() => setTeamOpen(teamOpen === t.id ? null : t.id)} className="flex min-h-7 flex-wrap items-center gap-1 text-left">
                     {t.member_ids.length === 0 && <span className="text-xs text-muted-foreground">+ Ajouter</span>}
                     {t.member_ids.map((id) => {
@@ -204,25 +204,25 @@ export function TasksTable({ tasks: initial, clients, statuses, prios, team, cur
                     </div>
                   )}
                 </td>
-                <td className="px-3 py-1.5">
+                <td data-label="État" className="px-3 py-1.5">
                   <select value={t.status} onChange={(e) => update(t, 'status', e.target.value)} className={sel} style={chipStyle(statuses.find((s) => s.key === t.status)?.color)}>
                     {statuses.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </td>
-                <td className="px-3 py-1.5">
+                <td data-label="Prio" className="px-3 py-1.5">
                   <select value={t.priority} onChange={(e) => update(t, 'priority', e.target.value)} className={sel} style={chipStyle(prios.find((p) => p.value === t.priority)?.color)}>
                     {prios.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                   </select>
                 </td>
-                <td className="px-3 py-1.5">
+                <td data-label="Dead line" className="px-3 py-1.5">
                   <DateCell value={t.due_date} danger={isOverdue(t)} onChange={(v) => update(t, 'due_date', v)} />
                 </td>
-                <td className="px-3 py-1.5 text-muted-foreground">
+                <td data-label="Notes" data-m="wide" className="px-3 py-1.5 text-muted-foreground">
                   {editing?.id === t.id && editing.field === 'notes'
                     ? <InlineText initial={t.notes ?? ''} onDone={(v) => { setEditing(null); if (v !== (t.notes ?? '')) update(t, 'notes', v) }} />
                     : <button type="button" onClick={() => setEditing({ id: t.id, field: 'notes' })} className="w-full min-h-7 text-left text-xs hover:underline">{t.notes || <span className="opacity-40">—</span>}</button>}
                 </td>
-                <td className="px-2 py-1.5 text-right">
+                <td data-m="corner" className="px-2 py-1.5 text-right">
                   <span className="inline-flex items-center gap-3">
                   {t.archived_at
                     ? <button type="button" onClick={() => archive(t, false)} className="whitespace-nowrap text-xs text-muted-foreground hover:text-foreground hover:underline">↺ Désarchiver</button>

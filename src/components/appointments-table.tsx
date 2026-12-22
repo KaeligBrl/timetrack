@@ -68,7 +68,7 @@ export function AppointmentsTable({ items: initial, clients, team, currentUserId
       <datalist id="rdv-clients">{clients.map((c) => <option key={c} value={c} />)}</datalist>
       <datalist id="rdv-places">{places.map((p) => <option key={p} value={p} />)}</datalist>
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[1040px] text-sm">
+        <table className="mcards w-full min-w-[1040px] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               {([['date', 'Date'], ['time', 'Heure'], ['repeat_weeks', 'Répétition'], ['client', 'Client'], ['place', 'Lieu'], ['subject', 'Objet'], ['team', 'Équipe'], ['notes', 'Notes']] as [AKey, string][])
@@ -80,24 +80,24 @@ export function AppointmentsTable({ items: initial, clients, team, currentUserId
             {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">Aucun rendez-vous ici.</td></tr>}
             {rows.map((a) => (
               <tr key={a.id} className={`border-b last:border-0 ${a.paused ? 'opacity-60' : a.date === todayIso() ? 'bg-primary/5' : ''}`}>
-                <td className="px-3 py-1.5">{a.paused ? <span className="whitespace-nowrap text-xs font-medium">En pause</span> : <DateCell value={a.date} onChange={(v) => { if (v) save(a, { date: v }) }} />}</td>
-                <td className="px-3 py-1.5">
+                <td data-label="Date" className="px-3 py-1.5">{a.paused ? <span className="whitespace-nowrap text-xs font-medium">En pause</span> : <DateCell value={a.date} onChange={(v) => { if (v) save(a, { date: v }) }} />}</td>
+                <td data-label="Heure" className="px-3 py-1.5">
                   <input type="time" defaultValue={hhmm(a.time)} key={a.time ?? ''} className="h-7 rounded-md border bg-transparent px-1 text-xs"
                     onBlur={(e) => { if (e.target.value !== hhmm(a.time)) save(a, { time: e.target.value || null }) }} />
                 </td>
-                <td className="px-3 py-1.5">
+                <td data-label="Répétition" className="px-3 py-1.5">
                   <select aria-label="Répétition" value={a.repeat_weeks ?? ''} className={`h-7 rounded-md border bg-transparent px-1 text-xs ${a.repeat_weeks ? '' : 'text-muted-foreground'}`}
                     onChange={(e) => save(a, { repeat_weeks: Number(e.target.value) || null, date: a.date, ...(e.target.value ? {} : { paused: false }) })}>
                     <option value="">Une seule fois</option>
                     {repeatOptions(a.date).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </td>
-                <td className="px-3 py-1.5"><EditText value={a.client} list="rdv-clients" onSave={(v) => save(a, { client: clients.find((c) => c.toLowerCase() === v.toLowerCase()) ?? v })} className="font-medium" /></td>
-                <td className="px-3 py-1.5"><EditText value={a.place} list="rdv-places" onSave={(v) => save(a, { place: v })} /></td>
-                <td className="px-3 py-1.5"><EditText value={a.subject} onSave={(v) => { if (v) save(a, { subject: v }) }} /></td>
-                <td className="px-3 py-1.5"><TeamCell ids={a.member_ids} team={team} onChange={(ids) => setMembers(a, ids)} /></td>
-                <td className="px-3 py-1.5 text-xs text-muted-foreground"><EditText value={a.notes} onSave={(v) => save(a, { notes: v })} /></td>
-                <td className="px-2 py-1.5 text-right">
+                <td data-label="Client" className="px-3 py-1.5"><EditText value={a.client} list="rdv-clients" onSave={(v) => save(a, { client: clients.find((c) => c.toLowerCase() === v.toLowerCase()) ?? v })} className="font-medium" /></td>
+                <td data-label="Lieu" className="px-3 py-1.5"><EditText value={a.place} list="rdv-places" onSave={(v) => save(a, { place: v })} /></td>
+                <td data-label="Objet" data-m="wide" className="px-3 py-1.5"><EditText value={a.subject} onSave={(v) => { if (v) save(a, { subject: v }) }} /></td>
+                <td data-label="Équipe" className="px-3 py-1.5"><TeamCell ids={a.member_ids} team={team} onChange={(ids) => setMembers(a, ids)} /></td>
+                <td data-label="Notes" data-m="wide" className="px-3 py-1.5 text-xs text-muted-foreground"><EditText value={a.notes} onSave={(v) => save(a, { notes: v })} /></td>
+                <td data-m="corner" className="px-2 py-1.5 text-right">
                   <span className="inline-flex items-center gap-3">
                     {!showPast && !!a.repeat_weeks && (a.paused
                       ? <button type="button" title="Remettre dans les rendez-vous à venir" onClick={() => save(a, { paused: false })} className="whitespace-nowrap rounded border px-1.5 py-0.5 text-xs hover:bg-muted">▶ Reprendre</button>
