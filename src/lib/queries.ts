@@ -70,6 +70,17 @@ export async function createProject(
   const { data: { user }, error: userError } = await supabase.auth.getUser()
   if (userError || !user) throw new Error('Not authenticated')
 
+  // Homonyme caché (archivé ou sans toi) : on le reprend au lieu de bloquer.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: claimed, error: claimError } = await (supabase.rpc as any)('claim_homonym_client', {
+    p_name: name, p_member_ids: member_id ? [member_id] : [],
+  })
+  if (claimError) throw new Error(claimError.message)
+  if (claimed) {
+    const { data: p } = await supabase.from('projects').select('*').eq('id', claimed as string).single()
+    return p as Project
+  }
+
   const { data: project, error } = await supabase.rpc('create_project_with_member', {
     p_name: name,
     p_member_id: member_id,

@@ -154,6 +154,10 @@ export async function getProjectTimeSummary(projectId: string): Promise<ProjectT
 export async function createProject(name: string, slug: string, color: string | null, budgetHt: number | null, memberIds: string[] = []): Promise<string | null> {
   const uid = await getUserId()
   if (!uid) throw new Error('Non connecté')
+  // Homonyme caché (archivé ou sans toi) : on le reprend au lieu de bloquer.
+  const claimed = await rpcFetch('claim_homonym_client', { p_name: name, p_member_ids: memberIds })
+    .catch((e: Error) => { const m = /"message":"([^"]+)"/.exec(e.message); throw new Error(m ? m[1] : e.message) })
+  if (claimed) return claimed as string
   const body: Row = { name, slug, status: 'active', created_by: uid }
   if (color) body.color = color
   if (budgetHt != null) body.budget_ht = budgetHt
