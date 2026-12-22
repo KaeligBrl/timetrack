@@ -92,3 +92,7 @@
   table.mcards td[data-m="corner"] { position: absolute; top: 8px; right: 6px; }
   table.mcards select, table.mcards input { max-width: 100%; }
 }
+
+/* Barre de chargement en haut pendant l’ouverture d’une page */
+.page-loading { transform-origin: left; animation: page-loading 2.5s cubic-bezier(.1, .7, .3, 1) forwards; }
+@keyframes page-loading { from { transform: scaleX(0); } to { transform: scaleX(.9); } }
