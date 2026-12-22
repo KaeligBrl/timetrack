@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Clock3, GripVertical, Pencil, Trash2 } from 
 import { deleteCalendarEntryAction, updateCalendarEntryAction } from '@/app/(app)/calendar/actions'
 import type { CalendarEntry } from '@/lib/calendar'
 import { Button } from '@/components/ui/button'
+import { groupEntriesByDayNote, noteKey } from '@/lib/entry-groups'
 import { formatSeconds } from '@/lib/utils'
 
 interface ActivityCalendarProps {
@@ -65,6 +66,7 @@ interface MergedEntry {
   ended_at: string | null
   total_duration: number
   count: number
+  note: string | null
 }
 
 function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
@@ -76,7 +78,7 @@ function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
   for (const entry of sorted) {
     const entryStart = new Date(entry.started_at)
     const last = merged[merged.length - 1]
-    if (last && last.branch_id === entry.branch_id) {
+    if (last && last.branch_id === entry.branch_id && noteKey(last.note) === noteKey(entry.note)) {
       const lastEnd = last.ended_at ? new Date(last.ended_at) : new Date()
       const gapMinutes = (entryStart.getTime() - lastEnd.getTime()) / 60000
       if (gapMinutes <= GAP_MINUTES) {
@@ -99,6 +101,7 @@ function mergeConsecutiveEntries(entries: CalendarEntry[]): MergedEntry[] {
       ended_at: entry.ended_at,
       total_duration: entry.duration_seconds ?? 0,
       count: 1,
+      note: entry.note?.trim() || null,
     })
   }
   return merged
@@ -473,7 +476,14 @@ export function ActivityCalendar({
                   if (top <= 0 || top >= visibleDayHeight) return null
                   return <div key={hour} className="absolute inset-x-0 border-t border-dashed border-muted" style={{ top }} />
                 })}
-                {mergeConsecutiveEntries(grouped.get(dayKey(day)) ?? []).map((block) => {
+                {(() => {
+                  // Cumul du jour par projet + « Sur quoi tu travailles ? » (affiché si le même texte revient)
+                  const dayEntries = grouped.get(dayKey(day)) ?? []
+                  const cumul = new Map<string, { total: number; count: number }>()
+                  for (const g of groupEntriesByDayNote(dayEntries.map((e) => ({ ...e, branch_id: `${e.branch_id}|${e.user_id}` })))) cumul.set(g.key.split('::')[0] + '::' + noteKey(g.note), { total: g.total_seconds, count: g.entries.length })
+                  return mergeConsecutiveEntries(dayEntries).map((block) => {
+                  const dayCumul = cumul.get(`${block.branch_id}|${block.user_id}::${noteKey(block.note)}`)
+                  const showCumul = !!dayCumul && dayCumul.count > block.count
                   const start = new Date(block.started_at)
                   const end = block.ended_at ? new Date(block.ended_at) : new Date()
                   const startMinute = minutesOf(start)
@@ -492,7 +502,7 @@ export function ActivityCalendar({
                       data-editing={selectedEntryId === block.id ? block.id : undefined}
                       className={`group absolute z-10 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] shadow-sm ${own ? 'cursor-pointer border-primary/40 bg-primary/15 text-foreground hover:brightness-95' : 'border-slate-300 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
                       style={{ top, height, left: '3px', right: '3px' }}
-                      title={isMerged ? `${block.count} sessions · ${block.branch_name}` : block.branch_name}
+                      title={[isMerged ? `${block.count} sessions · ${block.branch_name}` : block.branch_name, block.note, showCumul ? `Cumul du jour : ${formatSeconds(dayCumul!.total)} (${dayCumul!.count} timers)` : null].filter(Boolean).join(' · ')}
                       onClick={own && originalEntry ? () => openEditor(originalEntry) : undefined}
                       onPointerDown={own && !isMerged && originalEntry
                         ? (event) => beginEdit(event, originalEntry, day, 'move')
@@ -503,12 +513,13 @@ export function ActivityCalendar({
                         {!isMerged && own && <GripVertical className="h-2.5 w-2.5 shrink-0 opacity-40 group-hover:opacity-80" />}
                         {block.branch_name}
                       </div>
+                      {block.note && <div className="truncate italic">{block.note}</div>}
                       <div className="truncate opacity-80">{block.project_name}</div>
                       <div className="flex items-center gap-1 truncate opacity-80"><span className="inline-block h-2 w-2 shrink-0 rounded-full ring-1 ring-white/70" style={{ background: block.user_color ?? 'currentColor' }} />{block.user_name}</div>
                       <div className="truncate font-mono opacity-80">
                         {formatTime(start)} – {block.ended_at ? formatTime(end) : 'En cours'}
                       </div>
-                      <div className="truncate font-medium opacity-80">{formatSeconds(block.total_duration)}</div>
+                      <div className="truncate font-medium opacity-80">{formatSeconds(block.total_duration)}{showCumul && <span className="font-normal"> · Σ {formatSeconds(dayCumul!.total)}</span>}</div>
                       {own && !isMerged && (
                         <div
                           className="absolute inset-x-0 bottom-0 flex h-3 cursor-ns-resize items-center justify-center opacity-0 group-hover:opacity-100"
@@ -519,7 +530,8 @@ export function ActivityCalendar({
                       )}
                     </div>
                   )
-                })}
+                  })
+                })()}
               </div>
             ))}
           </div>

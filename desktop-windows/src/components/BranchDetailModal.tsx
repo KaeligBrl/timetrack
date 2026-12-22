@@ -4,6 +4,7 @@ import * as api from '../lib/api'
 import { useTimer } from '../lib/timer'
 import type { Branch, BranchEntry, Member } from '../lib/types'
 import BranchNotes from './BranchNotes'
+import { groupEntriesByDayNote } from '../lib/entry-groups'
 import CommentThread from './CommentThread'
 import { combineDateTime, displayName, formatDuration, manualEntryError, parseNum, toDateInput } from '../lib/types'
 import { BudgetBar, ColorPalette, ConfirmDialog, Modal } from './ui'
@@ -20,6 +21,7 @@ interface Props {
 export default function BranchDetailModal({ branch, projectName, members, onClose, onDeleted }: Props) {
   const { bump } = useTimer()
   const [entries, setEntries] = useState<BranchEntry[]>([])
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
   const [loadingEntries, setLoadingEntries] = useState(true)
   const [status, setStatus] = useState(branch.status)
   const [completedAt, setCompletedAt] = useState(branch.completed_at)
@@ -269,7 +271,8 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
             <span className="muted small">Aucune entrée de temps.</span>
           ) : (
             <div>
-              {entries.map(e => (
+              {groupEntriesByDayNote(entries.map(e => ({ ...e, branch_id: e.user_id ?? e.user_name }))).map(g => {
+                const renderEntry = (e: (typeof g.entries)[number]) => (
                 <div key={e.id} className="stack4">
                 <div className="entry-line">
                   <div className="stack2">
@@ -296,7 +299,29 @@ export default function BranchDetailModal({ branch, projectName, members, onClos
                   <button className="entry-note muted" onClick={() => setNoteEditing({ id: e.id, text: '' })}>+ note</button>
                 ) : null}
                 </div>
-              ))}
+                )
+                if (g.entries.length === 1) return <div key={g.key}>{renderEntry(g.entries[0])}</div>
+                const first = g.entries[0], last = g.entries[g.entries.length - 1]
+                const open = openGroups.has(g.key)
+                return (
+                  <div key={g.key} className="stack4">
+                    <div className="entry-line">
+                      <div className="stack2">
+                        <span className="muted tiny-11">{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(first.started_at))}</span>
+                        <span className="mono small">{timeFmt(first.started_at)} → {last.ended_at ? timeFmt(last.ended_at) : '—'}</span>
+                      </div>
+                      <div className="spacer" />
+                      <span className="muted tiny-11 ellipsis">{last.user_name}</span>
+                      <span className="mono small strong">{formatDuration(g.total_seconds)}</span>
+                      <button className="link-muted tiny-11" aria-expanded={open} onClick={() => setOpenGroups(s => { const n = new Set(s); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n })}>
+                        {open ? '▾' : '▸'} {g.entries.length} timers
+                      </button>
+                    </div>
+                    {g.note && <span className="entry-note">📝 {g.note}</span>}
+                    {open && <div className="stack4" style={{ paddingLeft: 14, borderLeft: '2px solid var(--border)' }}>{g.entries.map(renderEntry)}</div>}
+                  </div>
+                )
+              })}
             </div>
           )}
         </fieldset>

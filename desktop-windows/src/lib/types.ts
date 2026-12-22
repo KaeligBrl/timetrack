@@ -117,6 +117,7 @@ export interface CalendarEntry {
   user_id: string
   user_name: string
   user_color: string | null
+  note?: string | null
 }
 
 export interface Preferences {

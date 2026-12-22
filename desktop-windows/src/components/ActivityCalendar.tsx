@@ -5,6 +5,7 @@ import { useTimer } from '../lib/timer'
 import type { CalendarEntry } from '../lib/types'
 import { formatCompact, formatDuration, toTimeInput } from '../lib/types'
 import { ConfirmDialog, Spinner } from './ui'
+import { noteKey } from '../lib/entry-groups'
 
 const HOUR_HEIGHT = 52
 const LEFT_WIDTH = 44
@@ -24,6 +25,7 @@ interface Block {
   endedAt: Date
   totalSeconds: number
   count: number
+  note: string | null
 }
 
 function startOfWeek(d: Date): Date {
@@ -57,18 +59,20 @@ function formatHour(h: number): string {
 function mergeByBranch(entries: CalendarEntry[]): Block[] {
   const byBranch = new Map<string, Block>()
   for (const e of entries) {
-    const key = `${e.branch_id}|${e.user_id}`
+    // Même projet, même personne, même « Sur quoi tu travailles ? » : cumulés sur la journée
+    const key = `${e.branch_id}|${e.user_id}|${noteKey(e.note)}`
     const existing = byBranch.get(key)
     if (existing) {
       if (e.ended_at > existing.endedAt) existing.endedAt = e.ended_at
       existing.lastEntryId = e.id
       existing.totalSeconds += e.duration_seconds
       existing.count += 1
+      if (e.note?.trim()) existing.note = e.note.trim()
     } else {
       byBranch.set(key, {
         id: e.id, lastEntryId: e.id, branchId: e.branch_id,
         branchName: e.branch_name, branchColor: e.branch_color, projectName: e.project_name, userName: e.user_name, userColor: e.user_color,
-        startedAt: e.started_at, endedAt: e.ended_at, totalSeconds: e.duration_seconds, count: 1,
+        startedAt: e.started_at, endedAt: e.ended_at, totalSeconds: e.duration_seconds, count: 1, note: e.note?.trim() || null,
       })
     }
   }
@@ -343,14 +347,15 @@ function CalendarBlock({ block, day, dayStartHour, maxHeight, onEdit, onExtend }
     <div
       className={`cal-block${dragging ? ' dragging' : ''}`}
       style={{ top, height, background: color }}
-      title={`${block.branchName} · ${block.projectName} · ${block.userName}\n${formatCompact(block.totalSeconds)}${block.count > 1 ? ` (${block.count} sessions)` : ''}`}
+      title={`${block.branchName}${block.note ? ` — ${block.note}` : ''} · ${block.projectName} · ${block.userName}\n${formatCompact(block.totalSeconds)}${block.count > 1 ? ` (${block.count} sessions)` : ''}`}
       onClick={e => {
         if (draggedRef.current) { draggedRef.current = false; return }
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
         onEdit(block, day, r.right, r.top)
       }}
     >
-      <span className="cal-block-name">{block.branchName}</span>
+      <span className="cal-block-name">{block.count > 1 && <span className="cal-block-count">{block.count}× </span>}{block.branchName}</span>
+      {block.note && height > 28 && <span className="cal-block-sub" style={{ fontStyle: 'italic' }}>{block.note}</span>}
       {height > 28 && <span className="cal-block-sub">{block.projectName}</span>}
       {height > 40 && <span className="cal-block-user"><span className="cal-dot" style={{ background: block.userColor ?? '#fff' }} />{block.userName}</span>}
       {height > 28 && <span className="cal-block-dur">{formatCompact(dragging ? liveSeconds : block.totalSeconds)}</span>}

@@ -19,6 +19,7 @@ import { FirstProjectDialog } from '@/components/first-project-dialog'
 import { DashboardTimer } from '@/components/dashboard-timer'
 import { ManualTimeEntryForm } from '@/components/manual-time-entry-form'
 import { formatSeconds } from '@/lib/utils'
+import { entrySeconds, groupEntriesByDayNote } from '@/lib/entry-groups'
 
 /**
  * Time-tracking dashboard.
@@ -63,38 +64,10 @@ export default async function DashboardPage() {
   }
 
   const activeEntry = recentEntries.find((entry) => entry.ended_at === null) ?? null
-  const completedEntries = Array.from(
-    recentEntries
-      .filter((entry) => entry.ended_at !== null)
-      .reduce((groups, entry) => {
-        // Regrouper les sessions d'une même projet sur une même journée
-        // (date française), tout en conservant chaque entrée en base.
-        const day = new Intl.DateTimeFormat('en-CA', {
-          timeZone: 'Europe/Paris',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(new Date(entry.started_at))
-        const key = `${entry.branch_id}::${day}`
-        const existing = groups.get(key)
-
-        if (existing) {
-          existing.duration_seconds += entry.duration_seconds ?? 0
-          if (new Date(entry.started_at) > new Date(existing.started_at)) {
-            existing.started_at = entry.started_at
-          }
-        } else {
-          groups.set(key, {
-            ...entry,
-            id: key,
-            duration_seconds: entry.duration_seconds ?? 0,
-          })
-        }
-
-        return groups
-      }, new Map<string, RecentTimeEntry & { duration_seconds: number }>())
-      .values(),
-  ).sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime())
+  // Sessions d'un même projet, un même jour, avec le même « Sur quoi tu travailles ? » : cumulées
+  type Recent = RecentTimeEntry & { note?: string | null }
+  const completedEntries = groupEntriesByDayNote((recentEntries as Recent[]).filter((entry) => entry.ended_at !== null))
+  const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -151,35 +124,44 @@ export default async function DashboardPage() {
             </CardContent>
           ) : (
             <div className="divide-y">
-              {completedEntries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
-                      {entry.branches.name}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      <Link
-                        href={`/clients/${entry.branches.projects.slug}`}
-                        className="hover:text-foreground hover:underline"
-                      >
-                        {entry.branches.projects.name}
-                      </Link>
-                      <span className="mx-2">·</span>
-                      {new Intl.DateTimeFormat('fr-FR', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      }).format(new Date(entry.started_at))}
-                    </p>
+              {completedEntries.map((group) => {
+                const entry = group.entries[group.entries.length - 1]
+                return (
+                <div key={group.key} className="px-5 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {entry.branches.name}
+                        {group.note && <span className="font-normal text-muted-foreground"> — {group.note}</span>}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        <Link href={`/clients/${entry.branches.projects.slug}`} className="hover:text-foreground hover:underline">
+                          {entry.branches.projects.name}
+                        </Link>
+                        <span className="mx-2">·</span>
+                        {new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(group.latest_started_at))}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">
+                      {formatSeconds(group.total_seconds)}
+                    </span>
                   </div>
-                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">
-                    {formatSeconds(entry.duration_seconds ?? 0)}
-                  </span>
+                  {group.entries.length > 1 && (
+                    <details className="mt-2 text-xs text-muted-foreground">
+                      <summary className="cursor-pointer select-none hover:text-foreground">{group.entries.length} timers</summary>
+                      <ul className="mt-1 space-y-0.5 pl-4">
+                        {group.entries.map((s) => (
+                          <li key={s.id} className="flex justify-between gap-3 font-mono tabular-nums">
+                            <span>{hm(s.started_at)} – {s.ended_at ? hm(s.ended_at) : '…'}</span>
+                            <span>{formatSeconds(entrySeconds(s))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </Card>

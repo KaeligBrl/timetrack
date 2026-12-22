@@ -15,6 +15,8 @@ import { getBranchById, getHistory } from '@/lib/queries'
 import { computeBranchStats } from '@/lib/budget'
 import { BranchCommentsInline } from '@/components/branch-comments-inline'
 import { BranchNotes } from '@/components/branch-notes'
+import { CollapsibleTbody } from '@/components/collapsible-tbody'
+import { groupEntriesByDayNote } from '@/lib/entry-groups'
 import type { BranchFile } from '@/lib/files'
 import { formatSeconds } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -265,14 +267,16 @@ export default async function TacheDetailPage({ params }: Props) {
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
-              <tbody>
-                {branchHistory.flatMap((session) =>
-                  session.entries.map((entry) => {
+              {(() => {
+                const fmt = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+                const flat = branchHistory.flatMap((session) => session.entries.map((entry) => ({ ...entry, branch_id: session.user.id, note: notes.get(entry.id) ?? null, session })))
+                const renderRow = (entry: (typeof flat)[number], nested = false) => {
+                  const session = entry.session
                     const start = new Date(entry.started_at)
                     const end = entry.ended_at ? new Date(entry.ended_at) : null
                     const fmt = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
                     return (
-                      <tr key={entry.id} className="border-b last:border-0 hover:bg-muted/20">
+                      <tr key={entry.id} className={nested ? "bg-muted/10 text-muted-foreground" : "border-b last:border-0 hover:bg-muted/20"}>
                         <td className="px-4 py-2 text-muted-foreground">
                           {start.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
                         </td>
@@ -305,9 +309,26 @@ export default async function TacheDetailPage({ params }: Props) {
                         </td>
                       </tr>
                     )
-                  })
-                )}
-              </tbody>
+                }
+                return groupEntriesByDayNote(flat).map((group) => {
+                  if (group.entries.length === 1) return <tbody key={group.key}>{renderRow(group.entries[0])}</tbody>
+                  const first = new Date(group.entries[0].started_at)
+                  const lastE = group.entries[group.entries.length - 1]
+                  const session = lastE.session
+                  return (
+                    <CollapsibleTbody key={group.key} count={group.entries.length} summary={<>
+                      <td className="px-4 py-2 text-muted-foreground">{first.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}</td>
+                      <td className="px-4 py-2 font-mono">{fmt(first)}</td>
+                      <td className="px-4 py-2 font-mono">{lastE.ended_at ? fmt(new Date(lastE.ended_at)) : '—'}</td>
+                      <td className="px-4 py-2">{session.user.full_name ?? session.user.email ?? '—'}</td>
+                      <td className="px-4 py-2 text-right font-mono font-semibold">{formatSeconds(group.total_seconds)}</td>
+                      <td className="px-4 py-2 text-xs">{group.note ?? ''}</td>
+                    </>}>
+                      {group.entries.map((e) => renderRow(e, true))}
+                    </CollapsibleTbody>
+                  )
+                })
+              })()}
             </table>
           </div>
         </section>
