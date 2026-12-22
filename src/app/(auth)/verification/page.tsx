@@ -4,7 +4,9 @@ import { AuthLogo } from '@/components/auth-logo'
 import { accentVars } from '@/lib/accent'
 import { loginColor } from '@/lib/login-color'
 import { createServerClient } from '@/lib/supabase/server'
+import { cookies } from 'next/headers'
 import { MfaCodeForm } from '@/components/mfa'
+import { PASSKEY_COOKIE } from '@/lib/passkey-login'
 import { signOut } from '../login/actions'
 
 export const metadata: Metadata = { title: 'Vérification' }
@@ -25,7 +27,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
           <CardDescription>Ouvre ton application d’authentification et saisis le code à 6 chiffres de Sheb’app.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <MfaCodeForm to={to} />
+          <MfaCodeForm to={to} device={!!(await cookies()).get(PASSKEY_COOKIE)} />
           <p className="rounded-md bg-muted px-3 py-2 text-center text-xs text-muted-foreground">Téléphone perdu ? Demande à un admin de réinitialiser ta double authentification.</p>
           <form action={signOut} className="border-t pt-4 text-center text-sm text-muted-foreground">
             {user?.email && <p className="mb-1 break-all">{user.email}</p>}

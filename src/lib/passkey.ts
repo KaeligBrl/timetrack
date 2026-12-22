@@ -10,7 +10,7 @@ const b64url = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 const storageKey = (uid: string) => `shebapp_passkey_${uid}`
 
-export const passkeyName = () => (/windows/i.test(navigator.userAgent) ? 'Windows Hello' : /mac|iphone|ipad/i.test(navigator.userAgent) ? 'Touch ID' : 'le déverrouillage de l’appareil')
+export const passkeyName = () => (/windows/i.test(navigator.userAgent) ? 'Windows Hello' : /iphone|ipad/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'Face ID' : /mac/i.test(navigator.userAgent) ? 'Touch ID' : 'le déverrouillage de l’appareil')
 
 export async function passkeyAvailable(): Promise<boolean> {
   try { return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() } catch { return false }

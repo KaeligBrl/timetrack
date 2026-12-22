@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { getCaller } from '@/lib/api-user'
+import { getCaller, getUserOnly, tokenSession } from '@/lib/api-user'
 import { confirmPassword, ok, Refused } from '@/lib/confirm-password'
 import { loginMessage, PASSKEY_COOKIE } from '@/lib/passkey-login'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const jar = await cookies()
 
     // ── Sans être connecté ──
-    if (body.action === 'challenge' || body.action === 'login') {
+    if (body.action === 'challenge' || body.action === 'login' || body.action === 'verify') {
       const credential = jar.get(PASSKEY_COOKIE)?.value ?? ''
       const key = credential ? ok(await admin.from('login_passkeys').select('id, user_id, credential_id, public_key').eq('credential_id', credential).maybeSingle()) : null
       if (!key) {
@@ -46,6 +46,17 @@ export async function POST(req: NextRequest) {
       const valid = verifyPasskey(key.public_key, loginMessage(challenge), { signature: text(body.signature, 2000), authenticatorData: text(body.authenticator_data, 4000), clientData: text(body.client_data, 4000) })
       if (!used || !valid) throw refused()
 
+      // Déjà connecté avec le mot de passe : Face ID remplace le code à 6 chiffres pour cette session
+      if (body.action === 'verify') {
+        const me = await getUserOnly(admin, req.headers.get('Authorization'))
+        if ('error' in me || me.user.id !== key.user_id) throw refused()
+        const sid = tokenSession(me.token)
+        if (!/^[0-9a-f-]{36}$/i.test(sid)) throw refused()
+        ok(await admin.from('device_verified_sessions').upsert({ session_id: sid, user_id: key.user_id }))
+        ok(await admin.from('login_passkeys').update({ last_used_at: new Date().toISOString() }).eq('id', key.id))
+        return json({ success: true })
+      }
+
       // Ouvre la session : lien à usage unique créé et consommé ici, jamais envoyé au navigateur ni par e-mail
       const { data: owner, error: e1 } = await admin.auth.admin.getUserById(key.user_id)
       if (e1 || !owner.user?.email) throw refused()
@@ -58,8 +69,11 @@ export async function POST(req: NextRequest) {
         throw refused()
       }
       ok(await admin.from('login_passkeys').update({ last_used_at: new Date().toISOString() }).eq('id', key.id))
+      // Mot de passe remplacé par l'appareil + Face ID / Touch ID / Windows Hello : vaut la double authentification
+      const sid = session.session ? tokenSession(session.session.access_token) : ''
+      if (/^[0-9a-f-]{36}$/i.test(sid)) ok(await admin.from('device_verified_sessions').upsert({ session_id: sid, user_id: key.user_id }))
       jar.set(PASSKEY_COOKIE, key.credential_id, COOKIE)
-      return json({ success: true }) // le code à 6 chiffres reste demandé ensuite s'il est activé
+      return json({ success: true })
     }
 
     // ── Connecté : gérer ses appareils ──

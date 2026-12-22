@@ -20,6 +20,12 @@ export async function loginWithPasskey(): Promise<void> {
   await passkeyCall({ action: 'login', challenge, ...(await signWithPasskey(credential, loginMessage(challenge))) })
 }
 
+/** Après le mot de passe : Face ID / Touch ID / Windows Hello à la place du code à 6 chiffres. */
+export async function verifyWithPasskey(token: string): Promise<void> {
+  const { challenge, credential } = await passkeyCall<{ challenge: string; credential: string }>({ action: 'challenge' })
+  await passkeyCall({ action: 'verify', challenge, ...(await signWithPasskey(credential, loginMessage(challenge))) }, token)
+}
+
 /** Active cet appareil ; le serveur vérifie le mot de passe du compte avant d’enregistrer la clé. */
 export async function addLoginPasskey(token: string, user: { id: string; email: string }, accountPassword: string): Promise<void> {
   const { credential, publicKey } = await createPasskey(`connexion:${user.id}`, `${user.email} (connexion)`)

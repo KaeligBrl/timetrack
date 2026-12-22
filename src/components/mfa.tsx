@@ -4,7 +4,9 @@ import { createBrowserClient } from '@/lib/supabase/client'
 import { CodeBoxes, useCodeCheck } from '@/components/code-boxes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { activeFactor, cleanCode, deviceAvailable, deviceFactor, deviceName, disableMfa, enrollDevice, removeDevice, startEnroll, verifyCode, verifyDevice } from '@/lib/mfa'
+import { passkeyAvailable, passkeyName } from '@/lib/passkey'
+import { verifyWithPasskey } from '@/lib/passkey-login'
+import { activeFactor, cleanCode, disableMfa, startEnroll, verifyCode } from '@/lib/mfa'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -30,21 +32,26 @@ function CodeForm({ label, run, onCancel }: { label: string; run: (code: string)
 }
 
 /** Après la connexion : validé tout seul au 6e chiffre. Rechargement complet pour que le serveur lise la nouvelle session. */
-export function MfaCodeForm({ to }: { to: string }) {
+export function MfaCodeForm({ to, device }: { to: string; device: boolean }) {
   const { code, phase, error, busy, change, submit } = useCodeCheck((c) => verifyCode(createBrowserClient(), c), () => window.location.assign(to))
-  const [device, setDevice] = useState<string | null>(null)
-  const [deviceBusy, setDeviceBusy] = useState(false)
-  const [deviceError, setDeviceError] = useState<string | null>(null)
-  async function tryDevice(id: string) {
-    setDeviceBusy(true); setDeviceError(null)
-    try { await verifyDevice(createBrowserClient(), id); window.location.assign(to) } catch (e) { setDeviceError(message(e)); setDeviceBusy(false) }
+  const [name, setName] = useState<string | null>(null)
+  const [faceBusy, setFaceBusy] = useState(false)
+  const [faceError, setFaceError] = useState<string | null>(null)
+  useEffect(() => { if (device) passkeyAvailable().then((ok) => { if (ok) setName(passkeyName()) }) }, [device])
+  async function face() {
+    setFaceBusy(true); setFaceError(null)
+    try {
+      const { data: { session } } = await createBrowserClient().auth.getSession()
+      if (!session) throw new Error('Session expirée, reconnecte-toi.')
+      await verifyWithPasskey(session.access_token)
+      window.location.assign(to)
+    } catch (e) { setFaceError(message(e)); setFaceBusy(false) }
   }
-  useEffect(() => { deviceFactor(createBrowserClient()).then((id) => { setDevice(id) }, () => undefined) }, [])
   return (
     <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-5">
-      {device && (<div className="space-y-2">
-        <Button type="button" className="w-full" disabled={deviceBusy} onClick={() => tryDevice(device)}>{deviceBusy ? 'En attente…' : `Utiliser ${deviceName()}`}</Button>
-        {deviceError && <p role="alert" className="text-center text-sm text-destructive">{deviceError}</p>}
+      {name && (<div className="space-y-2">
+        <Button type="button" className="w-full" disabled={faceBusy} onClick={face}>{faceBusy ? 'En attente…' : `Utiliser ${name}`}</Button>
+        {faceError && <p role="alert" className="text-center text-sm text-destructive">{faceError}</p>}
         <p className="text-center text-xs text-muted-foreground">ou saisis le code à 6 chiffres</p>
       </div>)}
       <CodeBoxes value={code} phase={phase} invalid={!!error && !code} onChange={change} />
@@ -68,7 +75,6 @@ export function MfaSettings() {
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {on === null && !error && <p className="text-muted-foreground">Chargement…</p>}
       {on === true && !disabling && <div className="flex flex-wrap items-center gap-3"><span className="font-medium text-green-700 dark:text-green-400">✓ Activée</span><Button type="button" variant="outline" size="sm" onClick={() => setDisabling(true)}>Désactiver</Button></div>}
-      {on === true && !disabling && <DeviceSettings />}
       {on === true && disabling && (<><p>Saisis ton code actuel pour désactiver.</p><CodeForm label="Désactiver" onCancel={() => setDisabling(false)} run={async (c) => { await disableMfa(createBrowserClient(), c); setDisabling(false); setOn(false) }} /></>)}
       {on === false && !setup && (<><p className="text-muted-foreground">À chaque connexion, un code à 6 chiffres sera demandé en plus du mot de passe.</p><Button type="button" onClick={() => { setError(null); setCopied(false); startEnroll(createBrowserClient()).then(setSetup, (e) => setError(message(e))) }}>Activer</Button></>)}
       {on === false && setup && (<>
@@ -88,27 +94,6 @@ export function MfaSettings() {
         <p className="text-xs text-muted-foreground">Garde cet écran ouvert jusqu’à la fin : la clé change si tu recommences.</p>
         <CodeForm label="Activer" onCancel={() => setSetup(null)} run={async (c) => { await verifyCode(createBrowserClient(), c, setup.id); setSetup(null); setOn(true) }} />
       </>)}
-    </div>
-  )
-}
-
-/** Face ID / Touch ID / Windows Hello sur cet appareil, à la place du code. */
-function DeviceSettings() {
-  const [ok, setOk] = useState(false)
-  const [id, setId] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => { deviceAvailable().then(setOk); deviceFactor(createBrowserClient()).then(setId, () => undefined) }, [])
-  if (!ok) return null
-  const name = deviceName()
-  const run = async (f: () => Promise<void>) => { setBusy(true); setError(null); try { await f() } catch (e) { setError(message(e)) } setBusy(false) }
-  return (
-    <div className="space-y-2 rounded-md border p-3">
-      {id ? (<div className="flex flex-wrap items-center gap-3"><span className="font-medium text-green-700 dark:text-green-400">✓ {name} activé sur cet appareil</span>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => run(async () => { await removeDevice(createBrowserClient(), id); setId(null) })}>Retirer</Button></div>)
-        : (<><p className="text-muted-foreground">Sur cet appareil, valide la connexion avec {name} au lieu du code. Le code reste possible en secours.</p>
-          <Button type="button" size="sm" disabled={busy} onClick={() => run(async () => { const db = createBrowserClient(); await enrollDevice(db); setId(await deviceFactor(db)) })}>{busy ? 'En attente…' : `Utiliser ${name}`}</Button></>)}
-      {error && <p role="alert" className="text-destructive">{error}</p>}
     </div>
   )
 }
