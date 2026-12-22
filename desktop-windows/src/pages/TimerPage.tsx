@@ -41,6 +41,7 @@ export default function TimerPage({ projects, loadingProjects }: { projects: Pro
             <div className="spacer" />
             <span className="timer-huge">{formatElapsed(timer.elapsed)}</span>
           </div>
+          <EntryNote key={timer.active.id} entryId={timer.active.id} initial={timer.active.note ?? ''} />
           <button className="btn btn-danger btn-large btn-block" onClick={timer.stop}>■ Arrêter le timer</button>
         </fieldset>
       ) : (
@@ -93,6 +94,36 @@ export default function TimerPage({ projects, loadingProjects }: { projects: Pro
       )}
 
       {timer.error && <p className="error">{timer.error}</p>}
+    </div>
+  )
+}
+
+/** Ce que je fais pendant ce chrono : enregistré sur le temps en cours (visible ensuite dans le détail du projet). */
+function EntryNote({ entryId, initial }: { entryId: string; initial: string }) {
+  const [value, setValue] = useState(initial)
+  const [saved, setSaved] = useState(initial)
+  const [state, setState] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle')
+
+  async function save() {
+    if (value.trim() === saved.trim()) return
+    setState('saving')
+    try {
+      await api.setEntryNote(entryId, value)
+      setSaved(value)
+      setState('ok')
+    } catch {
+      setState('error')
+    }
+  }
+
+  return (
+    <div className="stack4">
+      <input className="input" value={value} maxLength={200} placeholder="Sur quoi tu travailles ? (facultatif)"
+        onChange={e => { setValue(e.target.value); setState('idle') }} onBlur={save}
+        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+      <span className={`tiny-11 ${state === 'error' ? 'error' : 'muted'}`}>
+        {state === 'saving' ? 'Enregistrement…' : state === 'ok' ? '✓ Enregistré' : state === 'error' ? "Impossible d'enregistrer" : '\u00a0'}
+      </span>
     </div>
   )
 }

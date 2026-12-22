@@ -212,6 +212,8 @@ export function DashboardTimer({
           </div>
         )}
 
+        {isActive && entry && <EntryNote key={entry.id} entryId={entry.id} initial={(entry as TimeEntry & { note?: string | null }).note ?? ''} />}
+
         {/* Boutons */}
         {isActive && (
           <div className="flex gap-3">
@@ -271,5 +273,34 @@ export function DashboardTimer({
         {error && <p className="text-sm text-destructive">{error}</p>}
       </CardContent>
     </Card>
+  )
+}
+
+/** Ce que je fais pendant ce chrono : enregistré sur le temps en cours (visible ensuite dans le détail du projet). */
+function EntryNote({ entryId, initial }: { entryId: string; initial: string }) {
+  const [value, setValue] = useState(initial)
+  const [saved, setSaved] = useState(initial)
+  const [state, setState] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle')
+
+  async function save() {
+    if (value.trim() === saved.trim()) return
+    setState('saving')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (createBrowserClient().rpc as any)('set_entry_note', { p_entry_id: entryId, p_note: value })
+    if (error) { setState('error'); return }
+    setSaved(value)
+    setState('ok')
+  }
+
+  return (
+    <div className="w-full max-w-md space-y-1">
+      <input value={value} onChange={(e) => { setValue(e.target.value); setState('idle') }} onBlur={save}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+        placeholder="Sur quoi tu travailles ? (facultatif)" maxLength={200}
+        className="h-9 w-full rounded-md border bg-background px-3 text-center text-sm" />
+      <p className="h-4 text-xs text-muted-foreground">
+        {state === 'saving' ? 'Enregistrement…' : state === 'ok' ? '✓ Enregistré' : state === 'error' ? <span className="text-destructive">Impossible d&apos;enregistrer</span> : ''}
+      </p>
+    </div>
   )
 }

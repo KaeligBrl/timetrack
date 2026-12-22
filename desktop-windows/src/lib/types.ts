@@ -84,6 +84,7 @@ export interface ActiveTimer {
   started_at: string
   branch_name: string
   project_name: string
+  note?: string | null
 }
 
 export interface HistoryRow {

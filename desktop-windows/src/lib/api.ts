@@ -395,7 +395,7 @@ export async function getActiveTimer(): Promise<ActiveTimer | null> {
   if (!uid) return null
   const rows = check(await supabase
     .from('time_entries')
-    .select('id, branch_id, started_at, branches(name, projects(name))')
+    .select('id, branch_id, started_at, note, branches(name, projects(name))')
     .eq('user_id', uid)
     .is('ended_at', null)
     .limit(1)) as Row[]
@@ -409,6 +409,7 @@ export async function getActiveTimer(): Promise<ActiveTimer | null> {
     started_at: e.started_at as string,
     branch_name: (b?.name as string) ?? '—',
     project_name: (p?.name as string) ?? '',
+    note: (e.note as string | null) ?? null,
   }
 }
 
