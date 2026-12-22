@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Sidebar } from '@/components/sidebar'
+import { MobileShell } from '@/components/mobile-shell'
 import { AvatarsProvider } from '@/components/avatars-context'
 import { PageTransition } from '@/components/page-transition'
 import { FestiveDecor, FestiveTop } from '@/components/festive-web'
@@ -27,16 +28,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <AvatarsProvider urls={avatarUrls}>
-    <div className="flex min-h-screen">
+    <>
       {theme && <style>{`:root, .dark { ${theme} }`}</style>}
       <PreferencesSyncer />
       <FestiveDecor />
       <RemindersWatch />
-      <Sidebar initialActiveTimer={initialActiveTimer} />
-
-      {/* Main content */}
-      <main className="flex-1 p-6"><FestiveTop /><PageTransition>{children}</PageTransition></main>
-    </div>
+      <MobileShell sidebar={<Sidebar initialActiveTimer={initialActiveTimer} />}>
+        <FestiveTop /><PageTransition>{children}</PageTransition>
+      </MobileShell>
+    </>
     </AvatarsProvider>
   )
 }

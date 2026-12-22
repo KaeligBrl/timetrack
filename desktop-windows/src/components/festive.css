@@ -65,3 +65,10 @@
 }
 @keyframes festive-open { from { height: 0; } }
 @keyframes festive-hello { from { transform: rotate(-18deg); } to { transform: rotate(24deg); } }
+/* Téléphone : bandeau plus bas pour laisser la place au contenu */
+@media (max-width: 640px) {
+  .festive-banner { height: 96px; }
+  .festive-title { padding: 0 10px; }
+  .festive-title b, .festive-anniv .festive-title b { font-size: 34px; }
+  .festive-anniv .festive-title b { font-size: 22px; white-space: normal; text-align: center; }
+}
