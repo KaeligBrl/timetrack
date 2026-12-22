@@ -60,9 +60,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
 
   const [projectMembers, availableMembers, calendarEntries] = await Promise.all([
     getProjectMembers(supabase, projectWithStats.id),
-    canManageMembers
-      ? getAvailableProjectMembers(supabase, projectWithStats.id)
-      : Promise.resolve([]),
+    getAvailableProjectMembers(supabase, projectWithStats.id),
     getCalendarEntries(supabase, rangeStart, rangeEnd, { projectId: projectWithStats.id }),
   ])
 
@@ -267,7 +265,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
         projectId={project.id}
         projectSlug={project.slug}
         creatorId={project.created_by}
-        canManage={canManageMembers}
+        canManage={true}
         members={projectMembers}
         availableMembers={availableMembers}
       />
