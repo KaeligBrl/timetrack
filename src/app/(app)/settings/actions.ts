@@ -58,3 +58,13 @@ export async function createMemberAction(input: { first_name: string; last_name:
   if (!r.error) revalidatePath('/settings')
   return r.error ? { error: r.error } : {}
 }
+
+/** Paramètres › Clients : marque un client « sans budget » (la base vérifie que l'appelant en est membre). */
+export async function setNoBudgetAction(projectId: string, value: boolean): Promise<{ error?: string }> {
+  const supabase = await createServerClient()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).rpc('set_client_no_budget', { p_project_id: projectId, p_value: value })
+  if (error) return { error: error.message }
+  revalidatePath('/clients', 'layout')
+  return {}
+}

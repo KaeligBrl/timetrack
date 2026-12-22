@@ -28,6 +28,7 @@ interface BranchCardProps {
   branch: BranchWithStats
   projectSlug: string
   tauxHorairePerso?: number | null
+  noBudget?: boolean
   canEdit?: boolean
   comments?: InlineComment[]
   notes?: BranchNote[]
@@ -36,7 +37,7 @@ interface BranchCardProps {
   names?: Record<string, string>
 }
 
-export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = false, comments = [], notes = [], currentUserId = null, files = [], names = {} }: BranchCardProps) {
+export function BranchCard({ branch, projectSlug, tauxHorairePerso, noBudget = false, canEdit = false, comments = [], notes = [], currentUserId = null, files = [], names = {} }: BranchCardProps) {
   const monthly = branch.allocation_period === 'monthly'
   const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
   const { consumed_pct, remaining_seconds } = computeBranchStats({
@@ -284,24 +285,24 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
         {/* Budget progress (heures) */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-muted-foreground">
-            {branch.allocated_hours > 0 ? (
+            {branch.allocated_hours > 0 && !noBudget ? (
               <>
                 <span>{consumed_pct}% consommé{monthly ? ' ce mois' : ''}</span>
                 <span className="font-mono">{formatSeconds(remaining_seconds)} restant{monthly ? ` / ${formatSeconds(branch.allocated_hours * 3600)} par mois` : ''}</span>
               </>
             ) : (
               <>
-                <span>Sans temps alloué</span>
+                <span>{noBudget ? 'Temps passé' : 'Sans temps alloué'}</span>
                 <span className="font-mono">{formatSeconds(branch.logged_seconds)} passé</span>
               </>
             )}
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+          {!noBudget && <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <div
               className={`h-full transition-all ${consumed_pct > 100 ? 'bg-destructive' : 'bg-primary'}`}
               style={{ width: `${barWidth}%` }}
             />
-          </div>
+          </div>}
         </div>
 
         <BranchCommentsInline branchId={branch.id} projectSlug={projectSlug} comments={comments} currentUserId={currentUserId}
@@ -309,7 +310,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
         <BranchNotes branchId={branch.id} projectSlug={projectSlug} notes={notes} currentUserId={currentUserId} />
 
         {/* Budget devis */}
-        <div className="border-t pt-2 space-y-1.5">
+        {!noBudget && <div className="border-t pt-2 space-y-1.5">
           <div className="flex items-center justify-between">
             <button type="button" onClick={() => setBudgetOpen(o => !o)} aria-expanded={budgetOpen}
               className="text-xs font-medium text-muted-foreground hover:text-foreground">
@@ -365,7 +366,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, canEdit = fa
           ) : (
             <p className="text-xs text-muted-foreground">Aucun budget défini</p>
           )}
-        </div>
+        </div>}
 
         <BranchHistory branchId={branch.id} />
 

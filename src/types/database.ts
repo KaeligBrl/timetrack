@@ -25,6 +25,7 @@ export type Project = {
   color: string | null;
   completed_at: string | null;
   budget_ht: number | null;
+  no_budget?: boolean;
 };
 
 export type ProjectMember = {

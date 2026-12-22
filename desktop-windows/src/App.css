@@ -557,3 +557,5 @@ select.input { padding-right: 4px; }
 }
 @keyframes modal-in { from { opacity: 0; transform: translateY(20px) scale(.96); } }
 @keyframes fade-in { from { opacity: 0; } }
+.branch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+@media (max-width: 760px) { .branch-grid { grid-template-columns: 1fr; } }

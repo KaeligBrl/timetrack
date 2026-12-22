@@ -12,6 +12,7 @@ export interface Project {
   contact_email?: string | null
   contact_phone?: string | null
   client_notes?: string | null
+  no_budget?: boolean
 }
 
 export interface BranchComment {

@@ -124,7 +124,7 @@ export async function savePreferences(p: Preferences) {
 
 // ── Clients ───────────────────────────────────────────────────────────────────
 
-const PROJECT_COLS = 'id, name, slug, status, color, completed_at, budget_ht, share_token, tjm, contact_name, contact_email, contact_phone, client_notes'
+const PROJECT_COLS = 'id, name, slug, status, color, completed_at, budget_ht, share_token, tjm, contact_name, contact_email, contact_phone, client_notes, no_budget'
 
 export async function getProjects(): Promise<Project[]> {
   // Seulement les clients dont je suis membre (comme le web) : un client créé
@@ -179,6 +179,11 @@ export async function updateProject(projectId: string, name: string, color: stri
 
 export async function setProjectStatus(projectId: string, status: string) {
   check(await supabase.from('projects').update({ status }).eq('id', projectId))
+}
+
+export async function setClientNoBudget(projectId: string, value: boolean): Promise<void> {
+  await rpcFetch('set_client_no_budget', { p_project_id: projectId, p_value: value })
+    .catch((e: Error) => { const m = /"message":"([^"]+)"/.exec(e.message); throw new Error(m ? m[1] : e.message) })
 }
 
 export async function deleteProject(projectId: string) {

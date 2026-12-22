@@ -253,7 +253,7 @@ export async function getProjectWithStats(
   // 1. Load the project row
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, name, slug, status, created_by, created_at, color, completed_at, budget_ht')
+    .select('id, name, slug, status, created_by, created_at, color, completed_at, budget_ht, no_budget')
     .eq('slug', project_slug)
     .single()
 

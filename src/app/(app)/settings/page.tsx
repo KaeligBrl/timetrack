@@ -12,8 +12,9 @@ import { setProjectStatusAction } from './actions'
 import { DeleteUserButton } from './delete-user-button'
 import { AddMemberForm } from './add-member-form'
 import { MemberAdmin } from './member-admin'
+import { NoBudgetClients } from './no-budget-clients'
 
-type ProjectRow = { id: string; name: string; slug: string; status: 'active' | 'archived'; created_by: string }
+type ProjectRow = { id: string; name: string; slug: string; status: 'active' | 'archived'; created_by: string; no_budget: boolean }
 type Profile = { id: string; first_name: string | null; last_name: string | null; full_name: string | null; email: string | null }
 
 function getDisplayName(p: Profile): string {
@@ -32,7 +33,7 @@ export default async function SettingsPage() {
   const projectIds = (memberships ?? []).map((m) => m.project_id)
   let projects: ProjectRow[] = []
   if (projectIds.length) {
-    const { data } = await supabase.from('projects').select('id, name, slug, status, created_by').in('id', projectIds).order('name')
+    const { data } = await supabase.from('projects').select('id, name, slug, status, created_by, no_budget').in('id', projectIds).order('name')
     projects = (data ?? []) as ProjectRow[]
   }
   const { data: allProfiles } = await supabase.from('profiles').select('id, first_name, last_name, full_name, email').order('full_name')
@@ -89,6 +90,7 @@ export default async function SettingsPage() {
         <h2 className="text-lg font-semibold">Clients</h2>
         <p className="text-sm text-muted-foreground">Consultez vos clients et archivez ceux qui sont terminés.</p>
       </div>
+      {projects.length > 0 && <NoBudgetClients clients={projects.map((p) => ({ id: p.id, name: p.name, no_budget: !!p.no_budget }))} />}
       <Card>
         <CardContent className="divide-y p-0">
           {projects.length === 0 ? (

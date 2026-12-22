@@ -134,7 +134,7 @@ export default function ProjectDetail({ project, onExit }: Props) {
 
       <ProjectClientBar project={project} />
 
-      <ProjectBudgetSection branches={branches} taux={taux} />
+      {!project.no_budget && <ProjectBudgetSection branches={branches} taux={taux} />}
 
       <Card>
         <div className="stack16">
@@ -143,16 +143,16 @@ export default function ProjectDetail({ project, onExit }: Props) {
               <SectionLabel>Temps total</SectionLabel>
               <div className="row baseline gap6">
                 <span className="big-number">{formatDuration(totalLogged)}</span>
-                <span className="muted medium">/ {formatDuration(totalAllocated)}</span>
+                {!project.no_budget && <span className="muted medium">/ {formatDuration(totalAllocated)}</span>}
               </div>
             </div>
             <div className="spacer" />
-            <div className="stack2 align-end">
+            {!project.no_budget && <div className="stack2 align-end">
               <span className="pct-number">{totalPct}%</span>
               <span className="muted tiny-11">consommé · {formatDuration(Math.max(0, totalAllocated - totalLogged))} restantes</span>
-            </div>
+            </div>}
           </div>
-          <BudgetBar pct={totalPct} height={9} />
+          {!project.no_budget && <BudgetBar pct={totalPct} height={9} />}
           {summary && (
             <>
               <div className="divider" />
@@ -191,17 +191,17 @@ export default function ProjectDetail({ project, onExit }: Props) {
               </button>
             ))}
           </div>
-          <div className="stack10">
+          <div className="branch-grid">
             {branches
               .filter(b => (b.status === 'completed') === (projetsFilter === 'termines'))
               .map((b, idx) => (
-              <BranchCard key={b.id} branch={b} colorIndex={idx} taux={taux} onChanged={load} onDetail={() => setDetailBranch(b)} />
+              <BranchCard key={b.id} branch={b} colorIndex={idx} taux={taux} onChanged={load} onDetail={() => setDetailBranch(b)} noBudget={!!project.no_budget} />
             ))}
           </div>
         </section>
       )}
 
-      <CreateBranchSection projectId={project.id} members={members} onCreated={load} />
+      <CreateBranchSection noBudget={!!project.no_budget} projectId={project.id} members={members} onCreated={load} />
 
       <AssignMemberSection branches={branches} members={members} onAssigned={load} />
 
@@ -337,7 +337,8 @@ function MembersSection({ projectId, members, allUsers, onChanged }: { projectId
 
 // ── Carte de projet ────────────────────────────────────────────────────────────
 
-function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
+function BranchCard({ branch, colorIndex, taux, onChanged, onDetail, noBudget = false }: {
+  noBudget?: boolean
   branch: Branch
   colorIndex: number
   taux: number | null
@@ -411,20 +412,20 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail }: {
               <div className="stack2 align-end">
                 <div className="row baseline gap4">
                   <span className="mono strong">{formatDuration(used)}</span>
-                  {allocated > 0 && <span className="muted small">/ {formatDuration(allocated)}{monthly ? ' / mois' : ''}</span>}
+                  {allocated > 0 && !noBudget && <span className="muted small">/ {formatDuration(allocated)}{monthly ? ' / mois' : ''}</span>}
                 </div>
-                <span className="muted tiny-11">{allocated > 0 ? `${pct}% · ${formatDuration(Math.max(0, allocated - used))} restant${monthly ? ' ce mois' : ''}` : 'Sans temps alloué'}</span>
+                <span className="muted tiny-11">{noBudget ? 'Temps passé' : allocated > 0 ? `${pct}% · ${formatDuration(Math.max(0, allocated - used))} restant${monthly ? ' ce mois' : ''}` : 'Sans temps alloué'}</span>
               </div>
               <button className="btn btn-grey btn-small" onClick={onDetail}>Détails</button>
             </div>
           </div>
 
-          <BudgetBar pct={pct} height={6} />
+          {!noBudget && <BudgetBar pct={pct} height={6} />}
 
           <BranchCommentsInline branchId={branch.id} />
           <BranchNotes branchId={branch.id} />
 
-          <BranchBudgetRow branch={branch} taux={taux} onChanged={onChanged} />
+          {!noBudget && <BranchBudgetRow branch={branch} taux={taux} onChanged={onChanged} />}
 
           <BranchHistory branchId={branch.id} onChanged={onChanged} />
 
@@ -597,7 +598,7 @@ function BranchCommentsInline({ branchId }: { branchId: string }) {
 
 // ── Créer un projet ───────────────────────────────────────────────────────────
 
-function CreateBranchSection({ projectId, members, onCreated }: { projectId: string; members: Member[]; onCreated: () => Promise<void> }) {
+function CreateBranchSection({ projectId, members, onCreated, noBudget = false }: { noBudget?: boolean; projectId: string; members: Member[]; onCreated: () => Promise<void> }) {
   const [expanded, setExpanded] = useState(false)
   const [name, setName] = useState('')
   const [hours, setHours] = useState('')
@@ -641,13 +642,15 @@ function CreateBranchSection({ projectId, members, onCreated }: { projectId: str
               <Field label="Nom" style={{ flex: 1 }}>
                 <input className="input" placeholder="Nom du projet" value={name} onChange={e => setName(e.target.value)} />
               </Field>
+              {!noBudget && <>
+
               <Field label="Temps alloué (facultatif)" style={{ width: 300 }}>
                 <div className="row gap6 align-center"><input className="input input-narrow" placeholder="0" value={days} onChange={e => setDays(e.target.value)} /><span className="muted small">j</span><input className="input input-narrow" placeholder="0" value={hours} onChange={e => setHours(e.target.value)} /><span className="muted small">h</span>
                   <select className="input" style={{ width: 'auto' }} value={period} onChange={e => setPeriod(e.target.value as 'total' | 'monthly')}><option value="total">au total</option><option value="monthly">par mois</option></select></div>
               </Field>
               <Field label="Budget HT (€)" style={{ width: 120 }}>
                 <input className="input" placeholder="ex. 1500" value={budget} onChange={e => setBudget(e.target.value)} />
-              </Field>
+              </Field></>}
             </div>
             <Field label="Assigner à">
               <select className="input" value={assignee} onChange={e => setAssignee(e.target.value)}>

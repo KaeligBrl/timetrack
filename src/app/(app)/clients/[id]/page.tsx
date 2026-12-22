@@ -247,7 +247,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
 
       <ProjectClientBar projectId={project.id} projectSlug={project.slug} />
 
-      <ProjectBudgetCard
+      {!project.no_budget && <ProjectBudgetCard
         projectId={project.id}
         projectSlug={project.slug}
         budgetHt={totalBranchBudgetHt}
@@ -255,13 +255,13 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
         allocatedSeconds={projectStats.total_allocated_seconds}
         loggedSeconds={projectStats.logged_seconds}
         tauxHorairePerso={tauxHoraire}
-      />
+      />}
 
-      <BudgetOverviewCard
+      {!project.no_budget && <BudgetOverviewCard
         total_allocated_seconds={projectStats.total_allocated_seconds}
         logged_seconds={projectStats.logged_seconds}
         consumed_pct={projectStats.consumed_pct}
-      />
+      />}
 
       <ProjectMembersManager
         projectId={project.id}
@@ -289,11 +289,11 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
               ))}
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             {branches
               .filter((b) => (b.status === 'completed') === (projetsFilter === 'termines'))
               .map((branch) => (
-              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} notes={notesByBranch.get(branch.id) ?? []} currentUserId={user?.id ?? null} files={filesByBranch.get(branch.id) ?? []} names={authorNames} />
+              <BranchCard key={branch.id} branch={branch} projectSlug={project.slug} noBudget={!!project.no_budget} tauxHorairePerso={tauxHoraire} canEdit={canManageMembers} comments={commentsByBranch.get(branch.id) ?? []} notes={notesByBranch.get(branch.id) ?? []} currentUserId={user?.id ?? null} files={filesByBranch.get(branch.id) ?? []} names={authorNames} />
             ))}
           </div>
         </section>
@@ -312,8 +312,8 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
               <form action={createBranchFormAction} className="flex flex-col gap-3">
                 <input type="hidden" name="project_id" value={projectWithStats.id} />
                 <Input name="name" placeholder="Nom du projet" required />
-                <div className="space-y-1"><p className="text-xs text-muted-foreground">Temps alloué (facultatif)</p><div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">h</span><select name="allocation_period" defaultValue="total" className="h-9 rounded-md border bg-background px-2 text-sm"><option value="total">au total</option><option value="monthly">par mois</option></select></div></div>
-                <Input name="budget_ht" type="number" min="0" step="0.01" placeholder="Budget HT (€) — optionnel" />
+                {!project.no_budget && <><div className="space-y-1"><p className="text-xs text-muted-foreground">Temps alloué (facultatif)</p><div className="flex items-center gap-2"><Input name="allocated_days" type="number" min="0" step="0.5" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">j</span><Input name="allocated_hours" type="number" min="0" step="0.25" placeholder="0" className="w-20" /><span className="text-sm text-muted-foreground">h</span><select name="allocation_period" defaultValue="total" className="h-9 rounded-md border bg-background px-2 text-sm"><option value="total">au total</option><option value="monthly">par mois</option></select></div></div>
+                <Input name="budget_ht" type="number" min="0" step="0.01" placeholder="Budget HT (€) — optionnel" /></>}
                 <select name="assigned_user_id" required defaultValue="" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
                   <option value="" disabled>Sélectionner un membre…</option>
                   {projectMembers.map((p) => {

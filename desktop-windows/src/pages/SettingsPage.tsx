@@ -316,6 +316,16 @@ function ProjectsTab({ onProjectsChanged }: { onProjectsChanged: () => Promise<v
     }
   }
 
+  async function setNoBudget(id: string, value: boolean) {
+    setError(null)
+    try {
+      await api.setClientNoBudget(id, value)
+      await Promise.all([load(), onProjectsChanged()])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   async function setStatus(p: Project, status: 'archived' | 'active') {
     setError(null)
     try {
@@ -343,6 +353,24 @@ function ProjectsTab({ onProjectsChanged }: { onProjectsChanged: () => Promise<v
             <button className="btn btn-accent" disabled={!name.trim() || !slugify(name) || creating} onClick={create}>{creating ? '…' : 'Créer'}</button>
             <button className="btn btn-bordered" onClick={() => setShowCreate(false)}>Annuler</button>
           </div>
+        </fieldset>
+      )}
+
+      {!loading && projects.length > 0 && (
+        <fieldset className="group">
+          <strong className="small">Clients sans budget</strong>
+          <span className="muted small">Pour le travail offert (associations, bénévolat) ou pour nous-mêmes : pas de budget devis, de temps alloué ni de budget HT.</span>
+          <select className="input" value="" onChange={e => e.target.value && setNoBudget(e.target.value, true)}>
+            <option value="">{projects.some(p => !p.no_budget) ? 'Ajouter un client…' : 'Tous les clients sont déjà sans budget'}</option>
+            {projects.filter(p => !p.no_budget).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          {projects.some(p => p.no_budget) && (
+            <div className="row gap6 wrap">
+              {projects.filter(p => p.no_budget).map(p => (
+                <span key={p.id} className="pill-muted">{p.name} <button className="link-muted" aria-label={`Retirer ${p.name}`} onClick={() => setNoBudget(p.id, false)}>✕</button></span>
+              ))}
+            </div>
+          )}
         </fieldset>
       )}
 
