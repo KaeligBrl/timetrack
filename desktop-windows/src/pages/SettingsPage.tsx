@@ -8,7 +8,6 @@ import { ReminderSettingsForm } from '../components/reminders'
 import { notify } from '../components/Assistant'
 import { supabase } from '../lib/supabase'
 import AccountEditor from '../components/AccountEditor'
-import MemberClients from '../components/MemberClients'
 
 const WEEKDAYS = [
   { value: 'monday', label: 'Lundi' },
@@ -238,7 +237,6 @@ function TeamTab({ onProfileSaved }: { onProfileSaved?: () => void }) {
               {u.id === me && (
                 <button className="btn btn-bordered btn-small" onClick={() => setEditingSelf(true)}>✎ Modifier</button>
               )}
-              {iAmAdmin && u.id !== me && <MemberClients userId={u.id} name={displayName(u)} />}
               {iAmAdmin && u.id !== me && <button className="link-muted" onClick={() => act(() => api.setAdmin(u.id, !status.get(u.id)?.is_admin))}>{status.get(u.id)?.is_admin ? 'Retirer admin' : 'Nommer admin'}</button>}
               {iAmAdmin && u.id !== me && status.get(u.id)?.has_mfa && <button className="link-muted" onClick={() => setUnlock(u)}>Téléphone perdu</button>}
               {iAmAdmin && u.id !== me && (

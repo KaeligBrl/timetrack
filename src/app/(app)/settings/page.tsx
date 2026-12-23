@@ -12,7 +12,6 @@ import { setProjectStatusAction } from './actions'
 import { DeleteUserButton } from './delete-user-button'
 import { AddMemberForm } from './add-member-form'
 import { MemberAdmin } from './member-admin'
-import { MemberClients } from './member-clients'
 import { NoBudgetClients } from './no-budget-clients'
 
 type ProjectRow = { id: string; name: string; slug: string; status: 'active' | 'archived'; created_by: string; no_budget: boolean }
@@ -74,7 +73,6 @@ export default async function SettingsPage() {
               )}
               {iAmAdmin && profile.id !== user.id && (
                 <span className="flex items-center gap-3">
-                  <MemberClients userId={profile.id} name={getDisplayName(profile)} />
                   <MemberAdmin userId={profile.id} isAdmin={!!team.get(profile.id)?.is_admin} hasMfa={!!team.get(profile.id)?.has_mfa} />
                   <DeleteUserButton userId={profile.id} name={getDisplayName(profile)} />
                 </span>
