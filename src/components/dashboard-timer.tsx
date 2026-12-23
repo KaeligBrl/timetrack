@@ -42,6 +42,8 @@ interface DashboardTimerProps {
   projectName: string | null
   branchName: string | null
   userId: string
+  /** Client sans budget : on peut décrire la tâche en cours */
+  noBudget?: boolean
 }
 
 export function DashboardTimer({
@@ -50,6 +52,7 @@ export function DashboardTimer({
   projectName,
   branchName,
   userId,
+  noBudget = false,
 }: DashboardTimerProps) {
   const [entry, setEntry] = useState<TimeEntry | null>(initialEntry)
   const [elapsed, setElapsed] = useState(0)
@@ -212,7 +215,7 @@ export function DashboardTimer({
           </div>
         )}
 
-        {isActive && entry && <EntryNote key={entry.id} entryId={entry.id} initial={(entry as TimeEntry & { note?: string | null }).note ?? ''} />}
+        {isActive && entry && noBudget && <EntryNote key={entry.id} entryId={entry.id} initial={(entry as TimeEntry & { note?: string | null }).note ?? ''} />}
 
         {/* Boutons */}
         {isActive && (

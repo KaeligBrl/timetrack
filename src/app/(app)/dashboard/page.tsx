@@ -89,6 +89,7 @@ export default async function DashboardPage() {
             projectName={activeEntry?.branches.projects.name ?? null}
             branchName={activeEntry?.branches.name ?? null}
             userId={user?.id ?? ''}
+            noBudget={!!projects.find((p) => p.id === activeEntry?.branches.projects.id)?.no_budget}
           />
 
           <div className="flex justify-end">

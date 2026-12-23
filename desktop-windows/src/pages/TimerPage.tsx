@@ -42,7 +42,7 @@ export default function TimerPage({ projects, loadingProjects }: { projects: Pro
             <div className="spacer" />
             <span className="timer-huge">{formatElapsed(timer.elapsed)}</span>
           </div>
-          <EntryNote key={timer.active.id} entryId={timer.active.id} initial={timer.active.note ?? ''} />
+          {timer.active.no_budget && <EntryNote key={timer.active.id} entryId={timer.active.id} initial={timer.active.note ?? ''} />}
           <button className="btn btn-danger btn-large btn-block" onClick={timer.stop}>■ Arrêter le timer</button>
         </fieldset>
       ) : (

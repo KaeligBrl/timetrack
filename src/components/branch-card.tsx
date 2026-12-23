@@ -408,7 +408,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, noBudget = f
                 {isStopping ? '…' : '■ Arrêter'}
               </Button>
             </div>
-            {activeEntry && activeEntry.user_id === currentUserId && (
+            {noBudget && activeEntry && activeEntry.user_id === currentUserId && (
               <EntryNote key={activeEntry.id} entryId={activeEntry.id} initial={(activeEntry as typeof activeEntry & { note?: string | null }).note ?? ''} />
             )}
           </div>

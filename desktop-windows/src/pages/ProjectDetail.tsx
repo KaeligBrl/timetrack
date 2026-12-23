@@ -461,7 +461,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail, noBudget = 
               </>
             )}
           </div>
-          {isActive && timer.active && <EntryNote key={timer.active.id} entryId={timer.active.id} initial={timer.active.note ?? ''} />}
+          {noBudget && isActive && timer.active && <EntryNote key={timer.active.id} entryId={timer.active.id} initial={timer.active.note ?? ''} />}
           {timer.error && (isActive || isPausedHere || isStarting) && <p className="error">{timer.error}</p>}
 
           <div className="divider" />

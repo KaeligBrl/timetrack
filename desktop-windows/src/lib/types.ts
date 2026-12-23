@@ -85,6 +85,7 @@ export interface ActiveTimer {
   branch_name: string
   project_name: string
   note?: string | null
+  no_budget?: boolean
 }
 
 export interface HistoryRow {
