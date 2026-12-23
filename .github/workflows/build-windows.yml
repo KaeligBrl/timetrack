@@ -109,6 +109,8 @@ jobs:
 
   release:
     needs: [version, build]
+    # Publie même si une seule plateforme a réussi (les machines Mac de GitHub manquent parfois).
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -138,18 +140,23 @@ jobs:
           python3 - <<'PY'
           import glob, json, os, datetime
           base, version = os.environ["BASE"], os.environ["VERSION"]
-          exe = os.path.basename(sorted(glob.glob("out/*-setup.exe"))[0])
           sig = lambda f: open(f).read().strip()
+          platforms = {}
+          exes = sorted(glob.glob("out/*-setup.exe"))
+          if exes:
+              exe = os.path.basename(exes[0])
+              platforms["windows-x86_64"] = {"signature": sig(f"out/{exe}.sig"), "url": f"{base}/{exe}"}
           mac = "Shebapp_universal.app.tar.gz"
+          if os.path.exists(f"out/{mac}"):
+              for arch in ("darwin-aarch64", "darwin-x86_64"):
+                  platforms[arch] = {"signature": sig(f"out/{mac}.sig"), "url": f"{base}/{mac}"}
+          if not platforms:
+              raise SystemExit("Aucune plateforme construite")
           data = {
               "version": version,
               "notes": open("notes.md").read().strip(),
               "pub_date": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "platforms": {
-                  "windows-x86_64": {"signature": sig(f"out/{exe}.sig"), "url": f"{base}/{exe}"},
-                  "darwin-aarch64": {"signature": sig(f"out/{mac}.sig"), "url": f"{base}/{mac}"},
-                  "darwin-x86_64": {"signature": sig(f"out/{mac}.sig"), "url": f"{base}/{mac}"},
-              },
+              "platforms": platforms,
           }
           json.dump(data, open("out/latest.json", "w"), ensure_ascii=False, indent=2)
           PY
