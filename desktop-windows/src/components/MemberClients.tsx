@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type React from 'react'
 import { rpcFetch } from '../lib/supabase'
 
 type Client = { id: string; name: string; member: boolean; creator: boolean }
@@ -9,6 +10,7 @@ const msg = (e: unknown) => { const t = e instanceof Error ? e.message : String(
 /** Paramètres › Équipe (admin) : les clients d'un membre. Coché = il voit tous les projets du client. */
 export default function MemberClients({ userId, name }: { userId: string; name: string }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 0, right: 8 })
   const [access, setAccess] = useState<Access | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -16,7 +18,11 @@ export default function MemberClients({ userId, name }: { userId: string; name: 
   async function load() {
     try { setAccess(await rpcFetch('admin_member_access', { p_user_id: userId }) as Access) } catch (e) { setError(msg(e)) }
   }
-  async function toggleOpen() { setOpen(o => !o); if (!access) await load() }
+  async function toggleOpen(e: React.MouseEvent<HTMLButtonElement>) {
+    const r = e.currentTarget.getBoundingClientRect()
+    setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 340), right: Math.max(8, window.innerWidth - r.right) })
+    setOpen(o => !o); if (!access) await load()
+  }
   async function run(fn: string, args: Record<string, unknown>) {
     setBusy(true); setError(null)
     try { await rpcFetch(fn, args) } catch (e) { setError(msg(e)) }
@@ -29,7 +35,7 @@ export default function MemberClients({ userId, name }: { userId: string; name: 
     <span style={{ position: 'relative' }}>
       <button className="icon-btn" title={`Clients de ${name}`} aria-expanded={open} onClick={toggleOpen}>🗂</button>
       {open && (
-        <div className="group" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30, width: 280, background: 'var(--surface)', boxShadow: '0 8px 24px rgba(0,0,0,.15)', padding: 12, borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="group" style={{ position: 'fixed', right: pos.right, top: pos.top, zIndex: 50, width: 280, background: 'var(--surface)', boxShadow: '0 8px 24px rgba(0,0,0,.15)', padding: 12, borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <strong className="small">Clients de {name}</strong>
           <span className="muted tiny-11">Coché : {name} voit tous les projets de ce client.</span>
           {!access ? <span className="muted small">Chargement…</span> : (

@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import type React from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
 
 type Client = { id: string; name: string; member: boolean; creator: boolean }
@@ -8,6 +9,7 @@ type Access = { all: boolean; clients: Client[] }
 /** Paramètres › Équipe (admin) : les clients d'un membre. Coché = il voit tous les projets du client. */
 export function MemberClients({ userId, name }: { userId: string; name: string }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   const [access, setAccess] = useState<Access | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -20,7 +22,9 @@ export function MemberClients({ userId, name }: { userId: string; name: string }
     setAccess(data as Access)
   }
 
-  async function toggleOpen() {
+  async function toggleOpen(e: React.MouseEvent<HTMLButtonElement>) {
+    const r = e.currentTarget.getBoundingClientRect()
+    setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 340), right: Math.max(8, window.innerWidth - r.right) })
     setOpen((o) => !o)
     if (!access) await load()
   }
@@ -39,7 +43,7 @@ export function MemberClients({ userId, name }: { userId: string; name: string }
       <button type="button" onClick={toggleOpen} aria-expanded={open} title={`Clients de ${name}`}
         className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">🗂</button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 w-72 space-y-2 rounded-lg border bg-background p-3 text-left shadow-lg">
+        <div style={pos ?? undefined} className="fixed z-50 w-72 space-y-2 rounded-lg border bg-background p-3 text-left shadow-lg">
           <p className="text-sm font-medium">Clients de {name}</p>
           <p className="text-xs text-muted-foreground">Coché : {name} voit tous les projets de ce client.</p>
           {!access ? <p className="text-xs text-muted-foreground">Chargement…</p> : (
