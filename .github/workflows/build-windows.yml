@@ -32,7 +32,7 @@ jobs:
           - os: windows-latest
             platform: windows
             args: ''
-          - os: macos-15
+          - os: macos-15-intel
             platform: macos
             args: '--target universal-apple-darwin'
     runs-on: ${{ matrix.os }}
