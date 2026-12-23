@@ -230,6 +230,8 @@ export type BranchWithStats = Branch & {
   logged_seconds: number
   /** Seconds logged since the 1st of the current month. */
   month_logged_seconds: number
+  /** Part du temps enregistrée par le chrono IA (hooks Claude Code). */
+  ai_seconds: number
   /** Active (open-ended) timer entries for this branch (usually 0 or 1). */
   active_entries: TimeEntry[]
 }
@@ -272,7 +274,7 @@ export async function getProjectWithStats(
   // 3. Completed time entries — only rows with duration_seconds set
   const { data: completedRows } = await supabase
     .from('time_entries')
-    .select('branch_id, started_at, duration_seconds')
+    .select('branch_id, started_at, duration_seconds, is_ai')
     .in('branch_id', branchIds)
     .not('ended_at', 'is', null)
 
@@ -286,11 +288,13 @@ export async function getProjectWithStats(
   // Build per-branch accumulated completed seconds
   const completedSecsMap = new Map<string, number>()
   const monthSecsMap = new Map<string, number>()
+  const aiSecsMap = new Map<string, number>()
   const nowD = new Date()
   const monthStart = new Date(nowD.getFullYear(), nowD.getMonth(), 1).getTime()
   for (const row of completedRows ?? []) {
     const existing = completedSecsMap.get(row.branch_id) ?? 0
     completedSecsMap.set(row.branch_id, existing + (row.duration_seconds ?? 0))
+    if (row.is_ai) aiSecsMap.set(row.branch_id, (aiSecsMap.get(row.branch_id) ?? 0) + (row.duration_seconds ?? 0))
     if (new Date(row.started_at).getTime() >= monthStart) monthSecsMap.set(row.branch_id, (monthSecsMap.get(row.branch_id) ?? 0) + (row.duration_seconds ?? 0))
   }
 
@@ -314,6 +318,7 @@ export async function getProjectWithStats(
       ...branch,
       logged_seconds: completedSecs + activeSecs,
       month_logged_seconds: (monthSecsMap.get(branch.id) ?? 0) + activeSecs,
+      ai_seconds: aiSecsMap.get(branch.id) ?? 0,
       active_entries: activeEntries,
     }
   })
@@ -485,7 +490,7 @@ export async function getBranchById(
   if (error || !data) return null
   const raw = data as unknown as Record<string, unknown>
   const { projects: project, ...branch } = raw
-  return { ...(branch as BranchWithStats), logged_seconds: 0, month_logged_seconds: 0, active_entries: [], project: project as Project }
+  return { ...(branch as BranchWithStats), logged_seconds: 0, month_logged_seconds: 0, ai_seconds: 0, active_entries: [], project: project as Project }
 }
 
 export async function updateBranch(

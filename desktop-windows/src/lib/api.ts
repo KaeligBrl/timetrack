@@ -234,11 +234,13 @@ export async function getBranchesWithStats(projectId: string): Promise<Branch[]>
   const ids = raw.map(b => b.id as string)
   const secs: Record<string, number> = {}
   const monthSecs: Record<string, number> = {}
+  const aiSecs: Record<string, number> = {}
   const monthStart = startOfMonth().getTime()
   if (ids.length) {
-    const entries = check(await supabase.from('time_entries').select('branch_id, started_at, duration_seconds').in('branch_id', ids).not('ended_at', 'is', null)) as { branch_id: string; started_at: string; duration_seconds: number | null }[]
+    const entries = check(await supabase.from('time_entries').select('branch_id, started_at, duration_seconds, is_ai').in('branch_id', ids).not('ended_at', 'is', null)) as { branch_id: string; started_at: string; duration_seconds: number | null; is_ai: boolean | null }[]
     for (const e of entries) {
       secs[e.branch_id] = (secs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
+      if (e.is_ai) aiSecs[e.branch_id] = (aiSecs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
       if (new Date(e.started_at).getTime() >= monthStart) monthSecs[e.branch_id] = (monthSecs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
     }
   }
@@ -255,6 +257,7 @@ export async function getBranchesWithStats(projectId: string): Promise<Branch[]>
     due_date: (b.due_date as string | null) ?? null,
     logged_seconds: secs[b.id as string] ?? 0,
     month_logged_seconds: monthSecs[b.id as string] ?? 0,
+    ai_seconds: aiSecs[b.id as string] ?? 0,
     branch_assignments: (b.branch_assignments as BranchAssignment[]) ?? [],
   }))
 }
@@ -431,7 +434,7 @@ export async function createManualEntry(branchId: string, start: Date, end: Date
 export async function createManualDuration(branchId: string, day: Date, seconds: number) {
   const uid = await getUserId()
   const { from, to } = dayRange(day)
-  const busy = check(await supabase.from('time_entries').select('started_at, ended_at').eq('user_id', uid ?? '').lt('started_at', to).or(`ended_at.is.null,ended_at.gt.${from}`)) as Busy[]
+  const busy = check(await supabase.from('time_entries').select('started_at, ended_at').eq('is_ai', false).eq('user_id', uid ?? '').lt('started_at', to).or(`ended_at.is.null,ended_at.gt.${from}`)) as Busy[]
   const start = freeSlotStart(day, seconds, busy)
   await createManualEntry(branchId, start, new Date(start.getTime() + seconds * 1000))
 }
@@ -892,4 +895,9 @@ export async function loginColor(email: string): Promise<string | null> {
     const { color } = await res.json() as { color: string | null }
     return color && /^#[0-9a-f]{6}$/i.test(color) ? color : null
   } catch { return null }
+}
+
+/** Chrono IA : crée une clé pour relier un dossier Claude Code à une tâche (affichée une fois). */
+export async function createAiLink(branchId: string): Promise<string> {
+  return await rpcFetch('create_ai_link', { p_branch_id: branchId }) as string
 }

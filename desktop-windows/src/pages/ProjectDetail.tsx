@@ -1,3 +1,4 @@
+import AiLink from '../components/AiLink'
 import { dueInfo } from '../lib/due'
 import { WEB_URL } from '../lib/config'
 import { HOURS_PER_DAY, daysHoursToHours } from '../lib/days'
@@ -422,6 +423,10 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail, noBudget = 
           </div>
 
           {!noBudget && <BudgetBar pct={pct} height={6} />}
+          <div className="row muted tiny-11" style={{ justifyContent: 'space-between' }}>
+            <span>🤖 Temps passé par l'IA : <span className="mono">{formatDuration(branch.ai_seconds)}</span></span>
+            <AiLink branchId={branch.id} />
+          </div>
 
           <BranchCommentsInline branchId={branch.id} />
           <BranchNotes branchId={branch.id} />

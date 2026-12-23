@@ -82,7 +82,7 @@ export async function addManualTimeAction(formData: FormData): Promise<void> {
 
   const baseDate = date ? new Date(date) : new Date()
   const { from, to } = dayRange(baseDate)
-  const { data: busy } = await supabase.from('time_entries').select('started_at, ended_at').eq('user_id', user.id).lt('started_at', to).or(`ended_at.is.null,ended_at.gt.${from}`)
+  const { data: busy } = await supabase.from('time_entries').select('started_at, ended_at').eq('is_ai', false).eq('user_id', user.id).lt('started_at', to).or(`ended_at.is.null,ended_at.gt.${from}`)
   const start = freeSlotStart(baseDate, totalSeconds, busy ?? [])
   const ended = new Date(start.getTime() + totalSeconds * 1000)
 

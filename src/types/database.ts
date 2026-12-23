@@ -68,6 +68,8 @@ export type TimeEntry = {
   ended_at: string | null;
   duration_seconds: number | null;
   created_at: string;
+  /** Temps enregistré par le chrono IA (hooks Claude Code). */
+  is_ai?: boolean;
 };
 
 export type Database = {

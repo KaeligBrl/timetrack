@@ -16,6 +16,7 @@ import { BranchNotes, type BranchNote } from '@/components/branch-notes'
 import { BranchCommentsInline, type InlineComment } from '@/components/branch-comments-inline'
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
 import { EntryNote } from '@/components/dashboard-timer'
+import { AiLink } from '@/components/ai-link'
 import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/clients/[id]/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
@@ -41,6 +42,7 @@ interface BranchCardProps {
 export function BranchCard({ branch, projectSlug, tauxHorairePerso, noBudget = false, canEdit = false, comments = [], notes = [], currentUserId = null, files = [], names = {} }: BranchCardProps) {
   const monthly = branch.allocation_period === 'monthly'
   const used = monthly ? branch.month_logged_seconds : branch.logged_seconds
+  const isAssigned = !!currentUserId && branch.branch_assignments.some((x) => x.user_id === currentUserId)
   const { consumed_pct, remaining_seconds } = computeBranchStats({
     allocated_hours: branch.allocated_hours,
     logged_seconds: used,
@@ -298,6 +300,12 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, noBudget = f
               </>
             )}
           </div>
+          {(branch.ai_seconds > 0 || isAssigned) && (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>🤖 Temps passé par l&apos;IA : <span className="font-mono">{formatSeconds(branch.ai_seconds)}</span></span>
+              {isAssigned && <AiLink branchId={branch.id} />}
+            </div>
+          )}
           {!noBudget && <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <div
               className={`h-full transition-all ${consumed_pct > 100 ? 'bg-destructive' : 'bg-primary'}`}

@@ -63,6 +63,8 @@ export interface Branch {
   logged_seconds: number
   /** Temps passé depuis le 1er du mois en cours */
   month_logged_seconds: number
+  /** Part enregistrée par le chrono IA (hooks Claude Code). */
+  ai_seconds: number
   branch_assignments: BranchAssignment[]
 }
 
