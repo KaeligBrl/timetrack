@@ -34,10 +34,6 @@ export default function MemberClients({ userId, name }: { userId: string; name: 
           <span className="muted tiny-11">Coché : {name} voit tous les projets de ce client.</span>
           {!access ? <span className="muted small">Chargement…</span> : (
             <>
-              <label className="row gap6 small strong">
-                <input type="checkbox" checked={access.all} disabled={busy} onChange={e => run('admin_set_all_clients', { p_user_id: userId, p_value: e.target.checked })} />
-                Tous les clients, y compris les nouveaux
-              </label>
               <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {access.clients.map(c => (
                   <label key={c.id} className="row gap6 small">

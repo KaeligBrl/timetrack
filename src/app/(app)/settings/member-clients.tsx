@@ -44,11 +44,6 @@ export function MemberClients({ userId, name }: { userId: string; name: string }
           <p className="text-xs text-muted-foreground">Coché : {name} voit tous les projets de ce client.</p>
           {!access ? <p className="text-xs text-muted-foreground">Chargement…</p> : (
             <>
-              <label className="flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1.5 text-sm font-medium">
-                <input type="checkbox" checked={access.all} disabled={busy}
-                  onChange={(e) => run('admin_set_all_clients', { p_user_id: userId, p_value: e.target.checked })} />
-                Tous les clients, y compris les nouveaux
-              </label>
               <div className="max-h-60 space-y-0.5 overflow-y-auto">
                 {access.clients.map((c) => (
                   <label key={c.id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
