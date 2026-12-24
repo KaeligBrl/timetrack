@@ -303,7 +303,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, noBudget = f
           {(branch.ai_seconds > 0 || isAssigned) && (
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>🤖 Temps passé par l&apos;IA : <span className="font-mono">{formatSeconds(branch.ai_seconds)}</span></span>
-              {isAssigned && <AiLink branchId={branch.id} />}
+              {isAssigned && <AiLink branchId={branch.id} aiSite={branch.ai_site ?? null} />}
             </div>
           )}
           {!noBudget && <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">

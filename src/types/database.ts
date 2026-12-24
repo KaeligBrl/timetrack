@@ -45,6 +45,8 @@ export type Branch = {
   budget_ht: number | null;
   status: 'active' | 'completed';
   completed_at: string | null;
+  /** Site WordPress relié au chrono IA (ex. « client.fr »). */
+  ai_site?: string | null;
 };
 
 export type BranchAssignment = {

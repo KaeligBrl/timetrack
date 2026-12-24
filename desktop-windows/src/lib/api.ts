@@ -228,7 +228,7 @@ export async function unassignUserFromBranch(branchId: string, userId: string) {
 export async function getBranchesWithStats(projectId: string): Promise<Branch[]> {
   const raw = check(await supabase
     .from('branches')
-    .select('id, name, project_id, allocated_hours, allocation_period, color, budget_ht, status, completed_at, due_date, branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
+    .select('id, name, project_id, allocated_hours, allocation_period, color, budget_ht, status, completed_at, due_date, ai_site, branch_assignments(user_id, profiles(first_name, last_name, full_name, color))')
     .eq('project_id', projectId)
     .order('name')) as Row[]
   const ids = raw.map(b => b.id as string)
@@ -255,6 +255,7 @@ export async function getBranchesWithStats(projectId: string): Promise<Branch[]>
     status: (b.status as string) ?? 'active',
     completed_at: (b.completed_at as string | null) ?? null,
     due_date: (b.due_date as string | null) ?? null,
+    ai_site: (b.ai_site as string | null) ?? null,
     logged_seconds: secs[b.id as string] ?? 0,
     month_logged_seconds: monthSecs[b.id as string] ?? 0,
     ai_seconds: aiSecs[b.id as string] ?? 0,
@@ -897,7 +898,12 @@ export async function loginColor(email: string): Promise<string | null> {
   } catch { return null }
 }
 
-/** Chrono IA : crée une clé pour relier un dossier Claude Code à une tâche (affichée une fois). */
-export async function createAiLink(branchId: string): Promise<string> {
-  return await rpcFetch('create_ai_link', { p_branch_id: branchId }) as string
+/** Chrono IA : crée (ou remplace) ma clé Claude Code, affichée une fois. */
+export async function createAiKey(): Promise<string> {
+  return await rpcFetch('create_ai_key', {}) as string
+}
+
+/** Chrono IA : relie une tâche à un site WordPress ; renvoie l'adresse normalisée. */
+export async function setBranchAiSite(branchId: string, site: string): Promise<string | null> {
+  return await rpcFetch('set_branch_ai_site', { p_branch_id: branchId, p_site: site }) as string | null
 }

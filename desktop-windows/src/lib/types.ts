@@ -65,6 +65,8 @@ export interface Branch {
   month_logged_seconds: number
   /** Part enregistrée par le chrono IA (hooks Claude Code). */
   ai_seconds: number
+  /** Site WordPress relié au chrono IA. */
+  ai_site?: string | null
   branch_assignments: BranchAssignment[]
 }
 

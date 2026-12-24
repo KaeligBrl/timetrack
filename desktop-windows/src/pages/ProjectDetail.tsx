@@ -425,7 +425,7 @@ function BranchCard({ branch, colorIndex, taux, onChanged, onDetail, noBudget = 
           {!noBudget && <BudgetBar pct={pct} height={6} />}
           <div className="row muted tiny-11" style={{ justifyContent: 'space-between' }}>
             <span>🤖 Temps passé par l'IA : <span className="mono">{formatDuration(branch.ai_seconds)}</span></span>
-            <AiLink branchId={branch.id} />
+            <AiLink branchId={branch.id} aiSite={branch.ai_site ?? null} onChanged={onChanged} />
           </div>
 
           <BranchCommentsInline branchId={branch.id} />
