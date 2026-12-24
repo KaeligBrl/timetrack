@@ -28,3 +28,10 @@ export function aiStateLabel(s: AiStatus | null, now = Date.now()): string {
   if (st === 'connected') return `Connecté · dernière connexion ${when}`
   return `Déconnecté · plus de nouvelles depuis le ${when}`
 }
+
+/** « 1:02:03 » → toujours h:mm:ss, pour le chrono IA en direct. */
+export function formatClock(totalSeconds: number): string {
+  const t = Math.max(0, Math.floor(totalSeconds))
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}

@@ -560,3 +560,7 @@ select.input { padding-right: 4px; }
 .branch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
 @media (max-width: 760px) { .branch-grid { grid-template-columns: 1fr; } }
 .pill-accent { font-size: 13px; font-weight: 600; color: var(--accent); padding: 3px 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; }
+
+/* Chrono IA en direct */
+@keyframes ai-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+.ai-pulse { animation: ai-pulse 1.4s ease-in-out infinite; }

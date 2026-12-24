@@ -17,6 +17,7 @@ import { BranchCommentsInline, type InlineComment } from '@/components/branch-co
 import { stopTimerAction, startTimerAction } from '@/app/(app)/timer/actions'
 import { EntryNote } from '@/components/dashboard-timer'
 import { AiLink } from '@/components/ai-link'
+import { AiLive } from '@/components/ai-live'
 import { updateBranchBudgetAction, completeBranchAction, reactivateBranchAction, addManualTimeToBranchAction } from '@/app/(app)/clients/[id]/actions'
 import type { BranchWithStats } from '@/lib/queries'
 
@@ -302,7 +303,7 @@ export function BranchCard({ branch, projectSlug, tauxHorairePerso, noBudget = f
           </div>
           {(branch.ai_seconds > 0 || isAssigned) && (
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>🤖 Temps passé par l&apos;IA : <span className="font-mono">{formatSeconds(branch.ai_seconds)}</span></span>
+              <AiLive branchId={branch.id} baseSeconds={branch.ai_seconds} />
               {isAssigned && <AiLink branchId={branch.id} aiSite={branch.ai_site ?? null} />}
             </div>
           )}
