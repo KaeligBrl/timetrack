@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase/client'
-import { aiHooksSettings } from '@/lib/ai-hooks'
+import { aiConnectorUrl } from '@/lib/ai-connector'
 
 /** Chrono IA : relie la tâche à un site WordPress (WP Vibe) + clé Claude Code personnelle. */
 export function AiLink({ branchId, aiSite }: { branchId: string; aiSite: string | null }) {
@@ -29,7 +29,7 @@ export function AiLink({ branchId, aiSite }: { branchId: string; aiSite: string 
     setError(null)
     const { data, error } = await rpc('create_ai_key', {})
     if (error) { setError(error.message); return }
-    setSettings(aiHooksSettings(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, data as string))
+    setSettings(aiConnectorUrl(window.location.origin, data as string))
   }
 
   async function copy() {
@@ -44,7 +44,7 @@ export function AiLink({ branchId, aiSite }: { branchId: string; aiSite: string 
       </button>
       {open && (
         <div style={pos} className="fixed z-50 w-80 space-y-2 rounded-lg border bg-background p-3 text-left text-xs shadow-lg">
-          <p className="text-sm font-medium">Chrono IA (Claude Code + WP Vibe)</p>
+          <p className="text-sm font-medium">Chrono IA (Claude + WP Vibe)</p>
           <p className="text-muted-foreground">Quand Claude travaille sur ce site avec WP Vibe, le temps s&apos;ajoute ici.</p>
           <label className="block space-y-1">
             <span>Site WordPress</span>
@@ -54,13 +54,13 @@ export function AiLink({ branchId, aiSite }: { branchId: string; aiSite: string 
             </div>
           </label>
           <div className="space-y-1 border-t pt-2">
-            <p className="font-medium">Réglage Claude Code (une seule fois)</p>
+            <p className="font-medium">Connecteur Claude (une seule fois)</p>
             {!settings ? (
-              <button type="button" onClick={createKey} className="rounded-md border px-2 py-1">Créer ma clé</button>
+              <button type="button" onClick={createKey} className="rounded-md border px-2 py-1">Créer mon connecteur</button>
             ) : (
               <>
-                <p>À ajouter dans <code>~/.claude/settings.json</code> sur ton Mac (ou demande à Claude Code de le faire). Affiché une seule fois ; une nouvelle clé remplace l&apos;ancienne.</p>
-                <textarea readOnly value={settings} rows={6} className="w-full rounded border bg-muted/40 p-1 font-mono text-[10px]" onFocus={(e) => e.currentTarget.select()} />
+                <p>Dans Claude : Paramètres › Connecteurs › Ajouter un connecteur personnalisé, nom « Sheb&apos;app », colle cette adresse. Elle est secrète et affichée une seule fois ; en recréer une désactive l&apos;ancienne.</p>
+                <textarea readOnly value={settings} rows={3} className="w-full rounded border bg-muted/40 p-1 font-mono text-[10px]" onFocus={(e) => e.currentTarget.select()} />
                 <button type="button" onClick={copy} className="rounded-md border px-2 py-1">{copied ? 'Copié ✓' : 'Copier'}</button>
               </>
             )}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createAiKey, setBranchAiSite } from '../lib/api'
-import { aiHooksSettings } from '../lib/ai-hooks'
+import { aiConnectorUrl } from '../lib/ai-connector'
+import { WEB_URL } from '../lib/config'
 
 const msg = (e: unknown) => { const t = e instanceof Error ? e.message : String(e); const m = /"message":"([^"]+)"/.exec(t); return m ? m[1] : t }
 
@@ -20,7 +21,7 @@ export default function AiLink({ branchId, aiSite, onChanged }: { branchId: stri
   }
   async function createKey() {
     setError(null)
-    try { setSettings(aiHooksSettings(import.meta.env.VITE_SUPABASE_URL as string, import.meta.env.VITE_SUPABASE_ANON_KEY as string, await createAiKey())) } catch (e) { setError(msg(e)) }
+    try { setSettings(aiConnectorUrl(WEB_URL, await createAiKey())) } catch (e) { setError(msg(e)) }
   }
   async function copy() {
     if (!settings) return
@@ -34,20 +35,20 @@ export default function AiLink({ branchId, aiSite, onChanged }: { branchId: stri
       </button>
       {open && (
         <div style={{ position: 'fixed', top: pos.top, right: pos.right, zIndex: 50, width: 300, background: 'var(--surface)', boxShadow: '0 8px 24px rgba(0,0,0,.15)', padding: 12, borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left' }}>
-          <strong className="small">Chrono IA (Claude Code + WP Vibe)</strong>
+          <strong className="small">Chrono IA (Claude + WP Vibe)</strong>
           <span className="muted tiny-11">Quand Claude travaille sur ce site avec WP Vibe, le temps s'ajoute ici.</span>
           <span className="tiny-11">Site WordPress</span>
           <div className="row gap6">
             <input className="input" style={{ flex: 1, minWidth: 0 }} value={site} onChange={e => setSite(e.target.value)} placeholder="client-dupont.fr" />
             <button className="btn btn-small" onClick={saveSite}>{saved ? '✓' : 'OK'}</button>
           </div>
-          <strong className="tiny-11" style={{ borderTop: '1px solid var(--border, #eee)', paddingTop: 8 }}>Réglage Claude Code (une seule fois)</strong>
+          <strong className="tiny-11" style={{ borderTop: '1px solid var(--border, #eee)', paddingTop: 8 }}>Connecteur Claude (une seule fois)</strong>
           {!settings ? (
-            <button className="btn btn-grey btn-small" onClick={createKey}>Créer ma clé</button>
+            <button className="btn btn-grey btn-small" onClick={createKey}>Créer mon connecteur</button>
           ) : (
             <>
-              <span className="tiny-11">À ajouter dans <code>~/.claude/settings.json</code> sur ton Mac (ou demande à Claude Code de le faire). Affiché une seule fois ; une nouvelle clé remplace l'ancienne.</span>
-              <textarea readOnly value={settings} rows={6} className="mono" style={{ fontSize: 10, width: '100%' }} onFocus={e => e.currentTarget.select()} />
+              <span className="tiny-11">Dans Claude : Paramètres › Connecteurs › Ajouter un connecteur personnalisé, nom « Sheb'app », colle cette adresse. Elle est secrète et affichée une seule fois ; en recréer une désactive l'ancienne.</span>
+              <textarea readOnly value={settings} rows={3} className="mono" style={{ fontSize: 10, width: '100%' }} onFocus={e => e.currentTarget.select()} />
               <button className="btn btn-grey btn-small" onClick={copy}>{copied ? 'Copié ✓' : 'Copier'}</button>
             </>
           )}
