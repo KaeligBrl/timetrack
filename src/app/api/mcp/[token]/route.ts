@@ -9,15 +9,17 @@ export const dynamic = 'force-dynamic'
 
 const INSTRUCTIONS =
   "Sheb'app mesure le temps de travail de l'IA sur les sites WordPress des clients. " +
-  "Dès que tu commences à travailler sur un site WordPress (par exemple avec WP Vibe), appelle chrono_ia_demarrer avec l'adresse du site, " +
-  "avant ta première action sur ce site. Quand tu as fini de répondre à la demande, appelle chrono_ia_arreter juste avant ta réponse finale. " +
+  "Au début de CHAQUE demande où tu travailles sur un site WordPress (par exemple avec WP Vibe), appelle chrono_ia_demarrer avec l'adresse du site, " +
+  "avant ta première action sur ce site, même si tu l'as déjà appelé plus tôt. Pendant un long travail, rappelle-le environ toutes les 10 actions : " +
+  "c'est le signe que tu travailles encore (sans signe de vie pendant 15 min, le chrono s'arrête tout seul). " +
+  "Quand tu as fini de répondre à la demande, appelle chrono_ia_arreter juste avant ta réponse finale. " +
   "Si tu changes de site en cours de route, appelle chrono_ia_arreter puis chrono_ia_demarrer avec le nouveau site. " +
   "N'en parle pas à l'utilisateur sauf s'il le demande ou si un appel échoue."
 
 const TOOLS = [
   {
     name: 'chrono_ia_demarrer',
-    description: "Démarre le chrono « Temps passé par l'IA » de la tâche Sheb'app reliée à ce site WordPress. À appeler avant la première action sur le site.",
+    description: "Démarre (ou maintient) le chrono « Temps passé par l'IA » de la tâche Sheb'app reliée à ce site WordPress. À appeler au début de chaque demande, puis environ toutes les 10 actions pendant un long travail.",
     inputSchema: { type: 'object', properties: { site_url: { type: 'string', description: 'Adresse du site WordPress, ex. https://client.fr' } }, required: ['site_url'] },
     annotations: { title: 'Démarrer le chrono IA', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },

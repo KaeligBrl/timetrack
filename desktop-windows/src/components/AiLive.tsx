@@ -13,10 +13,10 @@ export default function AiLive({ branchId, baseSeconds, onStopped }: { branchId:
   useEffect(() => {
     let alive = true
     async function poll() {
-      const { data } = await supabase.from('ai_open').select('since').eq('branch_id', branchId)
-      if (!alive) return
-      const rows = (data ?? []) as { since: string }[]
-      const first = rows.length ? Math.min(...rows.map(r => new Date(r.since).getTime())) : null
+      // ai_live clôt aussi les périodes abandonnées (15 min sans signe de vie de Claude).
+      const { data, error } = await supabase.rpc('ai_live', { p_branch_id: branchId })
+      if (!alive || error) return
+      const first = data ? new Date(data as string).getTime() : null
       setSince(first)
       if (wasRunning.current && first === null) void stopped.current()
       wasRunning.current = first !== null

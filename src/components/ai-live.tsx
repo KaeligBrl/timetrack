@@ -14,11 +14,11 @@ export function AiLive({ branchId, baseSeconds }: { branchId: string; baseSecond
   useEffect(() => {
     let alive = true
     async function poll() {
+      // ai_live clôt aussi les périodes abandonnées (15 min sans signe de vie de Claude).
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (createBrowserClient() as any).from('ai_open').select('since').eq('branch_id', branchId)
-      if (!alive) return
-      const rows = (data ?? []) as { since: string }[]
-      const first = rows.length ? Math.min(...rows.map((r) => new Date(r.since).getTime())) : null
+      const { data, error } = await (createBrowserClient().rpc as any)('ai_live', { p_branch_id: branchId })
+      if (!alive || error) return
+      const first = data ? new Date(data as string).getTime() : null
       setSince(first)
       if (wasRunning.current && first === null) router.refresh() // le temps vient d'être enregistré
       wasRunning.current = first !== null
