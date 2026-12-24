@@ -237,12 +237,15 @@ export async function getBranchesWithStats(projectId: string): Promise<Branch[]>
   const aiSecs: Record<string, number> = {}
   const monthStart = startOfMonth().getTime()
   if (ids.length) {
-    const entries = check(await supabase.from('time_entries').select('branch_id, started_at, duration_seconds, is_ai').in('branch_id', ids).not('ended_at', 'is', null)) as { branch_id: string; started_at: string; duration_seconds: number | null; is_ai: boolean | null }[]
+    const entries = check(await supabase.from('time_entries').select('branch_id, started_at, duration_seconds').in('branch_id', ids).not('ended_at', 'is', null)) as { branch_id: string; started_at: string; duration_seconds: number | null }[]
     for (const e of entries) {
       secs[e.branch_id] = (secs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
-      if (e.is_ai) aiSecs[e.branch_id] = (aiSecs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
       if (new Date(e.started_at).getTime() >= monthStart) monthSecs[e.branch_id] = (monthSecs[e.branch_id] ?? 0) + (e.duration_seconds ?? 0)
     }
+  }
+  if (ids.length) {
+    const ai = check(await supabase.from('ai_entries').select('branch_id, duration_seconds').in('branch_id', ids)) as { branch_id: string; duration_seconds: number }[]
+    for (const e of ai) aiSecs[e.branch_id] = (aiSecs[e.branch_id] ?? 0) + e.duration_seconds
   }
   return raw.map(b => ({
     id: b.id as string,

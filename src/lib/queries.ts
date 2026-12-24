@@ -274,9 +274,13 @@ export async function getProjectWithStats(
   // 3. Completed time entries — only rows with duration_seconds set
   const { data: completedRows } = await supabase
     .from('time_entries')
-    .select('branch_id, started_at, duration_seconds, is_ai')
+    .select('branch_id, started_at, duration_seconds')
     .in('branch_id', branchIds)
     .not('ended_at', 'is', null)
+
+  // 3b. Temps IA (table à part : hors budget)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: aiRows } = await (supabase as any).from('ai_entries').select('branch_id, duration_seconds').in('branch_id', branchIds)
 
   // 4. Active (open) time entries — ended_at IS NULL
   const { data: activeRows } = await supabase
@@ -289,12 +293,12 @@ export async function getProjectWithStats(
   const completedSecsMap = new Map<string, number>()
   const monthSecsMap = new Map<string, number>()
   const aiSecsMap = new Map<string, number>()
+  for (const r of (aiRows ?? []) as { branch_id: string; duration_seconds: number }[]) aiSecsMap.set(r.branch_id, (aiSecsMap.get(r.branch_id) ?? 0) + r.duration_seconds)
   const nowD = new Date()
   const monthStart = new Date(nowD.getFullYear(), nowD.getMonth(), 1).getTime()
   for (const row of completedRows ?? []) {
     const existing = completedSecsMap.get(row.branch_id) ?? 0
     completedSecsMap.set(row.branch_id, existing + (row.duration_seconds ?? 0))
-    if (row.is_ai) aiSecsMap.set(row.branch_id, (aiSecsMap.get(row.branch_id) ?? 0) + (row.duration_seconds ?? 0))
     if (new Date(row.started_at).getTime() >= monthStart) monthSecsMap.set(row.branch_id, (monthSecsMap.get(row.branch_id) ?? 0) + (row.duration_seconds ?? 0))
   }
 
