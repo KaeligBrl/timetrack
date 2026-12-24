@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { createAiKey, setBranchAiSite } from '../lib/api'
-import { aiConnectorUrl } from '../lib/ai-connector'
+import { createAiKey, setBranchAiSite, getAiStatus, revokeAiKey } from '../lib/api'
+import { aiConnectorUrl, aiState, aiStateLabel, type AiStatus } from '../lib/ai-connector'
 import { WEB_URL } from '../lib/config'
 
 const msg = (e: unknown) => { const t = e instanceof Error ? e.message : String(e); const m = /"message":"([^"]+)"/.exec(t); return m ? m[1] : t }
@@ -14,6 +14,13 @@ export default function AiLink({ branchId, aiSite, onChanged }: { branchId: stri
   const [settings, setSettings] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState<AiStatus | null>(null)
+
+  async function loadStatus() { try { setStatus(await getAiStatus()) } catch { /* ignoré */ } }
+  async function disconnect() {
+    setError(null)
+    try { await revokeAiKey(); setSettings(null); await loadStatus() } catch (e) { setError(msg(e)) }
+  }
 
   async function saveSite() {
     setError(null)
@@ -21,7 +28,7 @@ export default function AiLink({ branchId, aiSite, onChanged }: { branchId: stri
   }
   async function createKey() {
     setError(null)
-    try { setSettings(aiConnectorUrl(WEB_URL, await createAiKey())) } catch (e) { setError(msg(e)) }
+    try { setSettings(aiConnectorUrl(WEB_URL, await createAiKey())); await loadStatus() } catch (e) { setError(msg(e)) }
   }
   async function copy() {
     if (!settings) return
@@ -30,7 +37,7 @@ export default function AiLink({ branchId, aiSite, onChanged }: { branchId: stri
 
   return (
     <span>
-      <button className="link-muted tiny-11" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 420), right: Math.max(8, window.innerWidth - r.right) }); setOpen(o => !o) }}>
+      <button className="link-muted tiny-11" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 420), right: Math.max(8, window.innerWidth - r.right) }); setOpen(o => { if (!o) void loadStatus(); return !o }) }}>
         {aiSite || 'Relier à Claude'}
       </button>
       {open && (
@@ -43,8 +50,17 @@ export default function AiLink({ branchId, aiSite, onChanged }: { branchId: stri
             <button className="btn btn-small" onClick={saveSite}>{saved ? '✓' : 'OK'}</button>
           </div>
           <strong className="tiny-11" style={{ borderTop: '1px solid var(--border, #eee)', paddingTop: 8 }}>Connecteur Claude (une seule fois)</strong>
+          {status && (
+            <span className="row gap6 tiny-11" role="status">
+              <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, flex: 'none', background: { none: '#aaa', never: '#f59e0b', connected: '#10b981', disconnected: '#ef4444' }[aiState(status)] }} />
+              {aiStateLabel(status)}
+            </span>
+          )}
           {!settings ? (
-            <button className="btn btn-grey btn-small" onClick={createKey}>Créer mon connecteur</button>
+            <div className="row gap6">
+              <button className="btn btn-grey btn-small" onClick={createKey}>{status?.has_key ? 'Recréer le connecteur' : 'Créer mon connecteur'}</button>
+              {status?.has_key && <button className="btn btn-grey btn-small" style={{ color: 'var(--danger, #c00)' }} onClick={disconnect}>Déconnecter</button>}
+            </div>
           ) : (
             <>
               <span className="tiny-11">Dans Claude : Paramètres › Connecteurs › Ajouter un connecteur personnalisé, nom « Sheb'app », colle cette adresse. Elle est secrète et affichée une seule fois ; en recréer une désactive l'ancienne.</span>

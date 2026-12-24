@@ -31,15 +31,24 @@ const TOOLS = [
 
 type Rpc = { jsonrpc: '2.0'; id?: string | number | null; method: string; params?: Record<string, unknown> }
 
-async function aiTimer(token: string, action: 'start' | 'stop', site: string | null): Promise<string> {
+async function rpc(fn: string, args: Record<string, unknown>): Promise<Response> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  const res = await fetch(`${url}/rest/v1/rpc/ai_site_timer`, {
+  return fetch(`${url}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_token: token, p_action: action, p_site: site }),
+    body: JSON.stringify(args),
     cache: 'no-store',
   })
+}
+
+/** Note la connexion de Claude (témoin dans Sheb'app). Renvoie false si la clé est inconnue. */
+async function ping(token: string): Promise<boolean> {
+  try { const r = await rpc('ai_ping', { p_token: token }); return r.ok ? (await r.json()) === true : true } catch { return true }
+}
+
+async function aiTimer(token: string, action: 'start' | 'stop', site: string | null): Promise<string> {
+  const res = await rpc('ai_site_timer', { p_token: token, p_action: action, p_site: site })
   const text = await res.text()
   if (!res.ok) {
     const m = /"message":"([^"]+)"/.exec(text)
@@ -65,6 +74,7 @@ async function handle(token: string, req: Rpc): Promise<object | null> {
 
   switch (req.method) {
     case 'initialize':
+      if (!(await ping(token))) return fail(-32001, "Clé Sheb'app inconnue : recrée le connecteur dans Sheb'app (Relier à Claude).")
       return ok({
         protocolVersion: (req.params?.protocolVersion as string) || '2025-06-18',
         capabilities: { tools: {} },
@@ -74,6 +84,7 @@ async function handle(token: string, req: Rpc): Promise<object | null> {
     case 'ping':
       return ok({})
     case 'tools/list':
+      await ping(token)
       return ok({ tools: TOOLS })
     case 'tools/call': {
       const name = req.params?.name as string

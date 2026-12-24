@@ -907,3 +907,13 @@ export async function createAiKey(): Promise<string> {
 export async function setBranchAiSite(branchId: string, site: string): Promise<string | null> {
   return await rpcFetch('set_branch_ai_site', { p_branch_id: branchId, p_site: site }) as string | null
 }
+
+/** Chrono IA : état de mon connecteur Claude. */
+export async function getAiStatus(): Promise<import('./ai-connector').AiStatus> {
+  return await rpcFetch('my_ai_status', {}) as import('./ai-connector').AiStatus
+}
+
+/** Chrono IA : déconnecte mon connecteur (supprime ma clé). */
+export async function revokeAiKey(): Promise<void> {
+  await rpcFetch('revoke_ai_key', {})
+}
